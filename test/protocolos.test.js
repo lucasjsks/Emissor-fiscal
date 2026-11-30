@@ -113,6 +113,10 @@ test('consulta pública: só o que o cliente pode ver', async () => {
   assert.ok(!txt.includes('cliente difícil') && !txt.includes('52998224725') && !txt.includes('rg.pdf') && !txt.includes('U1'), 'nada interno vaza');
   assert.equal(r.body.empresa.nome, 'Escritório Sousa');
 });
+test('consulta pública: ligada por padrão (sem a opção gravada)', async () => {
+  delete docs['empresas/E1'].protocolo_publico;
+  assert.equal((await publico({ acao:'consultar', codigo:'2026-7K4P9Q' })).code, 200);
+});
 test('consulta pública: desligada na empresa = não encontrado', async () => {
   docs['empresas/E1'].protocolo_publico = false;
   const r = await publico({ acao:'consultar', codigo:'2026-7K4P9Q' });
@@ -123,7 +127,7 @@ test('consulta pública: número errado ou inexistente', async () => {
   assert.equal((await publico({ codigo:'2026-ZZZZZZ' })).code, 404);
   assert.equal(normSrv('2026-7k4p9q'), '2026-7K4P9Q');
 });
-test('documentos: equipe anexa e abre; fora da empresa não; só gerente/dono apaga', async () => {
+test('documentos: equipe anexa, abre e apaga; fora da empresa não', async () => {
   const conteudo = Buffer.from('%PDF-1.4 teste').toString('base64');
   let r = await tela('t3', { acao:'anexar', empresa_id:'E1', protocolo_id:'p1', nome:'Comprovante de endereço.pdf', tipo:'application/pdf', conteudo });
   assert.equal(r.code, 200); assert.match(r.body.caminho, /^E1\/p1\/\w+-Comprovante_de_endereco\.pdf$/);
@@ -132,6 +136,6 @@ test('documentos: equipe anexa e abre; fora da empresa não; só gerente/dono ap
   assert.equal((await tela('t1', { acao:'anexar', empresa_id:'E1', protocolo_id:'p1', nome:'grande.pdf', conteudo:Buffer.alloc(3 * 1024 * 1024 + 1).toString('base64') })).code, 413);
   r = await tela('t3', { acao:'link', empresa_id:'E1', caminho:'E1/p1/x-rg.pdf' }); assert.equal(r.code, 200); assert.match(r.body.url, /token=abc/);
   assert.equal((await tela('t3', { acao:'link', empresa_id:'E1', caminho:'E2/p9/segredo.pdf' })).code, 404, 'documento de outra empresa');
-  assert.equal((await tela('t3', { acao:'remover', empresa_id:'E1', caminho:'E1/p1/x-rg.pdf' })).code, 403, 'funcionário não apaga');
-  assert.equal((await tela('t1', { acao:'remover', empresa_id:'E1', caminho:'E1/p1/x-rg.pdf' })).code, 200);
+  assert.equal((await tela('t3', { acao:'remover', empresa_id:'E1', caminho:'E1/p1/x-rg.pdf' })).code, 200, 'o executor (funcionário) cuida dos documentos');
+  assert.equal((await tela('t9', { acao:'remover', empresa_id:'E1', caminho:'E1/p1/x-rg.pdf' })).code, 403, 'quem não é da empresa não apaga');
 });

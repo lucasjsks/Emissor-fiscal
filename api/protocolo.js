@@ -1,7 +1,7 @@
 // POST /api/protocolo — módulo Protocolos de serviços (pedido do Lucas, 30/11/2026)
 //  - consultar (PÚBLICO, sem login): o cliente digita o nº do protocolo na página /acompanhar e vê o andamento.
 //    Só sai o que o cliente pode ver (nada de anotação interna, CPF completo ou documentos não entregues).
-//  - anexar / link / remover (equipe da empresa): documentos no Storage do Supabase, bucket privado "protocolos".
+//  - anexar / link / remover (equipe da empresa: o executor cuida dos documentos da demanda): documentos no Storage do Supabase, bucket privado "protocolos".
 //    O arquivo nunca fica público: o download é por link assinado que vale poucos minutos.
 import { rota, Falha, usuario, papelDe, sb, getDoc, env } from './_lib.js';
 
@@ -41,8 +41,8 @@ export async function consultar(codigo){
   const d = Array.isArray(rows) && rows[0];
   if (!d) throw new Falha('Protocolo não encontrado. Confira o número digitado.', 404);
   const p = d.data || {}, e = (await getDoc('empresas/' + d.empresa_id)) || {};
-  // a empresa escolhe se o cliente acompanha on-line (padrão: desligado — só administrador e executor acompanham)
-  if (!e.protocolo_publico || !p.codigo) throw new Falha('Protocolo não encontrado. Confira o número digitado.', 404);
+  // o cliente acompanha on-line pelo nº do protocolo (padrão ligado; a empresa pode desligar gravando protocolo_publico = false)
+  if (e.protocolo_publico === false || !p.codigo) throw new Falha('Protocolo não encontrado. Confira o número digitado.', 404);
   const docs = [];
   for (const a of (p.anexos || []).filter(a => a.entregar && a.caminho && String(a.caminho).startsWith(d.empresa_id + '/'))){
     try { docs.push({ nome:a.nome, tamanho:a.tamanho || null, em:a.em || null, url:await linkAssinado(a.caminho, 3600) }); } catch { /* um arquivo com problema não derruba a página */ }
@@ -85,7 +85,6 @@ export default rota(async (req, b) => {
   }
   if (acao === 'remover'){
     if (!meu(b.caminho)) throw new Falha('Documento não encontrado.', 404);
-    if (!['dono', 'gerente'].includes(papel)) throw new Falha('Só o gerente ou o dono exclui documentos.', 403);
     try { await storage('DELETE', BUCKET + '/' + caminhoDoc(b.caminho)); } catch (err) { if (!/not.?found|404/i.test(err.message)) throw err; }
     return { ok:true };
   }
