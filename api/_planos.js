@@ -6,10 +6,12 @@ export const PLANOS = [
   { id:'2caixas', nome:'2 Caixas',      valor:129.99, caixas:2, doc:'cnpj', resumo:'NF-e e NFC-e, 2 caixas (PDV), estoque, compras e financeiro' },
   // academia (pedido do Lucas, 26/11/2026): preço único, com CPF ou CNPJ
   { id:'academia', nome:'Academia',     valor:89.99,  caixas:1, doc:'academia', resumo:'Alunos, check-in, mensalidades, avisos no WhatsApp, financeiro e relatórios' },
+  // protocolos de serviços (pedido do Lucas, 30/11/2026): escritório/despachante, com CPF ou CNPJ
+  { id:'protocolos', nome:'Protocolos', valor:89.99,  caixas:1, doc:'protocolos', resumo:'Ordens de serviço, protocolo com acompanhamento on-line, prazos e documentos' },
 ];
 export const planoPorId = id => PLANOS.find(p => p.id === id) || null;
 // grupo de planos da empresa: academia (qualquer documento) ou, nos outros ramos, CPF / CNPJ
-export const docDaEmpresa = e => (e && e.modulo === 'servico' && e.servico === 'academia') ? 'academia' : (e && e.doc_tipo === 'cpf') ? 'cpf' : 'cnpj';
+export const docDaEmpresa = e => (e && e.modulo === 'servico' && ['academia', 'protocolos'].includes(e.servico)) ? e.servico : (e && e.doc_tipo === 'cpf') ? 'cpf' : 'cnpj';
 // plano que vale para a empresa (o gravado, se combinar com o tipo da empresa)
 export const planoDaEmpresa = e => { const p = planoPorId(((e || {}).plano || {}).id); return p && p.doc === docDaEmpresa(e) ? p : null; };
 // valor especial combinado com o cliente (Painel NotaOne) vence o valor do plano

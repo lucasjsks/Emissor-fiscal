@@ -75,10 +75,10 @@ input:focus{outline:2px solid #0E7A5A;outline-offset:1px;border-color:#0E7A5A}
 <h2>Criar conta</h2>
 <p class="sub">Todos os campos são obrigatórios.</p>
 <label>Ramo de atividade</label>
-<div class="tipo" id="ramo"><button type="button" data-r="comercio" class="on">Comércio<small>com CNPJ: emite nota fiscal</small></button><button type="button" data-r="pf">Comércio PF<small>sem CNPJ (CPF): vende sem nota</small></button><button type="button" data-r="servico">Serviço<small>academia</small></button></div>
+<div class="tipo" id="ramo"><button type="button" data-r="comercio" class="on">Comércio<small>com CNPJ: emite nota fiscal</small></button><button type="button" data-r="pf">Comércio PF<small>sem CNPJ (CPF): vende sem nota</small></button><button type="button" data-r="servico">Serviço<small>academia, protocolos</small></button></div>
 <div id="servBox" hidden>
 <div class="duo">
-<div><label for="servico">Tipo de serviço</label><select id="servico"><option value="academia">Academia</option></select></div>
+<div><label for="servico">Tipo de serviço</label><select id="servico"><option value="academia">Academia</option><option value="protocolos">Protocolos de serviços (escritório, despachante)</option></select></div>
 <div><label>Tem CNPJ?</label><div class="tipo" id="tipo"><button type="button" data-t="cnpj" class="on">Tenho CNPJ</button><button type="button" data-t="cpf">Só CPF</button></div></div>
 </div>
 </div>
@@ -120,7 +120,7 @@ const fmtCpf = d => d.replace(/^(\d{3})(\d{3})(\d{3})(\d{0,2}).*/, '$1.$2.$3-$4'
 let RAMO = 'comercio', TIPO = 'cnpj', PLANO = '1caixa';
 // planos (os mesmos de api/_planos.js; o valor só é cobrado 30 dias depois). Grupo: comércio com CNPJ, comércio PF (CPF) ou academia (CPF ou CNPJ)
 const PLANOS = { cnpj:[['1caixa','1 Caixa','R$ 89,99','emite NF-e e cupom'],['2caixas','2 Caixas','R$ 129,99','emite NF-e e cupom']], cpf:[['cpf','Pessoa Física','R$ 49,99','vendas sem nota']],
-  academia:[['academia','Academia','R$ 89,99','alunos, check-in e mensalidades']] };
+  academia:[['academia','Academia','R$ 89,99','alunos, check-in e mensalidades']], protocolos:[['protocolos','Protocolos','R$ 89,99','protocolos com acompanhamento on-line']] };
 const grupo = () => RAMO === 'servico' ? $('#servico').value : TIPO;
 function desenharPlanos(){
   const L = PLANOS[grupo()] || PLANOS.cnpj;
@@ -136,7 +136,7 @@ function ajustar(){
   document.querySelectorAll('#tipo button').forEach(x => x.classList.toggle('on', x.dataset.t === TIPO_SERV));
   $('#servBox').hidden = RAMO !== 'servico';
   $('#lbDoc').textContent = TIPO === 'cpf' ? 'Seu CPF' : 'CNPJ da empresa'; $('#cnpj').placeholder = TIPO === 'cpf' ? '000.000.000-00' : '00.000.000/0000-00';
-  $('#lbEmp').textContent = RAMO === 'servico' ? 'Nome da academia' : TIPO === 'cpf' ? 'Nome da loja' : 'Nome da empresa';
+  $('#lbEmp').textContent = RAMO === 'servico' ? ($('#servico').value === 'protocolos' ? 'Nome do escritório' : 'Nome da academia') : TIPO === 'cpf' ? 'Nome da loja' : 'Nome da empresa';
   desenharPlanos();
 }
 let TIPO_SERV = 'cnpj';
@@ -144,7 +144,7 @@ document.querySelectorAll('#ramo button').forEach(b => b.addEventListener('click
 document.querySelectorAll('#tipo button').forEach(b => b.addEventListener('click', () => { TIPO_SERV = b.dataset.t; ajustar(); }));
 $('#servico').addEventListener('change', ajustar);
 const pedido = new URLSearchParams(location.search).get('plano'); // vindo do site: /cadastro?plano=2caixas
-if (pedido === 'cpf') RAMO = 'pf'; else if (pedido === 'academia') RAMO = 'servico';
+if (pedido === 'cpf') RAMO = 'pf'; else if (pedido === 'academia' || pedido === 'protocolos'){ RAMO = 'servico'; $('#servico').value = pedido; }
 if (pedido) PLANO = pedido;
 ajustar();
 const fmtCnpj = d => d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{0,2}).*/, '$1.$2.$3/$4-$5');
@@ -169,7 +169,7 @@ $('#form').addEventListener('submit', async ev => {
   if (nome.length < 3) errs.push('Informe o seu nome.');
   if (fone.length < 10) errs.push('Informe o WhatsApp com DDD.');
   if (TIPO === 'cpf' ? !cpfOk(cnpj) : !cnpjOk(cnpj)) errs.push(TIPO === 'cpf' ? 'CPF inválido. Confira os números.' : 'CNPJ inválido. Confira os números.');
-  if (empresa.length < 2) errs.push(RAMO === 'servico' ? 'Informe o nome da academia.' : 'Informe o nome da empresa.');
+  if (empresa.length < 2) errs.push(RAMO === 'servico' ? ($('#servico').value === 'protocolos' ? 'Informe o nome do escritório.' : 'Informe o nome da academia.') : 'Informe o nome da empresa.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errs.push('E-mail inválido.');
   if (senha.length < 8) errs.push('A senha precisa ter pelo menos 8 caracteres.');
   if (errs.length) return msg(errs.join('<br>'));

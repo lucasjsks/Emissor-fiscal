@@ -15,6 +15,9 @@
     },
     "api/recebidas.js": {
       "maxDuration": 60
+    },
+    "api/protocolo.js": {
+      "maxDuration": 30
     }
   },
   "routes": [
@@ -49,6 +52,10 @@
     {
       "src": "/cadastro",
       "dest": "/site/cadastro.html"
+    },
+    {
+      "src": "/acompanhar",
+      "dest": "/site/acompanhar.html"
     }
   ]
 }

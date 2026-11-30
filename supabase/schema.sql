@@ -73,6 +73,9 @@ language sql stable security definer set search_path = public as $$
     -- módulo Academia: recepção (funcionário) cadastra aluno, faz check-in e recebe mensalidade; planos só gerente/dono
     when split_part(p_col, '/', 3) in ('ac_alunos','ac_mensalidades','ac_checkins') then public.meu_papel(p_empresa) is not null
     when split_part(p_col, '/', 3) = 'ac_planos' then coalesce(public.meu_papel(p_empresa) in ('dono','gerente'), false)
+    -- módulo Protocolos: qualquer pessoa da equipe abre protocolo e muda a etapa; a lista de serviços oferecidos só gerente/dono
+    when split_part(p_col, '/', 3) = 'pr_protocolos' then public.meu_papel(p_empresa) is not null
+    when split_part(p_col, '/', 3) = 'pr_servicos' then coalesce(public.meu_papel(p_empresa) in ('dono','gerente'), false)
     else false
   end
 $$;
@@ -85,7 +88,7 @@ language sql stable security definer set search_path = public as $$
     -- empresa com notas não pode ser apagada (guarda fiscal obrigatória)
     when p_col = 'empresas' then coalesce(public.meu_papel(p_empresa) = 'dono', false)
       and not exists (select 1 from public.docs d where d.col = 'empresas/' || p_empresa || '/notas')
-    when split_part(p_col, '/', 3) in ('produtos','perfis','clientes','caixas','fornecedores','compras_xml','financeiro','ac_alunos','ac_planos','ac_mensalidades','ac_checkins') then coalesce(public.meu_papel(p_empresa) in ('dono','gerente'), false)
+    when split_part(p_col, '/', 3) in ('produtos','perfis','clientes','caixas','fornecedores','compras_xml','financeiro','ac_alunos','ac_planos','ac_mensalidades','ac_checkins','pr_protocolos','pr_servicos') then coalesce(public.meu_papel(p_empresa) in ('dono','gerente'), false)
     else false
   end
 $$;
@@ -277,6 +280,8 @@ begin
       'notas_prod_mes', n.prod_mes, 'vendas_mes', n.vendas_mes, 'fat_mes', n.fat_mes, 'notas_total', n.total, 'problemas_7d', n.problemas,
       'produtos', (select count(*) from public.docs x where x.col = e.path || '/produtos'),
       'alunos', (select count(*) from public.docs x where x.col = e.path || '/ac_alunos' and coalesce(x.data->>'inativo', 'false') <> 'true'),
+      'protocolos_abertos', (select count(*) from public.docs x where x.col = e.path || '/pr_protocolos' and coalesce(x.data->>'etapa', '') not in ('concluido', 'cancelado')),
+      'protocolos_mes', (select count(*) from public.docs x where x.col = e.path || '/pr_protocolos' and x.data->>'criado_em' >= ini),
       'mensalidades_mes', (select coalesce(sum((x.data->>'valor')::numeric), 0) from public.docs x where x.col = e.path || '/ac_mensalidades'
                              and coalesce(x.data->>'estornada', 'false') <> 'true' and x.data->>'pago_em' >= ini)
     )) as x
@@ -383,7 +388,7 @@ language plpgsql security definer set search_path = public as $$
 declare n int;
 begin
   if current_user in ('authenticated', 'anon') and not public.eh_admin() then raise exception 'Sem permissão.'; end if;
-  if p_ramo not in ('comercio', 'academia') then raise exception 'Ramo inválido: use comercio ou academia.'; end if;
+  if p_ramo not in ('comercio', 'academia', 'protocolos') then raise exception 'Ramo inválido: use comercio, academia ou protocolos.'; end if;
   update public.docs set data = (data - 'modulo' - 'servico') || case when p_ramo = 'comercio' then '{"modulo":"comercio"}'::jsonb else jsonb_build_object('modulo', 'servico', 'servico', p_ramo) end
    where col = 'empresas' and public.doc_empresa(data) = regexp_replace(p_doc, '\D', '', 'g');
   get diagnostics n = row_count;
@@ -730,5 +735,17 @@ do $$
 begin
   if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'docs') then
     alter publication supabase_realtime add table public.docs;
+  end if;
+end $$;
+
+-- MÓDULO PROTOCOLOS DE SERVIÇOS (pedido do Lucas, 30/11/2026)
+-- O nº do protocolo (data.codigo) é único no NotaOne inteiro: o cliente consulta só por ele em /acompanhar.
+create unique index if not exists docs_protocolo_codigo on public.docs ((data->>'codigo')) where col like 'empresas/%/pr_protocolos';
+-- Documentos dos protocolos: bucket PRIVADO "protocolos" no Storage. Sem políticas para a tela: só o servidor
+-- (api/protocolo.js, chave service_role) grava, apaga e gera links assinados de poucos minutos.
+do $$ begin
+  if to_regclass('storage.buckets') is not null then
+    insert into storage.buckets (id, name, public, file_size_limit) values ('protocolos', 'protocolos', false, 3145728)
+      on conflict (id) do update set public = false, file_size_limit = 3145728;
   end if;
 end $$;
