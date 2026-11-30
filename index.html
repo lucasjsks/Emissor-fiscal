@@ -505,7 +505,7 @@ let db = null, unsubs = [], local = {};
 const LS = 'emissor-fiscal-v1';
 S.nfe = nfeVazia();
 function lsLoad(){ try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch(e){ return {}; } }
-function lsSave(){ try { localStorage.setItem(LS, JSON.stringify(local)); } catch(e){} }
+function lsSave(){ if (S.demo) return; try { localStorage.setItem(LS, JSON.stringify(local)); } catch(e){} }
 /* ================== MÓDULOS (ramo da empresa) ==================
    comercio    = comércio com CNPJ (emite NF-e/NFC-e)  — o núcleo deste arquivo
    comercio_pf = comércio com CPF (vende sem nota)       — o núcleo com semNota()
@@ -572,6 +572,7 @@ function startDb(){
   S.unsubEmp = db.collection('empresas').onSnapshot(snap => {
     if (!snap.metadata.fromCache){ S.loadingDb = false; clearTimeout(timer); S.dbNote = ''; }
     S.empresasTodas = snap.docs.map(d => d.data());
+    if (S.demo) return; // modo de teste: a lista real fica guardada, a tela continua na empresa de exemplo
     S.empresas = filtrarEmpresas();
     if (!S.empId || !S.empresas.find(e => e.id === S.empId)){
       const alvo = (cfgId && S.empresas.find(e => e.id === cfgId)) ? cfgId : (S.empresas[0] && S.empresas[0].id) || null;
@@ -976,6 +977,7 @@ function renderHeader(){
 
 /* ================== render principal ================== */
 function render(){
+  if (S.demo && S.tab === 'admin'){ demoSair(); return; } // voltou ao Painel: sai do modo de teste
   if (S.empId && S.modCols !== undefined && S.modCols !== colsModulo().join(',')) return setEmp(S.empId, false); // ramo da empresa mudou: ouvir as coleções do novo módulo
   const ae = document.activeElement, aid = ae && ae.id, sel = ae && ae.selectionStart, val = ae && ae.value;
   renderNav(); renderHeader(); botaoSuporte();
@@ -1001,6 +1003,7 @@ function render(){
   } else if (S.pdv && S.tab === 'venda') m.innerHTML = vPdv();
   else if (modServ() && (modServ().views || {})[S.tab]) m.innerHTML = modServ().views[S.tab]();
   else m.innerHTML = ({ inicio:vInicio, venda:vVenda, nfe:vNfeTab, notas:vNotas, caixa:vCaixa, compras:vCompras, estoque:vProdutos, produtos:vProdutos, clientes:vClientes, relatorios:vRelatorios, financeiro:vFinanceiro, empresa:vEmpresa })[S.tab]();
+  if (S.demo && e && S.tab !== 'admin') m.insertAdjacentHTML('afterbegin', `<div class="msg info demo-faixa" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#efe9ff;color:#3d2a8a;border-color:#d8ccff"><b>🧪 Modo de teste</b><span style="flex:1">Empresa de exemplo (${esc((DEMO_RAMOS.find(x => x[0] === S.demo) || [, ''])[1])}). Pode clicar em tudo: nada é gravado no banco nem enviado para a SEFAZ.</span><button class="btn sm" data-act="demoReiniciar">Recomeçar do zero</button><button class="btn sm pri" data-act="demoSair">Sair do teste</button></div>`);
   if (!fora && S.suporte && S.empId === S.suporte && e && S.tab !== 'admin') m.insertAdjacentHTML('afterbegin', `<div class="msg warn" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>Modo suporte</b><span style="flex:1">Você está vendo o sistema de <b>${esc(e.fantasia || e.razao || '')}</b> — somente leitura (nada é alterado).</span><button class="btn sm pri" data-act="admSair">Voltar ao Painel NotaOne</button></div>`);
   if (aid){ const el = document.getElementById(aid); if (el && el !== document.activeElement){ if (typeof val === 'string' && el.value !== val) el.value = val; el.focus(); try { el.setSelectionRange(sel, sel); } catch(_){} } }
 }
@@ -2864,6 +2867,7 @@ function vAdmin(){
   const valMens = e => e.sem_mensalidade ? 'cortesia' : e.plano && e.plano.id ? brl(valorMensEmp(e)) + '<small style="font-weight:400;font-size:11px">/mês</small>' + (mensEsp(e) ? '<div><span class="tag" style="font-size:10px;background:#efe9ff;color:#5a3fc0">valor especial</span></div>' : '') : '<span class="small">sem plano</span>';
   const sitMens = e => { const x = sitNotaone(e); return `<span class="tag ${x.cls}">${esc(x.txt)}</span>`; };
   return `<div class="card" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1"><h2 style="margin:0">Painel NotaOne</h2><div class="small">Todas as empresas do sistema · atualizado ${new Date(S.adm.em).toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' })}</div></div><button class="btn" data-act="admAtualizar">Atualizar</button></div>
+  ${cardDemo()}
   <div class="dsh-kpis">${dKpi('Clientes', L.length, `${novos.length} novo(s) este mês`, '#0A1630')}${dKpi('Mensalidades previstas', brl(mrr), `${comPlano.length} empresa(s) com plano · por mês`, '#13804a')}${dKpi('Mensalidades atrasadas', atras.length, atras.length ? 'veja a lista abaixo' : 'ninguém atrasado', atras.length ? 'var(--bad)' : 'var(--ok)', atras.length ? 'var(--bad)' : '')}${dKpi('Usaram nos últimos 7 dias', ativos.length, `${L.length ? Math.round(ativos.length / L.length * 100) : 0}% dos clientes`, '#257de0')}${dKpi('Notas fiscais no mês', notasProd, `em produção · ${prod.length} empresa(s) emitindo de verdade`, '#f2a600')}</div>
   <div class="dsh-grid"><div class="dsh-card"><h3>Clientes por ramo</h3><div class="sub">Comércio (emite nota), Comércio PF (sem nota), Academia e Protocolos</div>${dStack(ramos)}${dBarrasH(ramos, v => v + ' cliente' + (v === 1 ? '' : 's'))}</div>
     <div class="dsh-card"><h3>Planos</h3><div class="sub">Quanto cada plano rende por mês</div>${Object.keys(pl).length ? dBarrasH(Object.entries(pl).sort((a, b) => b[1].v - a[1].v).map(([k, x]) => ({ rot:k, v:x.v, extra:x.n + ' cliente' + (x.n === 1 ? '' : 's') }))) : dVazio('Nenhuma empresa escolheu plano ainda.')}</div></div>
@@ -2951,9 +2955,86 @@ async function salvarValorNotaone(id, t, voltar){
     closeModal(); toast(`${nomeEmp(e)}: mensalidade de ${brl(valorMensEmp(e))}/mês.` + aviso); render(); admCarregar(true);
   } catch(er){ t.disabled = false; err(er.message || 'Não foi possível salvar.'); }
 }
+/* ---------- MODO DE TESTE do Painel NotaOne (pedido do Lucas, 30/11/2026) ----------
+   O administrador abre o sistema de qualquer ramo com uma empresa de exemplo e usa tudo como um cliente.
+   Os dados ficam só na memória desta aba (db = null, local = exemplo): nada vai para o banco, a SEFAZ,
+   o Storage ou o Asaas (api() recusa; a emissão é simulada como autorizada). Ao sair, volta tudo como estava. */
+const DEMO_RAMOS = [['comercio','Comércio (emite nota)'],['comercio_pf','Comércio PF (sem nota)'],['academia','Academia'],['protocolos','Protocolos de serviços']];
+function demoDados(r){
+  const hoje = isoNow().slice(0, 10), dh = (d, h = '10:00') => diaMais(hoje, d) + 'T' + h + ':00-03:00', L = {}, E = 'DEMO';
+  const add = (col, o) => { const c = col === 'empresas' ? 'empresas' : `empresas/${E}/${col}`; (L[c] = L[c] || {})[o.id] = o; };
+  const base = { id:E, telefone:'(86) 98193-1921', email:'teste@notaone.com.br', logradouro:'Rua Santo Antônio', numero:'120', bairro:'Centro', municipio:'Campo Maior', uf:'PI', cep:'64280000', ibge:'2202208', ambiente:'homologacao', limite_caixas:1, limite_funcionarios:2, criado_em:dh(-40) };
+  if (r === 'academia') add('empresas', { ...base, cnpj:'12345678000195', razao:'ACADEMIA EXEMPLO LTDA', fantasia:'Academia Exemplo', modulo:'servico', servico:'academia', plano:{ id:'academia', nome:'Academia', valor:89.99, caixas:1 } });
+  else if (r === 'protocolos') add('empresas', { ...base, cnpj:'12345678000195', razao:'ESCRITÓRIO EXEMPLO LTDA', fantasia:'Escritório Exemplo', modulo:'servico', servico:'protocolos', plano:{ id:'protocolos', nome:'Protocolos', valor:89.99, caixas:1 } });
+  else if (r === 'comercio_pf') add('empresas', { ...base, doc_tipo:'cpf', cpf:'52998224725', cnpj:'', razao:'JOSÉ EXEMPLO', fantasia:'Loja Exemplo', modulo:'comercio', prox_venda:6, plano:{ id:'cpf', nome:'Pessoa Física', valor:49.99, caixas:1 } });
+  else add('empresas', { ...base, cnpj:'12345678000195', ie:'194567890', razao:'MERCADINHO EXEMPLO LTDA', fantasia:'Mercadinho Exemplo', regime:'1', modulo:'comercio', serie_nfce:'1', prox_nfce:6, serie_nfe:'1', prox_nfe:1, plano:{ id:'1caixa', nome:'1 Caixa', valor:89.99, caixas:1 } });
+  if (r === 'comercio' || r === 'comercio_pf'){
+    const fiscal = r === 'comercio' ? { ncm:'', origem:'0', cst_csosn:'102' } : {};
+    const P = [['p1','ARROZ TIPO 1 5KG','10063021',27.9,18,40],['p2','FEIJAO CARIOCA 1KG','07133399',8.49,5.2,60],['p3','OLEO DE SOJA 900ML','15079011',7.99,5.1,3],['p4','CAFE TORRADO 250G','09012100',12.9,8.4,25],['p5','ACUCAR CRISTAL 2KG','17019900',9.5,6.1,0],['p6','REFRIGERANTE COLA 2L','22021000',9.99,6.3,48]];
+    P.forEach(([id, d, ncm, preco, custo, est], i) => add('produtos', { id, descricao:d, codigo:String(i + 1).padStart(3, '0'), unidade:'UN', preco, custo, custo_medio:custo, estoque:est, estoque_min:i === 2 ? 5 : 0, favorito:i < 4, ...(r === 'comercio' ? { ...fiscal, ncm } : {}) }));
+    add('clientes', { id:'c1', nome:'MARIA DA SILVA', doc:'52998224725', telefone:'(86) 99988-7766', municipio:'Campo Maior', uf:'PI' });
+    const vendas = [[-6,'p1',2,'17'],[-5,'p4',3,'01'],[-3,'p6',4,'04'],[-2,'p2',5,'17'],[-1,'p1',1,'01']];
+    vendas.forEach(([d, pid, q, forma], i) => { const pr = P.find(x => x[0] === pid), t = r2(pr[3] * q);
+      add('notas', { id:'n' + i, ref:'n' + i, modelo:r === 'comercio' ? '65' : '99', serie:r === 'comercio' ? '1' : '', numero:i + 1, data:dh(d, (9 + i * 2) + ':15'), total:t, status:'autorizada', ambiente:'homologacao', op:'venda', sem_nota:r !== 'comercio' || undefined,
+        pags:[{ forma, valor:t }], troco:0, tot:{ nota:t, desc:0 }, itens:[{ pid, d:pr[1], q, u:'UN', v:pr[3], t, desc:0 }], demo:true }); });
+  }
+  if (r === 'academia'){
+    [['pl1','Mensal',100],['pl2','Mensal estudante',80]].forEach(([id, nome, valor]) => add('ac_planos', { id, nome, valor, meses:1 }));
+    const A = [['a1','Ana Paula Ribeiro','pl1',100,12,'(86) 99911-0001','1995-' + hoje.slice(5, 10)],['a2','Bruno Carvalho','pl1',100,-4,'(86) 99911-0002','1990-03-12'],['a3','Camila Souza','pl2',80,0,'(86) 99911-0003','2003-07-21'],
+      ['a4','Diego Martins','pl1',90,20,'(86) 99911-0004','1988-11-02'],['a5','Elaine Costa','pl2',80,3,'(86) 99911-0005','2001-01-30'],['a6','Felipe Araújo','pl1',100,-15,'(86) 99911-0006','1999-09-09']];
+    A.forEach(([id, nome, pl, vm, venc, tel, nasc], i) => {
+      add('ac_alunos', { id, nome, plano_id:pl, valor_mensal:vm, ...(vm === 90 ? { desconto:{ tipo:'R$', valor:10, motivo:'família' } } : {}), valido_ate:diaMais(hoje, venc), telefone:tel, nascimento:nasc, inicio:diaMais(hoje, -90), ultimo_checkin:i === 5 ? dh(-20, '18:30') : dh(-(i % 3), (6 + i * 2) + ':10') });
+      add('ac_mensalidades', { id:'m' + i, aluno_id:id, aluno_nome:nome, plano_id:pl, plano_nome:pl === 'pl1' ? 'Mensal' : 'Mensal estudante', meses:1, de:diaMais(hoje, venc - 30), ate:diaMais(hoje, venc), valor:vm, forma:i % 2 ? '17' : '01', pago_em:dh(venc - 30 > -30 ? Math.min(0, venc - 30) : -20) });
+      [0, 1, 2, 4].forEach(k => { if (i !== 5) add('ac_checkins', { id:`k${i}${k}`, aluno_id:id, nome, em:dh(-k, (6 + i * 2) + ':' + String(10 + k).padStart(2, '0')), atrasado:venc < 0 }); });
+    });
+  }
+  if (r === 'protocolos'){
+    [['s1','Regularizar CPF',15],['s2','Abertura de MEI',5],['s3','Declaração de Imposto de Renda',10]].forEach(([id, nome, prazo_dias]) => add('pr_servicos', { id, nome, prazo_dias }));
+    const H = (etapa, obs, em) => ({ etapa, obs, em, por:null });
+    const pr = (id, n, codigo, cliente_nome, cpf, servico, etapa, criado, prazo, hist, extra = {}) => add('pr_protocolos', { id, numero:n, codigo, cliente_nome, cpf, telefone:'(86) 99988-77' + String(10 + n), servico, etapa, criado_em:criado, prazo, historico:hist, anexos:[], ...extra });
+    pr('t1', 1, 'TESTE-H7KQ2M', 'José Pereira Lima', '52998224725', 'Abertura de MEI', 'concluido', dh(-20), diaMais(hoje, -15), [H('recebido', 'Pedido recebido pelo escritório.', dh(-20)), H('andamento', '', dh(-19)), H('concluido', 'MEI aberto. O CNPJ está no documento.', dh(-17))], { concluido_em:dh(-17) });
+    pr('t2', 2, 'TESTE-R4WX9C', 'Ana Beatriz Costa', '11144477735', 'Declaração de Imposto de Renda', 'andamento', dh(-12), diaMais(hoje, -2), [H('recebido', 'Pedido recebido pelo escritório.', dh(-12)), H('andamento', 'Conferindo os informes de rendimento.', dh(-10))]);
+    pr('t3', 3, 'TESTE-B8NT3P', 'Carlos Henrique Sousa', '52998224725', 'Regularizar CPF', 'documentos', dh(-5), diaMais(hoje, 10), [H('recebido', 'Pedido recebido pelo escritório.', dh(-5)), H('documentos', 'Falta enviar foto do RG e comprovante de endereço.', dh(-4))]);
+    pr('t4', 4, 'TESTE-M2ZJ6F', 'Francisca das Chagas', '11144477735', 'Regularizar CPF', 'analise', dh(-1), diaMais(hoje, 1), [H('recebido', 'Pedido recebido pelo escritório.', dh(-1)), H('analise', '', dh(0, '08:00'))]);
+  }
+  L.config = { empresaAtual:E };
+  return L;
+}
+// emissão simulada no teste: sai como autorizada, ganha número e baixa o estoque (só na memória)
+async function demoEmitir(modelo, nota){
+  const e = clone(emp()), campo = modelo === '55' ? 'prox_nfe' : modelo === '99' ? 'prox_venda' : 'prox_nfce';
+  const n = { ...nota, numero:e[campo] || nota.numero || 1, status:'autorizada', protocolo:'TESTE' + Date.now().toString().slice(-9), autorizada_em:isoNow(), ambiente:'homologacao', demo:true, ...(modelo === '99' ? { sem_nota:true } : {}) };
+  e[campo] = (e[campo] || 1) + 1; await put('empresas', e);
+  for (const it of n.itens || []){ const p = S.produtos.find(x => x.id === it.pid); if (p && n.op !== 'devolucao') await put('produtos', { ...p, estoque:r2(num(p.estoque) - num(it.q)) }); }
+  await put('notas', n);
+  toast('Modo de teste: venda simulada como autorizada (não foi para a SEFAZ).');
+  return { nota:n };
+}
+function demoEntrar(r){
+  if (!S.adminPlat || !DEMO_RAMOS.some(x => x[0] === r)) return;
+  if (!S.demo) S.demoBk = { db, local, empId:S.empId, mode:S.mode, suporte:S.suporte };
+  else (S.demoMem = S.demoMem || {})[S.demo] = local;
+  S.demoMem = S.demoMem || {};
+  unsubs.forEach(u => u()); unsubs = [];
+  db = null; local = S.demoMem[r] || demoDados(r); S.demo = r; S.mode = 'local'; S.suporte = null;
+  S.empresas = Object.values(local.empresas || {}); S.tab = 'inicio'; S.pdv = false;
+  setEmp('DEMO', false); window.scrollTo(0, 0);
+}
+function demoSair(){
+  const b = S.demoBk; if (!S.demo || !b) return;
+  (S.demoMem = S.demoMem || {})[S.demo] = local; // volta no mesmo ponto se entrar de novo nesta aba
+  S.demo = null; db = b.db; local = b.local; S.mode = b.mode; S.suporte = null; S.demoBk = null; S.pdv = false;
+  S.empresas = filtrarEmpresas(); S.tab = 'admin';
+  setEmp(b.empId && S.empresas.some(e => e.id === b.empId) ? b.empId : (S.empresas[0] || {}).id || null, false);
+}
+const cardDemo = () => `<div class="dsh-card" style="margin-bottom:12px"><h3>🧪 Testar o sistema</h3><div class="sub">Abre o sistema com uma empresa de exemplo, do jeito que o cliente vê. Pode clicar em tudo: nada é gravado no banco nem enviado para a SEFAZ, e nenhum cliente é afetado.</div>
+  <div class="actions" style="justify-content:flex-start;flex-wrap:wrap;margin-top:10px">${DEMO_RAMOS.map(([k, l]) => `<button class="btn${k === 'protocolos' ? ' pri' : ''}" data-act="demoAbrir" data-r="${k}">${l}</button>`).join('')}</div></div>`;
 async function acoesAdmin(a, t, id){
-  if (!['admAtualizar','admAbrir','admSair','admMais','admPlanilha','admBaixa','admBaixaOk','admDesfazer','admValor','admValorOk','admValorPlano'].includes(a)) return false;
+  if (!['admAtualizar','admAbrir','admSair','admMais','admPlanilha','admBaixa','admBaixaOk','admDesfazer','admValor','admValorOk','admValorPlano','demoAbrir','demoSair','demoReiniciar'].includes(a)) return false;
+  if (a === 'demoSair'){ demoSair(); return true; }
+  if (a === 'demoReiniciar'){ if (S.demo && confirm('Apagar tudo o que você fez no teste e recomeçar com a empresa de exemplo?')){ const r = S.demo; delete (S.demoMem || {})[r]; local = demoDados(r); S.empresas = Object.values(local.empresas); S.tab = 'inicio'; setEmp('DEMO', false); toast('Teste recomeçado.'); } return true; }
   if (!S.adminPlat) return true;
+  if (a === 'demoAbrir'){ demoEntrar(t.dataset.r); return true; }
   if (a === 'admAtualizar'){ await admCarregar(true); toast('Painel atualizado.'); return true; }
   if (a === 'admMais'){ S.admLim = (S.admLim || 50) + 50; render(); return true; }
   if (a === 'admBaixa'){ formBaixaNotaone(id); return true; }
@@ -3323,6 +3404,7 @@ function criarShim(sb){
 
 // chamadas ao servidor
 async function api(rota, body){
+  if (S.demo) throw new Error('Modo de teste: isto não é enviado ao servidor (SEFAZ, documentos, cobrança). Na empresa de verdade funciona normalmente.');
   const { data:{ session } } = await SB.auth.getSession();
   if (!session) throw new Error('Sua sessão expirou. Entre de novo.');
   let r;
@@ -3334,6 +3416,7 @@ async function api(rota, body){
 }
 async function emitirServidor(modelo, payload, nota, extras, alvo, reenviar){
   $(alvo).innerHTML = `<div class="msg info">${modelo === '99' ? 'Registrando a venda…' : 'Enviando para a SEFAZ…'}</div>`;
+  if (S.demo){ $(alvo).innerHTML = ''; return demoEmitir(modelo, nota); }
   try {
     const r = await api('emitir', { empresa_id:S.empId, modelo, payload, nota, extras, ...(reenviar ? { reenviar } : {}) });
     // rejeitada: o formulário continua preenchido e fica ligado a esta nota, para corrigir e reenviar com o mesmo número
@@ -3388,6 +3471,7 @@ async function aoMudarSessao(session){
   }, 2500);
 }
 async function carregarPapel(id){
+  if (S.demo){ S.papel = 'gerente'; S.isAdmin = true; S.papelEmp = 'dono'; return; } // modo de teste do Painel: acesso completo à empresa de exemplo
   if (!SB || !id){ S.papel = 'gerente'; S.isAdmin = true; S.papelEmp = null; return; }
   const { data } = await SB.rpc('meu_papel', { e:id });
   if (S.empId !== id) return;
