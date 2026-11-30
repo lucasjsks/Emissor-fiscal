@@ -11,7 +11,7 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = 'service';
 
 // ---------- tela (módulo) ----------
 const ctx = { window:{}, crypto:webcrypto, location:{ origin:'https://app.notaoneapp.com.br' }, isoNow:() => '2026-11-30T10:00:00-03:00',
-  num:v => Number(String(v ?? '').replace(',', '.')) || 0, dig:s => String(s || '').replace(/\D/g, ''), emp:() => ({ fantasia:'Escritório Sousa' }),
+  num:v => Number(String(v ?? '').replace(',', '.')) || 0, dig:s => String(s || '').replace(/\D/g, ''), emp:() => ({ fantasia:'Escritório Sousa', protocolo_publico:ctx.__publico }), S:{ meuId:'U3', papel:'operador' }, __publico:true,
   dataBR:d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '' };
 vm.createContext(ctx);
 vm.runInContext(readFileSync(new URL('../modulos/servico/protocolos.js', import.meta.url), 'utf8'), ctx);
@@ -38,6 +38,19 @@ test('protocolos: mensagem do WhatsApp leva etapa, nº e link de acompanhamento'
   assert.match(m, /Olá Maria!/); assert.match(m, /Aguardando documentos/); assert.match(m, /Falta o comprovante/);
   assert.match(m, /https:\/\/app\.notaoneapp\.com\.br\/acompanhar\?p=2026-7K4P9Q/);
 });
+test('protocolos: sem acompanhamento público, a mensagem não leva link', () => {
+  ctx.__publico = false;
+  const m = msgWhats({ cliente_nome:'Maria', servico:'Regularizar CPF', etapa:'andamento', codigo:'2026-7K4P9Q', historico:[] });
+  ctx.__publico = true;
+  assert.match(m, /2026-7K4P9Q/); assert.ok(!/acompanhar/.test(m));
+});
+test('protocolos: executor vê as demandas dele e as novas sem executor', () => {
+  const { minha } = mod._teste;
+  assert.equal(minha({ executor_id:'U3', etapa:'andamento' }), true);
+  assert.equal(minha({ executor_id:'U9', etapa:'nova' }), false, 'mandada para outro executor');
+  assert.equal(minha({ etapa:'nova' }), true, 'nova sem executor: qualquer um pega');
+  assert.equal(minha({ etapa:'andamento' }), false);
+});
 test('protocolos: registro do módulo', () => {
   assert.equal(mod.id, 'protocolos');
   assert.deepEqual([...mod.cols], ['pr_protocolos', 'pr_servicos']);
@@ -51,7 +64,7 @@ const { default: handler, normCodigo: normSrv } = await import('../api/protocolo
 let docs, membros, storage, chamadas;
 beforeEach(() => {
   docs = {
-    'empresas/E1':{ fantasia:'Escritório Sousa', telefone:'(86) 98193-1921', municipio:'Campo Maior', uf:'PI' },
+    'empresas/E1':{ fantasia:'Escritório Sousa', telefone:'(86) 98193-1921', municipio:'Campo Maior', uf:'PI', protocolo_publico:true },
     'empresas/E1/pr_protocolos/p1':{ id:'p1', codigo:'2026-7K4P9Q', cliente_nome:'Maria da Silva', cpf:'52998224725', servico:'Regularizar CPF', descricao:'CPF suspenso',
       obs_interna:'cliente difícil', etapa:'documentos', criado_em:'2026-11-30T10:00:00-03:00', prazo:'2026-12-15',
       historico:[{ etapa:'recebido', obs:'Pedido recebido.', em:'2026-11-30T10:00:00-03:00', por:'U1' }, { etapa:'documentos', obs:'Falta comprovante.', em:'2026-11-30T11:00:00-03:00', por:'U1' }],
@@ -99,6 +112,11 @@ test('consulta pública: só o que o cliente pode ver', async () => {
   const txt = JSON.stringify(r.body);
   assert.ok(!txt.includes('cliente difícil') && !txt.includes('52998224725') && !txt.includes('rg.pdf') && !txt.includes('U1'), 'nada interno vaza');
   assert.equal(r.body.empresa.nome, 'Escritório Sousa');
+});
+test('consulta pública: desligada na empresa = não encontrado', async () => {
+  docs['empresas/E1'].protocolo_publico = false;
+  const r = await publico({ acao:'consultar', codigo:'2026-7K4P9Q' });
+  assert.equal(r.code, 404); assert.ok(!JSON.stringify(r.body).includes('Maria'));
 });
 test('consulta pública: número errado ou inexistente', async () => {
   assert.equal((await publico({ codigo:'abc' })).code, 400);

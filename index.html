@@ -1003,7 +1003,7 @@ function render(){
   } else if (S.pdv && S.tab === 'venda') m.innerHTML = vPdv();
   else if (modServ() && (modServ().views || {})[S.tab]) m.innerHTML = modServ().views[S.tab]();
   else m.innerHTML = ({ inicio:vInicio, venda:vVenda, nfe:vNfeTab, notas:vNotas, caixa:vCaixa, compras:vCompras, estoque:vProdutos, produtos:vProdutos, clientes:vClientes, relatorios:vRelatorios, financeiro:vFinanceiro, empresa:vEmpresa })[S.tab]();
-  if (S.demo && e && S.tab !== 'admin') m.insertAdjacentHTML('afterbegin', `<div class="msg info demo-faixa" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#efe9ff;color:#3d2a8a;border-color:#d8ccff"><b>🧪 Modo de teste</b><span style="flex:1">Empresa de exemplo (${esc((DEMO_RAMOS.find(x => x[0] === S.demo) || [, ''])[1])}). Pode clicar em tudo: nada é gravado no banco nem enviado para a SEFAZ.</span><button class="btn sm" data-act="demoReiniciar">Recomeçar do zero</button><button class="btn sm pri" data-act="demoSair">Sair do teste</button></div>`);
+  if (S.demo && e && S.tab !== 'admin') m.insertAdjacentHTML('afterbegin', `<div class="msg info demo-faixa" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#efe9ff;color:#3d2a8a;border-color:#d8ccff"><b>🧪 Modo de teste</b><span style="flex:1">Empresa de exemplo (${esc((DEMO_RAMOS.find(x => x[0] === S.demo) || [, ''])[1])}). Pode clicar em tudo: nada é gravado no banco nem enviado para a SEFAZ.</span>${((e.funcionarios || []).length) ? `<span class="seg" style="margin:0">${[['', 'Administrador'], ...(e.funcionarios || []).map(f => [f.user_id, f.nome])].map(([u, n]) => `<button class="${(S.demoComo || '') === u ? 'on' : ''}" data-act="demoComo" data-u="${esc(u)}" title="Ver o sistema como ${esc(n)}">${esc(n)}</button>`).join('')}</span>` : ''}<button class="btn sm" data-act="demoReiniciar">Recomeçar do zero</button><button class="btn sm pri" data-act="demoSair">Sair do teste</button></div>`);
   if (!fora && S.suporte && S.empId === S.suporte && e && S.tab !== 'admin') m.insertAdjacentHTML('afterbegin', `<div class="msg warn" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>Modo suporte</b><span style="flex:1">Você está vendo o sistema de <b>${esc(e.fantasia || e.razao || '')}</b> — somente leitura (nada é alterado).</span><button class="btn sm pri" data-act="admSair">Voltar ao Painel NotaOne</button></div>`);
   if (aid){ const el = document.getElementById(aid); if (el && el !== document.activeElement){ if (typeof val === 'string' && el.value !== val) el.value = val; el.focus(); try { el.setSelectionRange(sel, sel); } catch(_){} } }
 }
@@ -2991,11 +2991,15 @@ function demoDados(r){
   if (r === 'protocolos'){
     [['s1','Regularizar CPF',15],['s2','Abertura de MEI',5],['s3','Declaração de Imposto de Renda',10]].forEach(([id, nome, prazo_dias]) => add('pr_servicos', { id, nome, prazo_dias }));
     const H = (etapa, obs, em) => ({ etapa, obs, em, por:null });
-    const pr = (id, n, codigo, cliente_nome, cpf, servico, etapa, criado, prazo, hist, extra = {}) => add('pr_protocolos', { id, numero:n, codigo, cliente_nome, cpf, telefone:'(86) 99988-77' + String(10 + n), servico, etapa, criado_em:criado, prazo, historico:hist, anexos:[], ...extra });
-    pr('t1', 1, 'TESTE-H7KQ2M', 'José Pereira Lima', '52998224725', 'Abertura de MEI', 'concluido', dh(-20), diaMais(hoje, -15), [H('recebido', 'Pedido recebido pelo escritório.', dh(-20)), H('andamento', '', dh(-19)), H('concluido', 'MEI aberto. O CNPJ está no documento.', dh(-17))], { concluido_em:dh(-17) });
-    pr('t2', 2, 'TESTE-R4WX9C', 'Ana Beatriz Costa', '11144477735', 'Declaração de Imposto de Renda', 'andamento', dh(-12), diaMais(hoje, -2), [H('recebido', 'Pedido recebido pelo escritório.', dh(-12)), H('andamento', 'Conferindo os informes de rendimento.', dh(-10))]);
-    pr('t3', 3, 'TESTE-B8NT3P', 'Carlos Henrique Sousa', '52998224725', 'Regularizar CPF', 'documentos', dh(-5), diaMais(hoje, 10), [H('recebido', 'Pedido recebido pelo escritório.', dh(-5)), H('documentos', 'Falta enviar foto do RG e comprovante de endereço.', dh(-4))]);
-    pr('t4', 4, 'TESTE-M2ZJ6F', 'Francisca das Chagas', '11144477735', 'Regularizar CPF', 'analise', dh(-1), diaMais(hoje, 1), [H('recebido', 'Pedido recebido pelo escritório.', dh(-1)), H('analise', '', dh(0, '08:00'))]);
+    // executores = funcionários de exemplo (o administrador usa "Ver como" na faixa do teste para entrar como eles)
+    L.empresas[E].funcionarios = [{ user_id:'demo-f1', nome:'Joana Lima' }, { user_id:'demo-f2', nome:'Pedro Alves' }];
+    const pr = (id, n, codigo, cliente_nome, cpf, servico, etapa, criado, prazo, hist, extra = {}) => add('pr_protocolos', { id, numero:n, ...(codigo ? { codigo } : {}), cliente_nome, cpf, telefone:'(86) 99988-77' + String(10 + n), servico, etapa, criado_em:criado, prazo, historico:hist, anexos:[], ...extra });
+    const J = { executor_id:'demo-f1', executor_nome:'Joana Lima' }, P2 = { executor_id:'demo-f2', executor_nome:'Pedro Alves' };
+    pr('t1', 1, 'TESTE-H7KQ2M', 'José Pereira Lima', '52998224725', 'Abertura de MEI', 'concluido', dh(-20), diaMais(hoje, -15), [H('nova', 'Demanda criada e enviada para Joana Lima.', dh(-20)), H('recebido', 'Demanda recebida por Joana Lima. Protocolo gerado.', dh(-20, '11:00')), H('andamento', '', dh(-19)), H('concluido', 'MEI aberto. O CNPJ está no documento.', dh(-17))], { ...J, concluido_em:dh(-17) });
+    pr('t2', 2, 'TESTE-R4WX9C', 'Ana Beatriz Costa', '11144477735', 'Declaração de Imposto de Renda', 'andamento', dh(-12), diaMais(hoje, -2), [H('nova', 'Demanda criada e enviada para Pedro Alves.', dh(-12)), H('recebido', 'Demanda recebida por Pedro Alves. Protocolo gerado.', dh(-12, '14:00')), H('andamento', 'Conferindo os informes de rendimento.', dh(-10))], P2);
+    pr('t3', 3, 'TESTE-B8NT3P', 'Carlos Henrique Sousa', '52998224725', 'Regularizar CPF', 'documentos', dh(-5), diaMais(hoje, 10), [H('nova', 'Demanda criada e enviada para Joana Lima.', dh(-5)), H('recebido', 'Demanda recebida por Joana Lima. Protocolo gerado.', dh(-5, '09:00')), H('documentos', 'Falta a foto do RG e o comprovante de endereço do cliente.', dh(-4))], J);
+    pr('t4', 4, '', 'Francisca das Chagas', '11144477735', 'Regularizar CPF', 'nova', dh(0, '08:00'), diaMais(hoje, 15), [H('nova', 'Demanda criada e enviada para Joana Lima.', dh(0, '08:00'))], J);
+    pr('t5', 5, '', 'Raimundo Nonato Silva', '52998224725', 'Abertura de MEI', 'nova', dh(0, '09:30'), diaMais(hoje, 5), [H('nova', 'Demanda criada.', dh(0, '09:30'))]);
   }
   L.config = { empresaAtual:E };
   return L;
@@ -3012,8 +3016,9 @@ async function demoEmitir(modelo, nota){
 }
 function demoEntrar(r){
   if (!S.adminPlat || !DEMO_RAMOS.some(x => x[0] === r)) return;
-  if (!S.demo) S.demoBk = { db, local, empId:S.empId, mode:S.mode, suporte:S.suporte };
+  if (!S.demo){ S.demoBk = { db, local, empId:S.empId, mode:S.mode, suporte:S.suporte }; S.demoMeuId = S.meuId; }
   else (S.demoMem = S.demoMem || {})[S.demo] = local;
+  S.demoComo = null;
   S.demoMem = S.demoMem || {};
   unsubs.forEach(u => u()); unsubs = [];
   db = null; local = S.demoMem[r] || demoDados(r); S.demo = r; S.mode = 'local'; S.suporte = null;
@@ -3023,15 +3028,16 @@ function demoEntrar(r){
 function demoSair(){
   const b = S.demoBk; if (!S.demo || !b) return;
   (S.demoMem = S.demoMem || {})[S.demo] = local; // volta no mesmo ponto se entrar de novo nesta aba
-  S.demo = null; db = b.db; local = b.local; S.mode = b.mode; S.suporte = null; S.demoBk = null; S.pdv = false;
+  S.demo = null; S.demoComo = null; S.meuId = S.demoMeuId; db = b.db; local = b.local; S.mode = b.mode; S.suporte = null; S.demoBk = null; S.pdv = false;
   S.empresas = filtrarEmpresas(); S.tab = 'admin';
   setEmp(b.empId && S.empresas.some(e => e.id === b.empId) ? b.empId : (S.empresas[0] || {}).id || null, false);
 }
 const cardDemo = () => `<div class="dsh-card" style="margin-bottom:12px"><h3>🧪 Testar o sistema</h3><div class="sub">Abre o sistema com uma empresa de exemplo, do jeito que o cliente vê. Pode clicar em tudo: nada é gravado no banco nem enviado para a SEFAZ, e nenhum cliente é afetado.</div>
   <div class="actions" style="justify-content:flex-start;flex-wrap:wrap;margin-top:10px">${DEMO_RAMOS.map(([k, l]) => `<button class="btn${k === 'protocolos' ? ' pri' : ''}" data-act="demoAbrir" data-r="${k}">${l}</button>`).join('')}</div></div>`;
 async function acoesAdmin(a, t, id){
-  if (!['admAtualizar','admAbrir','admSair','admMais','admPlanilha','admBaixa','admBaixaOk','admDesfazer','admValor','admValorOk','admValorPlano','demoAbrir','demoSair','demoReiniciar'].includes(a)) return false;
+  if (!['admAtualizar','admAbrir','admSair','admMais','admPlanilha','admBaixa','admBaixaOk','admDesfazer','admValor','admValorOk','admValorPlano','demoAbrir','demoSair','demoReiniciar','demoComo'].includes(a)) return false;
   if (a === 'demoSair'){ demoSair(); return true; }
+  if (a === 'demoComo'){ if (S.demo){ S.demoComo = t.dataset.u || null; S.prVistos = null; await carregarPapel(S.empId); S.tab = S.demoComo ? (abas()[0] || ['inicio'])[0] : 'inicio'; render(); toast(S.demoComo ? 'Agora você está vendo como ' + t.textContent + ' (executor).' : 'De volta como administrador.'); } return true; }
   if (a === 'demoReiniciar'){ if (S.demo && confirm('Apagar tudo o que você fez no teste e recomeçar com a empresa de exemplo?')){ const r = S.demo; delete (S.demoMem || {})[r]; local = demoDados(r); S.empresas = Object.values(local.empresas); S.tab = 'inicio'; setEmp('DEMO', false); toast('Teste recomeçado.'); } return true; }
   if (!S.adminPlat) return true;
   if (a === 'demoAbrir'){ demoEntrar(t.dataset.r); return true; }
@@ -3471,7 +3477,7 @@ async function aoMudarSessao(session){
   }, 2500);
 }
 async function carregarPapel(id){
-  if (S.demo){ S.papel = 'gerente'; S.isAdmin = true; S.papelEmp = 'dono'; return; } // modo de teste do Painel: acesso completo à empresa de exemplo
+  if (S.demo){ const f = !!S.demoComo; S.papel = f ? 'operador' : 'gerente'; S.isAdmin = !f; S.papelEmp = f ? 'operador' : 'dono'; S.meuId = S.demoComo || S.demoMeuId; return; } // modo de teste do Painel: dono da empresa de exemplo, ou "ver como" um funcionário
   if (!SB || !id){ S.papel = 'gerente'; S.isAdmin = true; S.papelEmp = null; return; }
   const { data } = await SB.rpc('meu_papel', { e:id });
   if (S.empId !== id) return;
