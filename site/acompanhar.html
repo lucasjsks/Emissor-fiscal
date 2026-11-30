@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acompanhe seu protocolo</title>
+<meta name="description" content="Digite o número do seu protocolo e acompanhe o andamento do seu pedido.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,sans-serif;color:#0A1630;background:#F5F7FB;min-height:100vh;display:flex;flex-direction:column}
+header{background:#0A1630;color:#fff}
+.top{max-width:760px;margin:0 auto;padding:22px 20px 70px}
+.top h1{font-family:'Space Grotesk',sans-serif;font-size:30px;letter-spacing:-.8px;margin:0 0 6px}
+.top p{margin:0;color:#B8C2D9;font-size:15px}
+main{flex:1;width:100%;max-width:760px;margin:-52px auto 0;padding:0 20px 40px}
+.card{background:#fff;border:1px solid #E6EAF1;border-radius:20px;padding:22px;box-shadow:0 20px 50px rgba(10,22,48,.08);margin-bottom:16px}
+form{display:flex;gap:8px;flex-wrap:wrap}
+form label{flex:1 1 100%;font-weight:600;font-size:13px}
+input{flex:1 1 220px;min-width:0;font:inherit;font-family:'Space Grotesk',sans-serif;font-size:20px;letter-spacing:1.5px;text-transform:uppercase;padding:12px 14px;border:1.5px solid #CDD5E2;border-radius:12px;color:#0A1630}
+input:focus{outline:2px solid #0E7A5A;outline-offset:1px;border-color:#0E7A5A}
+button{flex:0 0 auto;background:#0A1630;color:#fff;border:0;border-radius:999px;padding:0 24px;min-height:50px;font:inherit;font-weight:700;font-size:16px;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+.msg{margin-top:12px;padding:12px 14px;border-radius:12px;font-size:14.5px;line-height:1.5;background:#FDECEC;color:#8A1C1C}
+.cab{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start}
+.cab small{display:block;color:#4A5875;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+.cab .cod{font-family:'Space Grotesk',sans-serif;font-size:26px;letter-spacing:1px}
+.etq{display:inline-block;padding:6px 12px;border-radius:999px;font-weight:700;font-size:14px}
+.serv{font-family:'Space Grotesk',sans-serif;font-size:22px;margin:14px 0 2px}
+.cinza{color:#4A5875;font-size:14px;line-height:1.5}
+.trilha{display:flex;margin:22px 0 6px}
+.trilha div{flex:1;text-align:center;font-size:12px;color:#8a93a6;position:relative;padding:0 2px}
+.trilha div:before{content:'';position:absolute;top:15px;left:-50%;width:100%;height:3px;background:#e3e8f0;z-index:0}
+.trilha div:first-child:before{display:none}
+.trilha div.ok:before,.trilha div.on:before{background:#13804a}
+.trilha i{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;width:32px;height:32px;margin:0 auto 6px;border-radius:50%;background:#eef1f6;font-style:normal;font-weight:700}
+.trilha .ok{color:#13804a}.trilha .ok i{background:#13804a;color:#fff}
+.trilha .on{color:#0A1630;font-weight:700}.trilha .on i{background:#0A1630;color:#C6F432;box-shadow:0 0 0 5px rgba(198,244,50,.45)}
+.aviso{margin-top:14px;padding:12px 14px;border-radius:12px;background:#FFF6DD;color:#6b4d00;font-size:14.5px;line-height:1.5}
+.aviso.ok{background:#E7F5EE;color:#0F5132}.aviso.bad{background:#FDECEC;color:#8A1C1C}
+h2{font-family:'Space Grotesk',sans-serif;font-size:19px;margin:0 0 12px}
+.hist{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #eef1f6}
+.hist:last-child{border:0}
+.hist>i{flex:0 0 12px;height:12px;border-radius:50%;margin-top:5px}
+.hist b{font-size:15px}.hist .q{color:#4A5875;font-size:13px}.hist p{margin:4px 0 0;font-size:14.5px;line-height:1.5}
+.doc{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #E6EAF1;border-radius:12px;margin-bottom:8px;text-decoration:none;color:#0A1630}
+.doc:hover{border-color:#0A1630}.doc span{flex:1;min-width:0;overflow-wrap:anywhere}.doc b{color:#0E7A5A;white-space:nowrap}
+.zap{display:inline-block;margin-top:6px;background:#25D366;color:#fff;text-decoration:none;font-weight:700;padding:11px 18px;border-radius:999px}
+footer{text-align:center;color:#8a93a6;font-size:12px;padding:16px}
+footer a{color:#8a93a6}
+@media (max-width:560px){.top h1{font-size:25px}.trilha div{font-size:10px}.trilha i{width:26px;height:26px}.trilha div:before{top:12px}.cab .cod{font-size:21px}}
+</style>
+</head>
+<body>
+<header><div class="top"><h1 id="titulo">Acompanhe seu protocolo</h1><p id="subtitulo">Digite o número que você recebeu no comprovante ou no WhatsApp.</p></div></header>
+<main>
+  <div class="card">
+    <form id="f" autocomplete="off">
+      <label for="cod">Número do protocolo</label>
+      <input id="cod" placeholder="2026-7K4P9Q" maxlength="14" inputmode="text" autocapitalize="characters" spellcheck="false" required>
+      <button id="bt">Consultar</button>
+    </form>
+    <div id="erro"></div>
+  </div>
+  <div id="res"></div>
+</main>
+<footer>Acompanhamento on-line por <a href="/site">NotaOne</a></footer>
+<script>
+const ETAPAS = [['recebido','Recebido'],['analise','Em análise'],['documentos','Aguardando documentos'],['andamento','Em andamento'],['concluido','Concluído']];
+const NOME = Object.fromEntries([...ETAPAS, ['cancelado','Cancelado']]);
+const COR = { recebido:'#257de0', analise:'#6a4ce2', documentos:'#c48a00', andamento:'#0e8f8e', concluido:'#13804a', cancelado:'#8a93a6' };
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const dataBR = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '';
+const hora = d => d && d.length > 15 ? d.slice(11, 16) : '';
+const norm = c => String(c || '').toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/^(\d{4})([0-9A-Z]{6})$/, '$1-$2');
+const tam = b => !b ? '' : b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (Math.round(b / 104857.6) / 10).toString().replace('.', ',') + ' MB';
+
+function mostrar(j){
+  const p = j.protocolo, e = j.empresa, i = ETAPAS.findIndex(([k]) => k === p.etapa), hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+  document.title = 'Protocolo ' + p.codigo + (e.nome ? ' — ' + e.nome : '');
+  if (e.nome){ $('#titulo').textContent = e.nome; $('#subtitulo').textContent = 'Acompanhamento do seu pedido' + (e.cidade ? ' · ' + e.cidade : ''); }
+  let aviso = '';
+  if (p.etapa === 'concluido') aviso = `<div class="aviso ok"><b>Serviço concluído${p.concluido_em ? ' em ' + dataBR(p.concluido_em) : ''}.</b>${p.documentos.length ? ' Os documentos estão logo abaixo para baixar.' : ''}</div>`;
+  else if (p.etapa === 'cancelado') aviso = `<div class="aviso bad"><b>Este protocolo foi cancelado${p.cancelado_em ? ' em ' + dataBR(p.cancelado_em) : ''}.</b> Em caso de dúvida, fale com o escritório.</div>`;
+  else if (p.etapa === 'documentos') aviso = `<div class="aviso"><b>Estamos aguardando documentos seus para continuar.</b> Veja a observação no andamento abaixo ou fale com o escritório.</div>`;
+  const zapN = String(e.telefone || '').replace(/\D/g, ''), zap = zapN.length >= 10 ? 'https://wa.me/' + (zapN.startsWith('55') ? zapN : '55' + zapN) + '?text=' + encodeURIComponent('Olá! Quero falar sobre o protocolo ' + p.codigo + '.') : '';
+  $('#res').innerHTML = `
+  <div class="card">
+    <div class="cab"><div><small>Protocolo</small><div class="cod">${esc(p.codigo)}</div></div>
+      <div><span class="etq" style="background:${COR[p.etapa]}1f;color:${COR[p.etapa]}">${esc(NOME[p.etapa])}</span></div></div>
+    <div class="serv">${esc(p.servico)}</div>
+    <div class="cinza">${p.cliente ? 'Cliente: ' + esc(p.cliente) + (p.documento ? ' · ' + esc(p.documento) : '') + '<br>' : ''}Aberto em ${dataBR(p.aberto_em)}${p.prazo && !['concluido','cancelado'].includes(p.etapa) ? ' · Previsão de conclusão: <b>' + dataBR(p.prazo) + '</b>' + (p.prazo < hoje ? ' (em andamento após a previsão)' : '') : ''}</div>
+    ${p.descricao ? `<p class="cinza" style="margin:10px 0 0">${esc(p.descricao)}</p>` : ''}
+    ${p.etapa === 'cancelado' ? '' : `<div class="trilha">${ETAPAS.map(([k, l], j) => `<div class="${j < i ? 'ok' : j === i ? 'on' : ''}"><i>${j < i ? '✓' : j + 1}</i>${l}</div>`).join('')}</div>`}
+    ${aviso}
+  </div>
+  ${p.documentos.length ? `<div class="card"><h2>Documentos para você</h2>${p.documentos.map(d => `<a class="doc" href="${esc(d.url)}" target="_blank" rel="noopener">📄 <span>${esc(d.nome)} <span class="cinza">${tam(d.tamanho)}</span></span><b>Baixar</b></a>`).join('')}<p class="cinza" style="margin:4px 0 0;font-size:12px">Os links valem por 1 hora. Se expirar, consulte o protocolo de novo.</p></div>` : ''}
+  <div class="card"><h2>Andamento</h2>${(p.historico || []).slice().reverse().map(h => `<div class="hist"><i style="background:${COR[h.etapa] || '#8a93a6'}"></i><div><b>${esc(NOME[h.etapa] || h.etapa)}</b> <span class="q">${dataBR(h.em)} ${hora(h.em)}</span>${h.obs ? `<p>${esc(h.obs)}</p>` : ''}</div></div>`).join('')}</div>
+  ${e.nome || zap ? `<div class="card"><h2>Dúvidas?</h2><div class="cinza">Fale com ${esc(e.nome || 'o escritório')}${e.telefone ? ' · ' + esc(e.telefone) : ''}. Informe o nº do protocolo <b>${esc(p.codigo)}</b>.</div>${zap ? `<a class="zap" href="${zap}" target="_blank" rel="noopener">Falar no WhatsApp</a>` : ''}</div>` : ''}`;
+}
+
+async function consultar(codigo){
+  codigo = norm(codigo); $('#cod').value = codigo; $('#erro').innerHTML = '';
+  if (!/^\d{4}-[0-9A-Z]{6}$/.test(codigo)){ $('#erro').innerHTML = '<div class="msg">Confira o número do protocolo. Ele tem este formato: <b>2026-7K4P9Q</b>.</div>'; return; }
+  $('#bt').disabled = true; $('#bt').textContent = 'Consultando…';
+  try {
+    const r = await fetch('/api/protocolo', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ acao:'consultar', codigo }) });
+    const j = await r.json().catch(() => ({ erro:'Não foi possível consultar agora. Tente de novo em instantes.' }));
+    if (!r.ok) throw new Error(j.erro || 'Não foi possível consultar.');
+    mostrar(j);
+    history.replaceState(null, '', '?p=' + encodeURIComponent(codigo));
+  } catch(err){ $('#res').innerHTML = ''; $('#erro').innerHTML = `<div class="msg">${esc(err.message === 'Failed to fetch' ? 'Sem conexão. Confira a internet e tente de novo.' : err.message)}</div>`; }
+  $('#bt').disabled = false; $('#bt').textContent = 'Consultar';
+}
+$('#f').addEventListener('submit', ev => { ev.preventDefault(); consultar($('#cod').value); });
+const inicial = new URLSearchParams(location.search).get('p');
+if (inicial) consultar(inicial);
+</script>
+</body>
+</html>

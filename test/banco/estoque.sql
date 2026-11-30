@@ -176,3 +176,14 @@ reset role; select pg_temp.como('55555555-5555-5555-5555-555555555555','admin@x.
 select public.admin_valor_mensalidade(:'e', 0, null) is null as volta_ao_plano;
 select not (data ? 'mensalidade_especial') as sem_especial from docs where path='empresas/'||:'e';
 reset role;
+
+-- módulo Protocolos: funcionário grava protocolo, não grava serviços oferecidos; nº do protocolo único no NotaOne inteiro
+reset role; select pg_temp.como('11111111-1111-1111-1111-111111111111','dono@x.com'); set role authenticated;
+select public.pode_gravar('empresas/'||:'e'||'/pr_protocolos', :'e') as dono_grava_protocolo, public.pode_gravar('empresas/'||:'e'||'/pr_servicos', :'e') as dono_grava_servicos;
+insert into docs (path, col, empresa_id, data) values ('empresas/'||:'e'||'/pr_protocolos/pa', 'empresas/'||:'e'||'/pr_protocolos', :'e', '{"codigo":"2026-AAAAAA","etapa":"recebido"}');
+insert into docs (path, col, empresa_id, data) values ('empresas/'||:'e'||'/pr_protocolos/pb', 'empresas/'||:'e'||'/pr_protocolos', :'e', '{"codigo":"2026-AAAAAA","etapa":"recebido"}');
+select count(*) = 1 as codigo_unico_ok from docs where data->>'codigo' = '2026-AAAAAA';
+reset role;
+select public.definir_ramo((select public.doc_empresa(data) from docs where path='empresas/'||:'e'), 'protocolos') as ramo_protocolos;
+select data->>'servico' = 'protocolos' as virou_protocolos from docs where path='empresas/'||:'e';
+select public.definir_ramo((select public.doc_empresa(data) from docs where path='empresas/'||:'e'), 'comercio') as volta_comercio_2;

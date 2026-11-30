@@ -182,7 +182,7 @@ test('cron: exige o segredo, manda só para quem chegou o dia', async () => {
   assert.equal(r.body.total, dia >= 28 ? 2 : 1);
   assert.ok(recebidos.some(m => /To: contador@escritorio.com/.test(m)));
   const r2 = await chamarH({ method:'GET', headers:{ authorization:'Bearer segredo', host:'app.test' } });
-  assert.equal(r2.body.total, dia >= 28 ? 1 : 0, 'não manda de novo o mesmo mês');
+  assert.equal(r2.body.total, 0, 'não manda de novo o mesmo mês');
 });
 
 test('baixar: devolve o ZIP em base64', async () => {
