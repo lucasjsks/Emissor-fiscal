@@ -281,7 +281,7 @@ begin
     select jsonb_strip_nulls(jsonb_build_object(
       'id', e.empresa_id, 'fantasia', e.data->'fantasia', 'razao', e.data->'razao', 'cnpj', e.data->'cnpj', 'cpf', e.data->'cpf',
       'doc_tipo', e.data->'doc_tipo', 'modulo', e.data->'modulo', 'servico', e.data->'servico', 'plano', e.data->'plano',
-      'assinatura', (e.data->'assinatura') - 'mensalidades', 'sem_mensalidade', e.data->'sem_mensalidade', 'mensalidade_manual', e.data->'mensalidade_manual', 'mensalidade_especial', e.data->'mensalidade_especial', 'ambiente', e.data->'ambiente',
+      'assinatura', ((e.data->'assinatura') - 'mensalidades') || jsonb_build_object('pagas', coalesce(jsonb_path_query_array(e.data->'assinatura'->'mensalidades', '$[*] ? (@.pago_em != null)'), '[]'::jsonb)), 'sem_mensalidade', e.data->'sem_mensalidade', 'mensalidade_manual', e.data->'mensalidade_manual', 'mensalidade_especial', e.data->'mensalidade_especial', 'ambiente', e.data->'ambiente',
       'certificado', e.data->'certificado', 'telefone', e.data->'telefone', 'municipio', e.data->'municipio', 'uf', e.data->'uf',
       'funcionarios', case when jsonb_typeof(e.data->'funcionarios') = 'array' then jsonb_array_length(e.data->'funcionarios') else 0 end,
       'criado_em', dono.criado_em, 'dono_email', dono.email,

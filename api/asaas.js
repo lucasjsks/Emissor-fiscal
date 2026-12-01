@@ -40,6 +40,18 @@ const hojeBR = () => isoBR().slice(0, 10);
 // primeira mensalidade: 30 dias depois de assinar
 export const DIAS_PRIMEIRA = 30;
 export const primeiroVenc = (hoje = hojeBR()) => new Date(Date.parse(hoje + 'T12:00:00Z') + DIAS_PRIMEIRA * 864e5).toISOString().slice(0, 10);
+// 1º vencimento no Asaas (pedido do Lucas, 01/12/2026): empresa que já estava cadastrada mantém o vencimento que tinha no
+// Painel — pago até da baixa manual ou, sem baixa, cadastro + 30 dias; vencimento que já passou vira hoje (o Asaas não aceita data passada).
+// Sem nada disso (empresa nova), 30 dias a partir de hoje.
+export function vencInicial(e, cadastro, hoje = hojeBR()){
+  const mm = (e && e.mensalidade_manual) || {};
+  const base = mm.pago_ate || (cadastro ? primeiroVenc(String(cadastro).slice(0, 10)) : primeiroVenc(hoje));
+  return base < hoje ? hoje : base;
+}
+async function cadastroDoDono(empresa_id){
+  try { const m = await sb(`/rest/v1/membros?select=criado_em&empresa_id=eq.${encodeURIComponent(empresa_id)}&papel=eq.dono&order=criado_em.asc&limit=1`);
+    return Array.isArray(m) && m[0] && m[0].criado_em || null; } catch { return null; }
+}
 export function resumoMensalidade(p){
   return { id:p.id, valor:Number(p.value) || 0, venc:p.dueDate || '', status:p.status || '', pago_em:p.clientPaymentDate || p.paymentDate || p.confirmedDate || null,
     forma:p.billingType || '', link:p.invoiceUrl || '', boleto:p.bankSlipUrl || '' };
@@ -80,14 +92,14 @@ export async function assinar(empresa_id, e, u){
       mobilePhone:fone.length >= 10 ? fone : undefined, externalReference:empresa_id, company:e.fantasia || undefined });
   }
   const sub = await asaas('POST', '/subscriptions', { customer:cli.id, billingType:'UNDEFINED', value:valorDaEmpresa(e) || valorMensal(), cycle:'MONTHLY',
-    nextDueDate:primeiroVenc(), description:'Mensalidade NotaOne — Emissão Inteligente', externalReference:empresa_id });
+    nextDueDate:vencInicial(e, await cadastroDoDono(empresa_id)), description:'Mensalidade NotaOne — Emissão Inteligente', externalReference:empresa_id });
   const novo = { id:sub.id, cliente:cli.id, ambiente:ambienteAsaas(), criada_em:isoBR(), criada_por:u.id };
   await rpc('gravar_campo_empresa', { e:empresa_id, caminho:['assinatura'], valor:novo });
   return atualizar(empresa_id, { ...e, assinatura:novo });
 }
 
 // empresa que já escolheu o plano mas ainda não tem assinatura no ambiente atual do Asaas (pedido do Lucas, 26/11/2026:
-// quando a cobrança for ligada, as empresas que escolheram plano antes ganham a mensalidade sozinhas, 1ª cobrança em 30 dias).
+// quando a cobrança for ligada, as empresas que escolheram plano antes ganham a mensalidade sozinhas, com o vencimento que já tinham — vencInicial).
 // Assinatura cancelada não é recriada; empresa marcada pelo suporte com sem_mensalidade (teste, cortesia) fica de fora.
 export function precisaAssinar(e){
   if (!e || !(e.plano && e.plano.id) || e.sem_mensalidade) return false;
