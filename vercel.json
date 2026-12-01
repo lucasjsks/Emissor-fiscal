@@ -54,6 +54,14 @@
       "dest": "/site/cadastro.html"
     },
     {
+      "src": "/site/contadores",
+      "dest": "/site/contadores.html"
+    },
+    {
+      "src": "/contadores",
+      "dest": "/site/contadores.html"
+    },
+    {
       "src": "/acompanhar",
       "dest": "/site/acompanhar.html"
     },
