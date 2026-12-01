@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E-mail confirmado — NotaOne</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;font-family:Inter,sans-serif;color:#0A1630;
+  background:radial-gradient(1200px 600px at 50% -10%,#1B2F5E 0%,#0A1630 60%) fixed}
+.card{width:100%;max-width:460px;background:#fff;border-radius:24px;padding:38px 30px 30px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.logo{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:26px;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px}
+.logo img{width:38px;height:38px}.logo em{font-style:normal;color:#5d8a00}
+.ic{width:84px;height:84px;border-radius:50%;margin:0 auto 20px;display:flex;align-items:center;justify-content:center;background:#E7F5EE}
+.ic svg{width:46px;height:46px}
+.ic.erro{background:#FFF4DD}
+h1{font-family:'Space Grotesk',sans-serif;font-size:27px;letter-spacing:-.5px;margin:0 0 10px;line-height:1.2}
+p{margin:0 0 8px;color:#4A5875;font-size:15.5px;line-height:1.55}
+.mail{display:inline-block;margin:6px 0 4px;padding:6px 12px;border-radius:999px;background:#F1F4F9;color:#0A1630;font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.bt{display:block;margin-top:24px;background:#0A1630;color:#fff;text-decoration:none;font-weight:700;font-size:17px;padding:16px;border-radius:999px}
+.bt:hover{background:#13234a}
+.bt span{color:#C6F432}
+.sec{display:block;margin-top:12px;color:#0E7A5A;font-weight:600;font-size:14.5px;text-decoration:none}
+.passos{margin:20px 0 0;padding:14px 16px;border-radius:14px;background:#F6F8FB;text-align:left;font-size:14px;color:#4A5875;line-height:1.55}
+.passos b{color:#0A1630}
+footer{margin-top:18px;color:#8a98b8;font-size:12px}
+</style>
+</head>
+<body>
+<div class="card" id="card">
+  <div class="logo"><img src="/img/logo.png" alt=""><span>Nota<em>One</em></span></div>
+  <div id="conteudo"></div>
+</div>
+<footer>NotaOne · Emissão Inteligente</footer>
+<script>
+// O link do e-mail de confirmação do Supabase traz a sessão no endereço (#access_token=… ou ?code=…).
+// Esta página NÃO usa essa sessão: só mostra que o cadastro foi confirmado e apaga os dados do endereço.
+// Assim o cliente não entra direto no sistema — ele clica em "Entrar no sistema" e faz o login com e-mail e senha.
+const SISTEMA = /(^|\.)notaoneapp\.com\.br$/.test(location.hostname) ? 'https://app.notaoneapp.com.br' : location.origin;
+const WHATS = '5586981931921';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const h = new URLSearchParams(location.hash.slice(1)), q = new URLSearchParams(location.search);
+const erro = h.get('error_description') || q.get('error_description') || h.get('error') || q.get('error');
+const codigoErro = h.get('error_code') || q.get('error_code') || '';
+// e-mail confirmado (vem dentro do token, só para mostrar na tela)
+let email = '';
+try { const t = h.get('access_token'); if (t) email = JSON.parse(decodeURIComponent(escape(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))))).email || ''; } catch(_){}
+// apaga o token/código do endereço (não fica no histórico do navegador)
+history.replaceState(null, '', location.pathname);
+
+const ok = `<svg viewBox="0 0 24 24" fill="none" stroke="#13804a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`;
+const aviso = `<svg viewBox="0 0 24 24" fill="none" stroke="#b07800" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>`;
+const entrar = `<a class="bt" href="${SISTEMA}/">Entrar no sistema <span>→</span></a>`;
+const suporte = `<a class="sec" target="_blank" rel="noopener" href="https://wa.me/${WHATS}?text=${encodeURIComponent('Olá! Preciso de ajuda com a confirmação do meu cadastro no NotaOne.')}">Precisa de ajuda? Fale com o suporte no WhatsApp</a>`;
+
+if (erro){
+  const expirou = /expired|invalid|otp/i.test(codigoErro + ' ' + erro);
+  document.getElementById('conteudo').innerHTML = `
+    <div class="ic erro">${aviso}</div>
+    <h1>${expirou ? 'Este link já foi usado ou expirou' : 'Não foi possível confirmar'}</h1>
+    <p>${expirou ? 'Se você já tinha clicado neste link antes, seu e-mail <b>já está confirmado</b>: é só entrar com seu e-mail e senha.' : 'Tente entrar com seu e-mail e senha. Se não conseguir, fale com o suporte.'}</p>
+    ${entrar}${suporte}`;
+} else {
+  document.getElementById('conteudo').innerHTML = `
+    <div class="ic">${ok}</div>
+    <h1>E-mail confirmado com sucesso!</h1>
+    <p>Seu cadastro no NotaOne foi concluído.</p>
+    ${email ? `<div class="mail">${esc(email)}</div>` : ''}
+    <div class="passos"><b>Próximo passo:</b> clique em <b>Entrar no sistema</b> e use o e-mail e a senha que você cadastrou.</div>
+    ${entrar}${suporte}`;
+}
+</script>
+</body>
+</html>

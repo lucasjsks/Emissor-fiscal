@@ -176,7 +176,8 @@ $('#form').addEventListener('submit', async ev => {
   const bt = $('#enviar'); bt.disabled = true; bt.textContent = 'Criando sua conta…'; $('#msg').innerHTML = '';
   try {
     const sb = await supa();
-    const { data, error } = await sb.auth.signUp({ email, password:senha, options:{ emailRedirectTo:SISTEMA,
+    const { data, error } = await sb.auth.signUp({ email, password:senha, options:{ emailRedirectTo:SISTEMA + '/confirmado', // o link do e-mail abre a página "E-mail confirmado" (não entra direto no sistema)
+     
       data:{ nome, telefone:fone, empresa, ...(TIPO === 'cpf' ? { cpf:cnpj, tipo:'cpf' } : { cnpj }), plano:PLANO, origem:'site',
         ...(RAMO === 'servico' ? { modulo:'servico', servico:$('#servico').value } : { modulo:'comercio' }) } } });
     const jaExiste = (error && /already|registered|exists/i.test(error.message)) || (data && data.user && Array.isArray(data.user.identities) && !data.user.identities.length);
@@ -184,7 +185,7 @@ $('#form').addEventListener('submit', async ev => {
     if (error) throw new Error(/password/i.test(error.message) ? 'Senha fraca: use pelo menos 8 caracteres, misturando letras e números.' : /email/i.test(error.message) ? 'E-mail inválido. Confira o endereço.' : esc(error.message));
     if (data.session){ location.href = SISTEMA; return; }
     $('#caixa').innerHTML = `<div class="feito"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#0E7A5A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M7 12.5l3.5 3.5L17 9"></path></svg>
-      <h2>Conta criada!</h2><p>Enviamos um link de confirmação para <b>${esc(email)}</b>.<br>Abra o e-mail, clique no link e entre no sistema. Os dados da sua empresa já vão estar preenchidos.</p>
+      <h2>Conta criada!</h2><p>Enviamos um link de confirmação para <b>${esc(email)}</b>.<br>Abra o e-mail e clique no link para confirmar. Depois é só entrar no sistema com seu e-mail e senha: os dados da sua empresa já vão estar preenchidos.</p>
       <p class="peq">Não chegou? Olhe a caixa de spam ou fale no WhatsApp <a href="https://wa.me/5586981931921" target="_blank" rel="noopener">(86) 98193-1921</a>.</p>
       <a class="bt2" href="https://app.notaoneapp.com.br">Acessar sistema</a></div>`;
   } catch(e){ msg(e.message || 'Não foi possível criar a conta. Tente de novo.'); bt.disabled = false; bt.textContent = 'Criar minha conta'; }
