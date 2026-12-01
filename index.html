@@ -5607,7 +5607,7 @@ function cardCertificado(){
   const c = (emp() || {}).certificado || {}, dias = diasAte(c.valido_ate), dono = S.papelEmp === 'dono';
   const st = !c.valido_ate ? '<span class="tag w">não enviado pelo sistema</span>' : dias < 0 ? '<span class="tag b">vencido</span>' : dias <= 30 ? `<span class="tag w">vence em ${dias} dia(s)</span>` : '<span class="tag">válido</span>';
   return `<div class="card"><h3 style="margin-top:0">Certificado digital A1 ${st}</h3>
-    ${c.valido_ate ? `<p class="small">Válido até <b>${dataBR(c.valido_ate)}</b> · CNPJ ${fmtDoc(c.cnpj)} · enviado em ${fmtData(c.enviado_em)}${c.manifestacao ? ' · recebimento de notas ligado' : ''}</p>` : '<p class="small">Envie aqui o certificado A1 da empresa (arquivo .pfx ou .p12). O sistema manda direto para a Focus NFe, que assina as notas. O arquivo e a senha <b>não ficam guardados</b> no sistema.</p>'}
+    ${c.valido_ate ? `<p class="small">Válido até <b>${dataBR(c.valido_ate)}</b> · CNPJ ${fmtDoc(c.cnpj)} · enviado em ${fmtData(c.enviado_em)}${c.manifestacao ? ' · recebimento de notas ligado' : ''}</p>` : ''}
     ${dono ? `<label for="certArq">Arquivo do certificado (.pfx ou .p12)</label><input id="certArq" type="file" accept=".pfx,.p12,application/x-pkcs12">
     <label for="certSenha">Senha do certificado</label><input id="certSenha" type="password" autocomplete="new-password">
     <details style="margin-top:8px"><summary class="small" style="cursor:pointer">CSC do cupom (NFC-e) — opcional</summary>
