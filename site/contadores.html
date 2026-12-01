@@ -162,6 +162,8 @@ function abrirPdf(lista){
     <body><div class="barra"><span>Para salvar em PDF, escolha <b>Salvar como PDF</b> na impressora.</span><button onclick="print()">Imprimir / salvar PDF</button></div>
     ${lista.map((D, i) => `<div class="${i < lista.length - 1 ? 'quebra' : ''}">${danfeOficialHtml(D)}</div>`).join('')}</body></html>`);
   w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch(_){} }, 400);
+  // conta os DANFEs gerados (só o número, nada da nota sai do computador) — aparece no Painel NotaOne
+  try { fetch('/api/uso', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ evento:'danfe', qtd:Math.min(50, lista.length) }), keepalive:true }).catch(() => {}); } catch(_){}
 }
 document.addEventListener('click', ev => {
   const t = ev.target.closest('button'); if (!t) return;
