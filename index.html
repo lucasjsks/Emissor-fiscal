@@ -1409,8 +1409,8 @@ function vEmpresa(){
   if (semNota(e)) return `<div class="row" style="align-items:center"><h2 style="flex:1">Empresa</h2>${pode('empresa') ? '<button class="btn" data-act="editEmp" style="flex:0 0 auto">Editar</button>' : ''}</div>
   <div class="card"><div class="t" style="font-weight:700;font-size:16px">${esc(e.fantasia || e.razao)}</div><div class="small">${esc(e.razao)}</div>
     <p>CPF ${fmtDoc(e.cpf)}${e.telefone ? ' · ' + esc(e.telefone) : ''}<br>${esc(e.logradouro)}, ${esc(e.numero)} — ${esc(e.bairro)}<br>${esc(e.municipio)}/${esc(e.uf)}${e.cep ? ' · CEP ' + esc(e.cep) : ''}</p>
-    <p><span class="tag w">Sem nota fiscal</span> <span class="small">Próxima venda nº <b>${esc(e.prox_venda || 1)}</b></span></p>
-    ${pode('empresa') ? '<p class="small">Abriu o CNPJ? Toque em <b>Editar</b> e escolha <b>CNPJ</b>: a loja passa a emitir nota fiscal, sem perder nada.</p>' : ''}</div>
+    ${ramoDe(e) === 'servico' ? '' : `<p><span class="tag w">Sem nota fiscal</span> <span class="small">Próxima venda nº <b>${esc(e.prox_venda || 1)}</b></span></p>`}
+    ${pode('empresa') && ramoDe(e) !== 'servico' ? '<p class="small">Abriu o CNPJ? Toque em <b>Editar</b> e escolha <b>CNPJ</b>: a loja passa a emitir nota fiscal, sem perder nada.</p>' : ''}</div>
   ${gancho('empresaHtml', '')}
   ${cardFuncionarios()}
   ${cardAssinatura()}
@@ -1422,6 +1422,17 @@ function vEmpresa(){
   ${pode('backup') ? `<div class="card"><h3 style="margin-top:0">Backup</h3><p class="small">Exporta produtos, clientes, resumo das vendas e dados da empresa numa planilha Excel. A mesma planilha serve para importar produtos e clientes.</p>
     <div class="actions"><button class="btn" data-act="exportar">Exportar planilha</button><button class="btn" data-act="importarBackup">Importar planilha</button></div></div>` : ''}`;
   const dUf = Object.entries(e.difal_uf || {});
+  // serviço não emite NF-e/NFC-e: sem IE, regime, ambiente, certificado, numeração, DIFAL, pacote do contador e notas de fornecedores (pedido do Lucas, 01/12/2026)
+  if (ramoDe(e) === 'servico') return `<div class="row" style="align-items:center"><h2 style="flex:1">Empresa</h2>${pode('empresa') ? '<button class="btn" data-act="editEmp" style="flex:0 0 auto">Editar</button>' : ''}</div>
+  <div class="card"><div class="t" style="font-weight:700;font-size:16px">${esc(e.razao)}</div><div class="small">${esc(e.fantasia || '')}</div>
+    <p>CNPJ ${fmtDoc(e.cnpj)}${e.telefone ? ' · ' + esc(e.telefone) : ''}<br>${esc(e.logradouro)}, ${esc(e.numero)} — ${esc(e.bairro)}<br>${esc(e.municipio)}/${esc(e.uf)}${e.cep ? ' · CEP ' + esc(e.cep) : ''}</p></div>
+  ${gancho('empresaHtml', '')}
+  ${cardFuncionarios()}
+  ${cardAssinatura()}
+  ${cardPlano()}
+  ${cardUsuarios()}
+  ${pode('backup') ? `<div class="card"><h3 style="margin-top:0">Backup</h3><p class="small">Exporta os dados da empresa numa planilha Excel.</p>
+    <div class="actions"><button class="btn" data-act="exportar">Exportar planilha</button></div></div>` : ''}`;
   return `<div class="row" style="align-items:center"><h2 style="flex:1">Empresa emitente</h2>${pode('empresa') ? '<button class="btn" data-act="editEmp" style="flex:0 0 auto">Editar</button>' : ''}</div>
   <div class="card"><div class="t" style="font-weight:700;font-size:16px">${esc(e.razao)}</div><div class="small">${esc(e.fantasia || '')}</div>
     <p>CNPJ ${fmtDoc(e.cnpj)} · IE ${esc(e.ie)}<br>${esc(e.logradouro)}, ${esc(e.numero)} — ${esc(e.bairro)}<br>${esc(e.municipio)}/${esc(e.uf)} · CEP ${esc(e.cep)}</p>
@@ -1473,11 +1484,11 @@ function formEmpresa(e, tipo){
   // depois do cadastro o tipo (CNPJ/CPF) fica fixo e só a opção escolhida aparece (pedido do Lucas, 26/11/2026);
   // o suporte libera a troca com: select public.liberar_troca_cadastro('CNPJ ou CPF', true);
   const orig = e.id ? S.empresas.find(x => x.id === e.id) : null, tipoFixo = !!(orig && !orig.liberar_tipo);
-  const seg = `<label>Tipo de cadastro</label><div class="seg" style="margin-bottom:6px">${[['cnpj','CNPJ — emite nota fiscal'],['cpf','CPF — sem nota fiscal']].filter(([k]) => !tipoFixo || k === tipo).map(([k, l]) => `<button data-act="empTipo" data-t="${k}" class="${tipo === k ? 'on' : ''}"${tipoFixo ? ' disabled style="cursor:default;opacity:1"' : ''}>${l}</button>`).join('')}</div>`;
+  const seg = `<label>Tipo de cadastro</label><div class="seg" style="margin-bottom:6px">${(ramoAtual.startsWith('servico:') ? [['cnpj','CNPJ'],['cpf','CPF']] : [['cnpj','CNPJ — emite nota fiscal'],['cpf','CPF — sem nota fiscal']]).filter(([k]) => !tipoFixo || k === tipo).map(([k, l]) => `<button data-act="empTipo" data-t="${k}" class="${tipo === k ? 'on' : ''}"${tipoFixo ? ' disabled style="cursor:default;opacity:1"' : ''}>${l}</button>`).join('')}</div>`;
   if (tipo === 'cpf'){
     openModal(`${mhead(e.id ? 'Editar empresa' : 'Nova empresa')}${seg}
     ${ramo}
-    <p class="small">Para quem ainda não tem CNPJ: vende no caixa e no PDV com <b>comprovante de venda (não é documento fiscal)</b>, controla estoque, financeiro e relatórios. ${tipoFixo ? `Abriu o CNPJ? <a href="${esc(linkSuporte('Abri o CNPJ e quero passar a emitir nota fiscal.'))}" target="_blank" rel="noopener">Fale com o suporte</a> para liberar a troca — nada se perde.` : 'Quando abrir o CNPJ, é só trocar aqui para <b>CNPJ</b> — nada se perde.'}</p>
+    ${ramoAtual.startsWith('servico:') ? '' : `<p class="small">Para quem ainda não tem CNPJ: vende no caixa e no PDV com <b>comprovante de venda (não é documento fiscal)</b>, controla estoque, financeiro e relatórios. ${tipoFixo ? `Abriu o CNPJ? <a href="${esc(linkSuporte('Abri o CNPJ e quero passar a emitir nota fiscal.'))}" target="_blank" rel="noopener">Fale com o suporte</a> para liberar a troca — nada se perde.` : 'Quando abrir o CNPJ, é só trocar aqui para <b>CNPJ</b> — nada se perde.'}</p>`}
     <div class="row">${fld('eRazao','Nome do dono *',e.razao)}${fld('eFant','Nome da loja *',e.fantasia)}</div>
     <div class="row">${fld('eCpf','CPF do dono *',fmtDoc(e.cpf),'inputmode="numeric" autocomplete="off"')}${fld('eFone','Telefone',e.telefone,'inputmode="tel"')}</div>
     <div class="row">${fld('eLog','Endereço (rua) *',e.logradouro)}${fld('eNum','Número *',e.numero)}</div>
@@ -1488,26 +1499,28 @@ function formEmpresa(e, tipo){
     <div class="actions">${e.id && !S.notas.length ? `<button class="btn bad" data-act="delEmp" data-id="${esc(e.id)}">Excluir</button>` : ''}<button class="btn pri" data-act="salvarEmp" data-id="${esc(e.id || '')}">Salvar dados da empresa</button></div>`);
     return;
   }
+  // empresa de serviço não emite NF-e/NFC-e: some tudo o que é de nota fiscal (pedido do Lucas, 01/12/2026); trocar o ramo no cadastro mostra/esconde na hora
+  const serv = ramoAtual.startsWith('servico:'), fisc = h => `<div class="fisc"${serv ? ' style="display:none"' : ''}>${h}</div>`;
   openModal(`${mhead(e.id ? 'Editar empresa' : 'Nova empresa')}${seg}
   ${ramo}
-  ${e.doc_tipo === 'cpf' ? '<div class="msg info">Abriu o CNPJ? Preencha os dados abaixo e salve: a loja passa a emitir nota fiscal. As vendas, o estoque e o financeiro continuam.</div>' : ''}
+  ${e.doc_tipo === 'cpf' && !serv ? '<div class="msg info">Abriu o CNPJ? Preencha os dados abaixo e salve: a loja passa a emitir nota fiscal. As vendas, o estoque e o financeiro continuam.</div>' : ''}
   <div class="row">${fld('eRazao','Razão social *',e.razao)}${fld('eFant','Nome fantasia',e.fantasia)}</div>
-  <div class="row">${fld('eCnpj','CNPJ * (preenche o resto sozinho)',fmtDoc(e.cnpj),'inputmode="numeric" autocomplete="off"')}${fld('eIe','Inscrição estadual *',e.ie,'inputmode="numeric"')}</div>
+  <div class="row">${fld('eCnpj','CNPJ * (preenche o resto sozinho)',fmtDoc(e.cnpj),'inputmode="numeric" autocomplete="off"')}${fisc(fld('eIe','Inscrição estadual *',e.ie,'inputmode="numeric"'))}</div>
   <div id="eAutoInfo" class="small" style="margin-top:4px">${e.id ? '' : 'Digite o CNPJ: razão social, endereço e município vêm da Receita Federal.'}</div>
-  <div class="row">${sel('eReg','Regime tributário',e.regime,[['1','Simples Nacional'],['2','Simples — excesso de sublimite'],['3','Regime Normal (Presumido/Real)']])}${fld('eFone','Telefone',e.telefone,'inputmode="tel"')}</div>
+  <div class="row">${fisc(sel('eReg','Regime tributário',e.regime,[['1','Simples Nacional'],['2','Simples — excesso de sublimite'],['3','Regime Normal (Presumido/Real)']]))}${fld('eFone','Telefone',e.telefone,'inputmode="tel"')}</div>
   <div class="row">${fld('eLog','Logradouro *',e.logradouro)}${fld('eNum','Número *',e.numero)}</div>
   <div class="row">${fld('eBai','Bairro *',e.bairro)}${fld('eCep','CEP * (preenche o endereço)',e.cep,'inputmode="numeric" autocomplete="off"')}</div>
-  <div class="row">${fld('eMun','Município *',e.municipio)}${fld('eCodMun','Código IBGE do município *',e.cod_municipio,'inputmode="numeric"')}${sel('eUf','UF',e.uf,UFS.map(u => [u,u]))}</div>
-  <h3>Numeração e NFC-e</h3>
+  <div class="row">${fld('eMun','Município *',e.municipio)}${fisc(fld('eCodMun','Código IBGE do município *',e.cod_municipio,'inputmode="numeric"'))}${sel('eUf','UF',e.uf,UFS.map(u => [u,u]))}</div>
+  ${fisc(`<h3>Numeração e NFC-e</h3>
   <div class="row">${fld('eSNfce','Série NFC-e',e.serie_nfce,'inputmode="numeric"')}${fld('ePNfce','Próximo nº NFC-e',e.prox_nfce,'inputmode="numeric"')}</div>
   <div class="row">${fld('eSNfe','Série NF-e',e.serie_nfe,'inputmode="numeric"')}${fld('ePNfe','Próximo nº NF-e',e.prox_nfe,'inputmode="numeric"')}</div>
   <div class="row">${fld('eCsc','ID do CSC (só o número do ID)',e.csc_id,'inputmode="numeric"')}</div>
   ${fld('eLim','Exigir CPF na NFC-e a partir de (R$)', String(e.limite_cpf_nfce || 10000).replace('.', ','), 'data-rs inputmode="decimal"')}
-  <p class="small">Confira o valor-limite de identificação do consumidor com a SEFAZ-PI.</p>
+  <p class="small">Confira o valor-limite de identificação do consumidor com a SEFAZ-PI.</p>`)}
   ${blocoPlano}
   <div id="errM"></div>
   <div class="actions">${e.id && !S.notas.length ? `<button class="btn bad" data-act="delEmp" data-id="${esc(e.id)}">Excluir</button>` : ''}<button class="btn pri" data-act="salvarEmp" data-id="${esc(e.id || '')}">Salvar dados da empresa</button></div>
-  ${e.id ? `<div style="margin-top:18px">${cardAmbiente()}${cardCertificado()}</div>` : ''}`);
+  ${e.id && !serv ? `<div style="margin-top:18px">${cardAmbiente()}${cardCertificado()}</div>` : ''}`);
   if (doSite) setTimeout(() => { const c = $('#eCnpj'); if (c) autoPreencher(c); }, 50); // busca razão social e endereço na Receita
 }
 // ramo escolhido no cadastro da empresa: comércio ou serviço (com o tipo de serviço)
@@ -1521,6 +1534,7 @@ function blocoPlanoEmp(grupo){
 document.addEventListener('change', ev => {
   if (!ev.target || ev.target.id !== 'eRamo' || !S.empForm || !$('#empPlanoBox')) return;
   const r = ramoDoForm(); $('#empPlanoBox').innerHTML = blocoPlanoEmp(grupoPlano(r.modulo, r.servico, S.empForm.tipo));
+  document.querySelectorAll('#mbox .fisc').forEach(x => x.style.display = r.modulo === 'servico' ? 'none' : '');
 });
 function ramoDoForm(){
   const v = $('#eRamo') ? val('eRamo') : 'comercio';
@@ -1537,10 +1551,11 @@ async function salvarEmp(id){
   const errs = [];
   if (!o.razao) errs.push('Informe a razão social.');
   if (!cnpjOk(o.cnpj)) errs.push('CNPJ inválido.');
-  if (!o.ie) errs.push('Informe a inscrição estadual.');
+  const serv = o.modulo === 'servico'; // serviço não emite nota: inscrição estadual e código IBGE não são exigidos
+  if (!o.ie && !serv) errs.push('Informe a inscrição estadual.');
   if (!o.logradouro || !o.numero || !o.bairro || !o.municipio) errs.push('Complete o endereço.');
   if (o.cep.length !== 8) errs.push('CEP deve ter 8 dígitos.');
-  if (o.cod_municipio.length !== 7) errs.push('Código IBGE do município deve ter 7 dígitos (Teresina = 2211001).');
+  if (o.cod_municipio.length !== 7 && !serv) errs.push('Código IBGE do município deve ter 7 dígitos (Teresina = 2211001).');
   if (errs.length) return $('#errM').innerHTML = `<div class="msg err">${errs.join('<br>')}</div>`;
   if (!o.id) delete o.id;
   o.doc_tipo = 'cnpj'; // empresa com CNPJ emite nota fiscal (quem era CPF e abriu o CNPJ passa a emitir)
