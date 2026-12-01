@@ -261,7 +261,12 @@ nav .nav-brand,nav .nav-sec{display:none}
 .cert-ban.bad{background:#fdecec;border-color:#f3b9b9;color:#9b1c1c}.cert-ban.bad .cert-ico{background:#d93636;color:#fff}
 .cert-ico{flex:0 0 28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;background:rgba(0,0,0,.06)}
 .cert-txt{flex:1;font-size:14px;line-height:1.4}.cert-zap{flex:0 0 auto;background:#25d366!important;color:#fff!important;border:0!important;text-decoration:none;white-space:nowrap}
-@media(max-width:600px){.cert-ban{flex-wrap:wrap}.cert-zap{width:100%;text-align:center}}
+/* avisos do topo do Início (certificado e mensalidade) compactos — pedido do Lucas, 01/12/2026 */
+.cert-ban{gap:8px!important;padding:6px 10px!important;border-radius:10px!important;margin:0 0 8px!important}
+.cert-ico{flex:0 0 20px!important;height:20px!important;font-size:11px!important}
+.cert-txt{font-size:12.5px!important;line-height:1.3!important}
+.cert-ban .btn{padding:4px 12px!important;min-height:0!important;height:auto!important;font-size:12px!important;border-radius:8px!important;flex:0 0 auto}
+@media(max-width:600px){.cert-txt{font-size:12px!important}}
 /* olho para ver a senha */
 .senha-wrap{position:relative}.senha-wrap input{padding-right:46px}
 .olho{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;width:38px;height:38px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#6b7686;border-radius:8px;padding:0}
@@ -5395,16 +5400,17 @@ function msAtualizarSePreciso(){
   S.msAuto = S.empId; // uma vez por abertura do sistema, se a última conferência tiver mais de 6 h
   if (Date.now() - Date.parse(a.atualizado_em || 0) > 6 * 3600e3) api('asaas', { empresa_id:S.empId, acao:'situacao' }).catch(() => {});
 }
+// aviso da mensalidade do NotaOne no topo do Início (pedido do Lucas, 01/12/2026): sempre visível para o dono/gerente, como o do certificado —
+// verde com o próximo vencimento, amarelo a 7 dias ou menos, vermelho vencida; botão Pagar agora (PIX, boleto ou cartão dentro do sistema)
 function bannerAssinatura(){
   if (!S.mensal || !pode('empresa')) return '';
-  const a = msAss(); setTimeout(msAtualizarSePreciso, 0); if (!a) return '';
-  const ab = a.aberta; if (!ab || a.situacao === 'cancelada') return '';
+  const a = msAss(); setTimeout(msAtualizarSePreciso, 0); if (!a || a.situacao === 'cancelada') return '';
+  const ab = a.aberta, pagar = id => `<button class="btn pri" data-act="msPix" data-id="${esc(id)}">Pagar agora</button>`;
+  if (!ab){ const up = a.ultimo_pagamento; return up ? `<div class="cert-ban ok"><span class="cert-ico">✓</span><div class="cert-txt"><b>Mensalidade do NotaOne em dia.</b> Último pagamento em ${dataBR(up.pago_em || up.venc)} (${brl(up.valor)}).</div></div>` : ''; }
   const hoje = isoNow().slice(0, 10), d = Math.round((Date.parse(ab.venc + 'T12:00:00Z') - Date.parse(hoje + 'T12:00:00Z')) / 864e5);
-  if (d > 3) return '';
-  const vencida = ab.status === 'OVERDUE' || d < 0;
-  const txt = vencida ? `<b>Sua mensalidade do NotaOne venceu em ${dataBR(ab.venc)}</b> (${brl(ab.valor)}). Pague agora para continuar usando sem interrupção.`
-    : `<b>Sua mensalidade do NotaOne ${d === 0 ? 'vence hoje' : d === 1 ? 'vence amanhã' : `vence em ${dataBR(ab.venc)}`}</b> (${brl(ab.valor)}).`;
-  return `<div class="cert-ban ${vencida ? 'bad' : 'warn'}"><span class="cert-ico">$</span><div class="cert-txt">${txt}</div><button class="btn pri" data-act="msPix" data-id="${esc(ab.id)}">Pagar agora</button></div>`;
+  if (ab.status === 'OVERDUE' || d < 0) return `<div class="cert-ban bad"><span class="cert-ico">!</span><div class="cert-txt"><b>Sua mensalidade do NotaOne venceu em ${dataBR(ab.venc)}</b> (${brl(ab.valor)}${d < 0 ? `, há ${-d} dia${d === -1 ? '' : 's'}` : ''}). Pague agora para continuar usando sem interrupção.</div>${pagar(ab.id)}</div>`;
+  if (d <= 7) return `<div class="cert-ban warn"><span class="cert-ico">$</span><div class="cert-txt"><b>${d === 0 ? 'Sua mensalidade do NotaOne vence HOJE' : d === 1 ? 'Sua mensalidade do NotaOne vence amanhã' : `Faltam ${d} dias para a sua mensalidade do NotaOne vencer`}</b> (${dataBR(ab.venc)} · ${brl(ab.valor)}). Pague por PIX, boleto ou cartão.</div>${pagar(ab.id)}</div>`;
+  return `<div class="cert-ban ok"><span class="cert-ico">$</span><div class="cert-txt">Mensalidade do NotaOne: próxima vence em <b>${dataBR(ab.venc)}</b> (faltam ${d} dias) · <b>${brl(ab.valor)}</b>.</div><button class="btn" data-act="msPix" data-id="${esc(ab.id)}">Pagar antecipado</button></div>`;
 }
 function cardAssinatura(){
   if (!S.mensal || !pode('empresa')) return '';
