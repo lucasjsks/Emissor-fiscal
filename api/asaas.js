@@ -145,6 +145,19 @@ const rotaTela = rota(async (req, b) => {
     if (!PAGO.includes(p.status)) await asaas('POST', `/payments/${encodeURIComponent(pid)}/receiveInCash`, { paymentDate:/^\d{4}-\d{2}-\d{2}$/.test(b.data || '') ? b.data : hojeBR(), value:Number(b.valor) > 0 ? Number(b.valor) : Number(p.value), notifyCustomer:false });
     return { ok:true, assinatura:await atualizar(empresa_id, e) };
   }
+  // Painel NotaOne: o administrador gera agora a cobrança no Asaas (assinatura + 1ª mensalidade com boleto/PIX) de uma empresa
+  // ou de todas que ainda não têm ('todas'), sem esperar o dono entrar ou o cron do dia (pedido do Lucas, 01/12/2026)
+  if (acao === 'admin_gerar'){
+    const adm = await sb('/rest/v1/admins?select=user_id&user_id=eq.' + encodeURIComponent(u.id));
+    if (!(Array.isArray(adm) && adm.length)) throw new Falha('Só o administrador do NotaOne pode fazer isso.', 403);
+    if (!asaasLigado()) throw new Falha('A cobrança pelo Asaas está desligada.', 503);
+    if (empresa_id === 'todas') return await regularizarAssinaturas(200);
+    const e = await getDoc('empresas/' + empresa_id); if (!e) throw new Falha('Empresa não encontrada.', 404);
+    if (e.sem_mensalidade) throw new Falha('Esta empresa está como cortesia (sem mensalidade).');
+    if (!(e.plano && e.plano.id)) throw new Falha('Esta empresa ainda não escolheu o plano.');
+    if (!precisaAssinar(e)) return { ok:true, ja:true, assinatura:await atualizar(empresa_id, e) };
+    return { ok:true, assinatura:await assinar(empresa_id, e, await emailDoDono(empresa_id)) };
+  }
   // Painel NotaOne: o administrador mudou o valor da mensalidade (valor especial) → a assinatura do Asaas acompanha
   if (acao === 'admin_valor'){
     const adm = await sb('/rest/v1/admins?select=user_id&user_id=eq.' + encodeURIComponent(u.id));

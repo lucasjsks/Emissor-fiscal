@@ -2821,6 +2821,13 @@ document.addEventListener('toggle', ev => { if (ev.target.classList && ev.target
    (tabela admins). Dados pela função do banco admin_painel(); "Abrir" entra no sistema da empresa em modo suporte (só leitura). ---------- */
 // situação da mensalidade do NotaOne de uma empresa no Painel: pela assinatura do Asaas, se houver; senão pela baixa manual
 // (mensalidade_manual.pago_ate; sem baixa, o 1º vencimento é 30 dias depois do cadastro)
+// empresa com plano que ainda não tem a assinatura no Asaas (com a cobrança ligada) → botão "Gerar cobrança" no Painel
+function precisaGerarAsaas(e){
+  if (!S.mensal || e.sem_mensalidade || !(e.plano && e.plano.id)) return false;
+  const a = e.assinatura || {}, amb = S.mensal.teste ? 'sandbox' : 'producao';
+  return !(a.id && (a.ambiente || 'sandbox') === amb);
+}
+function linkCobranca(e){ const a = e.assinatura || {}; return sitNotaone(e).asaas && a.aberta && a.aberta.link ? a.aberta.link : ''; }
 function sitNotaone(e){
   if (e.sem_mensalidade) return { k:'cortesia', txt:'cortesia', cls:'' };
   if (!(e.plano && e.plano.id)) return { k:'semplano', txt:'sem plano', cls:'w' };
@@ -2886,10 +2893,12 @@ function vAdmin(){
   const lista = L.filter(e => (!fr || RAMO_NOME(e) === fr) && (!q || [nomeEmp(e), e.razao, e.cnpj, e.cpf, e.dono_email, e.municipio].some(x => String(x || '').toLowerCase().includes(q) || (dig(q) && dig(x).includes(dig(q))))))
     .sort((a, b) => String(b.ultima_atividade || '').localeCompare(String(a.ultima_atividade || '')));
   const zap = e => { const t = dig(e.telefone); return t.length >= 10 ? `<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/${t.startsWith('55') ? t : '55' + t}">WhatsApp</a>` : ''; };
+  const zapCob = e => { const t = dig(e.telefone), ab = (e.assinatura || {}).aberta || {}; return t.length >= 10 ? `<a class="btn sm" target="_blank" rel="noopener" title="Mandar o link do boleto pelo WhatsApp" href="https://wa.me/${t.startsWith('55') ? t : '55' + t}?text=${encodeURIComponent(`Olá! Segue a mensalidade do NotaOne de ${nomeEmp(e)}: ${brl(ab.valor || valorMensEmp(e))}, vencimento ${dataBR(ab.venc)}.\nPague por boleto, PIX ou cartão neste link: ${ab.link}\nQualquer dúvida, estou à disposição.`)}">Mandar boleto</a>` : ''; };
   const valMens = e => e.sem_mensalidade ? 'cortesia' : e.plano && e.plano.id ? brl(valorMensEmp(e)) + '<small style="font-weight:400;font-size:11px">/mês</small>' + (mensEsp(e) ? '<div><span class="tag" style="font-size:10px;background:#efe9ff;color:#5a3fc0">valor especial</span></div>' : '') : '<span class="small">sem plano</span>';
   const sitMens = e => { const x = sitNotaone(e); return `<span class="tag ${x.cls}">${esc(x.txt)}</span>`; };
   return `<div class="card" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1"><h2 style="margin:0">Painel NotaOne</h2><div class="small">Todas as empresas do sistema · atualizado ${new Date(S.adm.em).toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' })}</div></div><button class="btn" data-act="admAtualizar">Atualizar</button></div>
   ${cardDemo()}
+  ${(() => { const L = ((S.adm || {}).lista || []).filter(precisaGerarAsaas); return L.length ? `<div class="card" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-left:4px solid #C6F432"><div style="flex:1;min-width:240px"><b>${L.length} empresa(s) ainda sem cobrança no Asaas</b><div class="small">${esc(L.map(nomeEmp).join(', '))}. Gerar cria a assinatura e o boleto/PIX do próximo vencimento de cada uma (o vencimento que já aparece na lista).</div></div><button class="btn pri" data-act="admGerarTodas">Gerar cobranças de todas</button></div>` : ''; })()}
   ${cardUsoSite(hoje)}
   <div class="dsh-kpis">${dKpi('Clientes', L.length, `${novos.length} novo(s) este mês`, '#0A1630')}${dKpi('Mensalidades previstas', brl(mrr), `${comPlano.length} empresa(s) com plano · por mês`, '#13804a')}${dKpi('Mensalidades atrasadas', atras.length, atras.length ? 'veja a lista abaixo' : 'ninguém atrasado', atras.length ? 'var(--bad)' : 'var(--ok)', atras.length ? 'var(--bad)' : '')}${dKpi('Usaram nos últimos 7 dias', ativos.length, `${L.length ? Math.round(ativos.length / L.length * 100) : 0}% dos clientes`, '#257de0')}${dKpi('Notas fiscais no mês', notasProd, `em produção · ${prod.length} empresa(s) emitindo de verdade`, '#f2a600')}</div>
   <div class="dsh-grid"><div class="dsh-card"><h3>Clientes por ramo</h3><div class="sub">Comércio (emite nota), Comércio PF (sem nota), Academia e Protocolos</div>${dStack(ramos)}${dBarrasH(ramos, v => v + ' cliente' + (v === 1 ? '' : 's'))}</div>
@@ -2904,7 +2913,7 @@ function vAdmin(){
       <div class="fin-d"><b>${esc(nomeEmp(e))} <span class="tag">${RAMO_NOME(e)}</span>${e.ambiente === 'producao' ? ' <span class="tag g">produção</span>' : ''}</b>
         <span>${esc(fmtDoc(e.cnpj || e.cpf || ''))}${e.municipio ? ' · ' + esc(e.municipio) + (e.uf ? '/' + esc(e.uf) : '') : ''}${e.dono_email ? ' · ' + esc(e.dono_email) : ''} · desde ${e.criado_em ? dataBR(e.criado_em) : '—'}<br>
         ${e.plano && e.plano.id ? esc(e.plano.nome) + ' ' + brl(e.plano.valor) + (mensEsp(e) ? ` → especial ${brl(mensEsp(e))}` : '') : 'sem plano'} · ${e.modulo === 'servico' && e.servico === 'protocolos' ? `${num(e.protocolos_abertos)} protocolo(s) em aberto · ${num(e.protocolos_mes)} aberto(s) no mês` : e.modulo === 'servico' ? `${num(e.alunos)} aluno(s) · ${brl(num(e.mensalidades_mes))} em mensalidades no mês` : `${num(e.vendas_mes)} venda(s) · ${brl(num(e.fat_mes))} no mês · ${num(e.notas_prod_mes)} nota(s) em produção`}</span></div>
-      <div class="fin-r"><div style="text-align:right;min-width:118px"><b style="font-family:'Space Grotesk',Inter,sans-serif;font-size:17px;white-space:nowrap">${valMens(e)}</b><div style="margin-top:2px">${sitMens(e)}</div>${sitNotaone(e).venc ? `<div class="small">${sitNotaone(e).k === 'atrasada' ? 'venceu' : 'vence'} ${dataBR(sitNotaone(e).venc)}</div>` : ''}</div>${e.plano && e.plano.id && !e.sem_mensalidade ? `<button class="btn sm" data-act="admValor" data-id="${esc(e.id)}" title="Editar o valor da mensalidade">Editar valor</button><button class="btn sm" data-act="admBaixa" data-id="${esc(e.id)}">Dar baixa</button>` : ''}${zap(e)}<button class="btn sm pri" data-act="admAbrir" data-id="${esc(e.id)}">Abrir</button></div></div>`).join('')}</div>
+      <div class="fin-r"><div style="text-align:right;min-width:118px"><b style="font-family:'Space Grotesk',Inter,sans-serif;font-size:17px;white-space:nowrap">${valMens(e)}</b><div style="margin-top:2px">${sitMens(e)}</div>${sitNotaone(e).venc ? `<div class="small">${sitNotaone(e).k === 'atrasada' ? 'venceu' : 'vence'} ${dataBR(sitNotaone(e).venc)}</div>` : ''}</div>${precisaGerarAsaas(e) ? `<button class="btn sm" style="background:#C6F432;border-color:#C6F432;color:#0A1630;font-weight:700" data-act="admGerar" data-id="${esc(e.id)}" title="Cria a assinatura no Asaas e a 1ª mensalidade (boleto/PIX) no vencimento acima">Gerar cobrança</button>` : ''}${linkCobranca(e) ? `<a class="btn sm" target="_blank" rel="noopener" href="${esc(linkCobranca(e))}" title="Página da mensalidade no Asaas: boleto, PIX e cartão">Ver boleto</a>${zapCob(e)}` : ''}${e.plano && e.plano.id && !e.sem_mensalidade ? `<button class="btn sm" data-act="admValor" data-id="${esc(e.id)}" title="Editar o valor da mensalidade">Editar valor</button><button class="btn sm" data-act="admBaixa" data-id="${esc(e.id)}">Dar baixa</button>` : ''}${zap(e)}<button class="btn sm pri" data-act="admAbrir" data-id="${esc(e.id)}">Abrir</button></div></div>`).join('')}</div>
       ${lista.length > (S.admLim || 50) ? '<div class="actions"><button class="btn" data-act="admMais">Mostrar mais</button></div>' : ''}` : '<p class="empty">Nenhuma empresa encontrada.</p>'}</div>
   <p class="small">"Abrir" mostra o sistema da empresa como o cliente vê, para dar suporte — somente leitura. Avise nos termos de uso que o suporte pode acessar os dados para ajudar o cliente.</p>`;
 }
@@ -3307,7 +3316,7 @@ document.addEventListener('change', ev => {
 });
 
 async function acoesAdmin(a, t, id){
-  if (!['admAtualizar','admAbrir','admSair','admMais','admPlanilha','admBaixa','admBaixaOk','admDesfazer','admValor','admValorOk','admValorPlano','demoAbrir','demoSair','demoReiniciar','demoComo'].includes(a)) return false;
+  if (!['admAtualizar','admAbrir','admSair','admMais','admPlanilha','admBaixa','admBaixaOk','admDesfazer','admValor','admValorOk','admValorPlano','admGerar','admGerarTodas','demoAbrir','demoSair','demoReiniciar','demoComo'].includes(a)) return false;
   if (a === 'demoSair'){ demoSair(); return true; }
   if (a === 'demoComo'){ if (S.demo){ S.demoComo = t.dataset.u || null; S.prVistos = null; await carregarPapel(S.empId); S.tab = S.demoComo ? (abas()[0] || ['inicio'])[0] : 'inicio'; render(); toast(S.demoComo ? 'Agora você está vendo como ' + t.textContent + ' (executor).' : 'De volta como administrador.'); } return true; }
   if (a === 'demoReiniciar'){ if (S.demo && confirm('Apagar tudo o que você fez no teste e recomeçar com a empresa de exemplo?')){ const r = S.demo; delete (S.demoMem || {})[r]; local = demoDados(r); S.empresas = Object.values(local.empresas); S.tab = 'inicio'; setEmp('DEMO', false); toast('Teste recomeçado.'); } return true; }
@@ -3316,6 +3325,19 @@ async function acoesAdmin(a, t, id){
   if (a === 'admAtualizar'){ await admCarregar(true); toast('Painel atualizado.'); return true; }
   if (a === 'admMais'){ S.admLim = (S.admLim || 50) + 50; render(); return true; }
   if (a === 'admBaixa'){ formBaixaNotaone(id); return true; }
+  if (a === 'admGerar' || a === 'admGerarTodas'){
+    const L = ((S.adm || {}).lista || []).filter(precisaGerarAsaas), e = L.find(x => x.id === id);
+    const txt = a === 'admGerarTodas' ? `Gerar agora a cobrança no Asaas de ${L.length} empresa(s)?\n\n` + L.map(x => `• ${nomeEmp(x)}: ${brl(valorMensEmp(x))} vence ${dataBR(sitNotaone(x).venc) || '—'}`).join('\n')
+      : e ? `Gerar agora a cobrança de ${nomeEmp(e)} no Asaas?\n\n${brl(valorMensEmp(e))} por mês, 1º vencimento ${dataBR(sitNotaone(e).venc) || '—'}. O Asaas manda o boleto/PIX para o e-mail do cliente.` : '';
+    if (!txt || !confirm(txt)) return true;
+    t.disabled = true; const t0 = t.textContent; t.textContent = 'Gerando…';
+    try {
+      const r = await api('asaas', { empresa_id:a === 'admGerarTodas' ? 'todas' : id, acao:'admin_gerar' });
+      if (a === 'admGerarTodas'){ const erros = (r.resultado || []).filter(x => !x.ok); toast(`${r.criadas || 0} cobrança(s) gerada(s)` + (erros.length ? ` · ${erros.length} com erro: ${erros.map(x => x.erro).join(' / ')}` : '.')); }
+      else { if (r.assinatura) e.assinatura = r.assinatura; toast(r.ja ? 'Esta empresa já tinha a cobrança no Asaas.' : 'Cobrança gerada no Asaas. ✓'); }
+      await admCarregar(true);
+    } catch(err){ toast(err.message || 'Não foi possível gerar.'); t.disabled = false; t.textContent = t0; }
+    return true; }
   if (a === 'admValor'){ formValorNotaone(id); return true; }
   if (a === 'admValorOk' || a === 'admValorPlano'){ await salvarValorNotaone(id, t, a === 'admValorPlano'); return true; }
   if (a === 'admBaixaOk'){ await salvarBaixaNotaone(id, t); return true; }
@@ -5387,6 +5409,16 @@ function bannerAssinatura(){
 function cardAssinatura(){
   if (!S.mensal || !pode('empresa')) return '';
   const a = msAss(), teste = S.mensal.teste ? ' <span class="tag w">modo de teste</span>' : '';
+  const ep = emp() || {};
+  // já escolheu o plano (cliente que já usa o sistema): não pede "Assinar" — a cobrança é gerada sozinha, no vencimento que já tinha
+  if (!a && ep.plano && ep.plano.id && !ep.sem_mensalidade){
+    setTimeout(msAtualizarSePreciso, 0);
+    const pa = (ep.mensalidade_manual || {}).pago_ate;
+    return `<div class="card" id="cardMensal"><h3 style="margin-top:0">Mensalidade do NotaOne${teste}</h3>
+    <p>${planoAtual() ? 'Plano ' + esc(planoAtual().nome) : 'Plano NotaOne'}: <b>${brl(mensEsp(ep) || (planoAtual() || S.mensal).valor)} por mês</b>. Pague aqui mesmo por <b>PIX</b>, boleto ou cartão.</p>
+    <p class="small">Estamos gerando a sua cobrança${pa ? `, com vencimento em <b>${dataBR(pa)}</b>` : ' no vencimento combinado'}. Em instantes ela aparece aqui com o boleto e o PIX; você também recebe por e-mail.</p>
+    <div class="actions"><button class="btn pri" data-act="msGerar">Gerar a cobrança agora</button></div><div id="msMsg"></div></div>`;
+  }
   if (!a) return `<div class="card" id="cardMensal"><h3 style="margin-top:0">Mensalidade do NotaOne${teste}</h3>
     <p>${planoAtual() ? 'Plano ' + esc(planoAtual().nome) : 'Plano NotaOne'}: <b>${brl(mensEsp(emp()) || (planoAtual() || S.mensal).valor)} por mês</b>. Pague aqui mesmo por <b>PIX</b>, boleto ou cartão.</p>
     <p class="small">A primeira mensalidade vence <b>30 dias depois</b> de assinar; depois, todo mês no mesmo dia. Você recebe o aviso aqui no sistema e por e-mail.</p>
@@ -5465,6 +5497,12 @@ async function acoesMensal(a, t, id){
       t.disabled = true; $('#msMsg').innerHTML = '<div class="msg info">Criando sua assinatura…</div>';
       try { const r = await api('asaas', { empresa_id:S.empId, acao:'assinar' }); const ab = (r.assinatura || {}).aberta;
         toast(ab ? `Assinatura criada. A primeira mensalidade vence em ${dataBR(ab.venc)}.` : 'Assinatura criada.'); render(); }
+      catch(e){ t.disabled = false; $('#msMsg').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+      return true;
+    case 'msGerar':
+      t.disabled = true; $('#msMsg').innerHTML = '<div class="msg info">Gerando a cobrança…</div>';
+      try { const r = await api('asaas', { empresa_id:S.empId, acao:'situacao' }); const ab = (r.assinatura || {}).aberta;
+        toast(ab ? `Cobrança gerada: ${brl(ab.valor)}, vence em ${dataBR(ab.venc)}.` : 'Cobrança gerada.'); render(); }
       catch(e){ t.disabled = false; $('#msMsg').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
       return true;
     case 'msAtualizar':
