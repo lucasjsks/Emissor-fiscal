@@ -10,7 +10,7 @@ process.env.ASAAS_ATIVO = 'sim';
 process.env.ASAAS_WEBHOOK_TOKEN = 'segredo-webhook';
 delete process.env.ASAAS_AMBIENTE;
 
-const { default: handler, montarSituacao, primeiroVenc } = await import('../api/asaas.js');
+const { default: handler, montarSituacao, primeiroVenc, vencInicial } = await import('../api/asaas.js');
 
 let docs, membros, chamadas, pagamentos, assinaturas, clientes;
 beforeEach(() => {
@@ -233,4 +233,12 @@ test('valorDaEmpresa: valor especial vence o do plano', async () => {
   const { valorDaEmpresa } = await import('../api/_planos.js');
   assert.equal(valorDaEmpresa({ cnpj:'1', plano:{ id:'1caixa' } }), 89.99);
   assert.equal(valorDaEmpresa({ cnpj:'1', plano:{ id:'1caixa' }, mensalidade_especial:{ valor:59.9 } }), 59.9);
+});
+
+test('vencInicial: mantém o vencimento que a empresa já tinha', () => {
+  assert.equal(vencInicial({ mensalidade_manual:{ pago_ate:'2026-12-26' } }, '2026-11-01', '2026-12-01'), '2026-12-26');
+  assert.equal(vencInicial({}, '2026-11-13T10:00:00Z', '2026-12-01'), '2026-12-13');
+  assert.equal(vencInicial({}, '2026-10-01', '2026-12-01'), '2026-12-01'); // já venceu → hoje
+  assert.equal(vencInicial({ mensalidade_manual:{ pago_ate:'2026-11-20' } }, null, '2026-12-01'), '2026-12-01');
+  assert.equal(vencInicial({}, null, '2026-12-01'), '2026-12-31'); // empresa nova
 });
