@@ -56,6 +56,10 @@
     {
       "src": "/acompanhar",
       "dest": "/site/acompanhar.html"
+    },
+    {
+      "src": "/confirmado",
+      "dest": "/site/confirmado.html"
     }
   ]
 }
