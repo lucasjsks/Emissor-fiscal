@@ -3081,6 +3081,10 @@ function mfAuto(){
   if (!mfAutoLigado() || !S.adm) return [];
   const out = [];
   (S.adm.lista || []).forEach(e => ((e.mensalidade_manual || {}).pagamentos || []).forEach(p => out.push({ id:'auto_' + p.id, auto:true, tipo:'ganho', categoria:'NotaOne', descricao:'Mensalidade · ' + nomeEmp(e), valor:num(p.valor), data:String(p.pago_em || '').slice(0, 10), pago:true, forma:(p.forma || '').toUpperCase() === 'PIX' ? 'PIX' : p.forma || '' })));
+  // mensalidades pagas pelo Asaas (PIX, boleto, cartão ou baixa no painel) — só a conta de produção, não a de teste
+  const FORMA_AS = { PIX:'PIX', BOLETO:'Boleto', CREDIT_CARD:'Cartão de crédito', UNDEFINED:'' }, PAGO_AS = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH', 'DUNNING_RECEIVED'];
+  (S.adm.lista || []).forEach(e => { const a = e.assinatura || {}; if (a.ambiente !== 'producao') return;
+    (a.pagas || []).filter(p => p.pago_em && PAGO_AS.includes(p.status)).forEach(p => out.push({ id:'auto_as_' + p.id, auto:true, tipo:'ganho', categoria:'NotaOne', descricao:'Mensalidade · ' + nomeEmp(e) + ' (Asaas)', valor:num(p.valor), data:String(p.pago_em).slice(0, 10), pago:true, forma:p.status === 'RECEIVED_IN_CASH' ? 'Dinheiro' : FORMA_AS[p.forma] ?? p.forma ?? '' })); });
   return out;
 }
 const mfTodos = () => [...(S.mfLanc || []), ...mfAuto()].filter(x => x.data);
