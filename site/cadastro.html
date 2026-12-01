@@ -65,7 +65,7 @@ input:focus{outline:2px solid #0E7A5A;outline-offset:1px;border-color:#0E7A5A}
 <ul>
 <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E7A5A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg><span>A conta começa em <b>modo de teste</b>: emita notas de teste, sem valor fiscal, e conheça tudo com calma.</span></li>
 <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E7A5A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg><span>Os dados da empresa vêm da Receita pelo CNPJ: você só confere.</span></li>
-<li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E7A5A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg><span>Para emitir de verdade, você envia o certificado digital A1 e escolhe o plano: <b>R$ 89,99</b> (1 caixa), <b>R$ 129,99</b> (2 caixas), <b>R$ 49,99</b> (sem CNPJ) ou <b>R$ 89,99</b> (academia). A primeira mensalidade só vence 30 dias depois.</span></li>
+<li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E7A5A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg><span>Para emitir de verdade, você envia o certificado digital A1 e escolhe o plano: <b>R$ 89,99</b> (1 caixa), <b>R$ 129,99</b> (2 caixas), <b>R$ 49,99</b> (sem CNPJ) ou <b>R$ 89,99</b> (academia) ou <b>R$ 119,99</b> (indústria). A primeira mensalidade só vence 30 dias depois.</span></li>
 <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E7A5A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg><span>Dúvidas? Fale no WhatsApp <a href="https://wa.me/5586981931921" target="_blank" rel="noopener">(86) 98193-1921</a>.</span></li>
 </ul>
 </section>
@@ -75,8 +75,7 @@ input:focus{outline:2px solid #0E7A5A;outline-offset:1px;border-color:#0E7A5A}
 <h2>Criar conta</h2>
 <p class="sub">Todos os campos são obrigatórios.</p>
 <label>Ramo de atividade</label>
-<div class="tipo" id="ramo"><button type="button" data-r="comercio" class="on">Comércio<small>com CNPJ: emite nota fiscal</small></button><button type="button" data-r="pf">Comércio PF<small>sem CNPJ (CPF): vende sem nota</small></button><button type="button" data-r="industria">Indústria<small>redes de dormir: produção e NF-e</small></button><button type="button" data-r="servico">Serviço<small>academia, protocolos</small></button></div>
-<div id="indBox" hidden><label for="industria">Tipo de indústria</label><select id="industria"><option value="redes">Redes de dormir</option></select></div>
+<div class="tipo" id="ramo"><button type="button" data-r="comercio" class="on">Comércio<small>com CNPJ: emite nota fiscal</small></button><button type="button" data-r="pf">Comércio PF<small>sem CNPJ (CPF): vende sem nota</small></button><button type="button" data-r="industria">Indústria<small>fábrica: produção e NF-e</small></button><button type="button" data-r="servico">Serviço<small>academia, protocolos</small></button></div>
 <div id="servBox" hidden>
 <div class="duo">
 <div><label for="servico">Tipo de serviço</label><select id="servico"><option value="academia">Academia</option><option value="protocolos">Protocolos de serviços (escritório, despachante)</option></select></div>
@@ -135,7 +134,7 @@ function ajustar(){
   TIPO = tipoNovo;
   document.querySelectorAll('#ramo button').forEach(x => x.classList.toggle('on', x.dataset.r === RAMO));
   document.querySelectorAll('#tipo button').forEach(x => x.classList.toggle('on', x.dataset.t === TIPO_SERV));
-  $('#servBox').hidden = RAMO !== 'servico'; $('#indBox').hidden = RAMO !== 'industria';
+  $('#servBox').hidden = RAMO !== 'servico';
   $('#lbDoc').textContent = TIPO === 'cpf' ? 'Seu CPF' : 'CNPJ da empresa'; $('#cnpj').placeholder = TIPO === 'cpf' ? '000.000.000-00' : '00.000.000/0000-00';
   $('#lbEmp').textContent = RAMO === 'servico' ? ($('#servico').value === 'protocolos' ? 'Nome do escritório' : 'Nome da academia') : TIPO === 'cpf' ? 'Nome da loja' : 'Nome da empresa';
   desenharPlanos();
@@ -180,7 +179,7 @@ $('#form').addEventListener('submit', async ev => {
     const { data, error } = await sb.auth.signUp({ email, password:senha, options:{ emailRedirectTo:SISTEMA + '/confirmado', // o link do e-mail abre a página "E-mail confirmado" (não entra direto no sistema)
      
       data:{ nome, telefone:fone, empresa, ...(TIPO === 'cpf' ? { cpf:cnpj, tipo:'cpf' } : { cnpj }), plano:PLANO, origem:'site',
-        ...(RAMO === 'servico' ? { modulo:'servico', servico:$('#servico').value } : RAMO === 'industria' ? { modulo:'industria', servico:$('#industria').value } : { modulo:'comercio' }) } } });
+        ...(RAMO === 'servico' ? { modulo:'servico', servico:$('#servico').value } : RAMO === 'industria' ? { modulo:'industria', servico:'redes' } : { modulo:'comercio' }) } } });
     const jaExiste = (error && /already|registered|exists/i.test(error.message)) || (data && data.user && Array.isArray(data.user.identities) && !data.user.identities.length);
     if (jaExiste) throw new Error('Já existe uma conta com este e-mail. <a href="https://app.notaoneapp.com.br">Acesse o sistema</a> com a sua senha ou use "Esqueci a senha".');
     if (error) throw new Error(/password/i.test(error.message) ? 'Senha fraca: use pelo menos 8 caracteres, misturando letras e números.' : /email/i.test(error.message) ? 'E-mail inválido. Confira o endereço.' : esc(error.message));
