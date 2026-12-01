@@ -187,3 +187,20 @@ reset role;
 select public.definir_ramo((select public.doc_empresa(data) from docs where path='empresas/'||:'e'), 'protocolos') as ramo_protocolos;
 select data->>'servico' = 'protocolos' as virou_protocolos from docs where path='empresas/'||:'e';
 select public.definir_ramo((select public.doc_empresa(data) from docs where path='empresas/'||:'e'), 'comercio') as volta_comercio_2;
+
+-- Minhas finanças (Painel NotaOne): só o próprio administrador lê e grava pessoal/<id>/financas
+reset role; insert into auth.users values ('66666666-6666-6666-6666-666666666666','admin2@x.com') on conflict do nothing;
+insert into public.admins values ('66666666-6666-6666-6666-666666666666') on conflict do nothing;
+select pg_temp.como('55555555-5555-5555-5555-555555555555','admin@x.com'); set role authenticated;
+insert into docs (path, col, empresa_id, data) values ('pessoal/55555555-5555-5555-5555-555555555555/financas/f1', 'pessoal/55555555-5555-5555-5555-555555555555/financas', null, '{"tipo":"gasto","valor":100}');
+select count(*) = 1 as admin_le_suas_financas from docs where col = 'pessoal/55555555-5555-5555-5555-555555555555/financas';
+insert into docs (path, col, empresa_id, data) values ('pessoal/66666666-6666-6666-6666-666666666666/financas/x', 'pessoal/66666666-6666-6666-6666-666666666666/financas', null, '{}') returning 1 as grava_de_outro_erro;
+reset role; select pg_temp.como('66666666-6666-6666-6666-666666666666','admin2@x.com'); set role authenticated;
+select count(*) as outro_admin_nao_le_0 from docs where col like 'pessoal/%';
+delete from docs where col like 'pessoal/%' returning 1 as outro_admin_nao_apaga_vazio;
+reset role; select pg_temp.como('11111111-1111-1111-1111-111111111111','dono@x.com'); set role authenticated;
+select count(*) as dono_empresa_nao_le_0 from docs where col like 'pessoal/%';
+insert into docs (path, col, empresa_id, data) values ('pessoal/11111111-1111-1111-1111-111111111111/financas/y', 'pessoal/11111111-1111-1111-1111-111111111111/financas', null, '{}') returning 1 as nao_admin_nao_grava_erro;
+reset role; select pg_temp.como('55555555-5555-5555-5555-555555555555','admin@x.com'); set role authenticated;
+delete from docs where path = 'pessoal/55555555-5555-5555-5555-555555555555/financas/f1' returning 1 as admin_apaga_o_seu;
+reset role;

@@ -448,6 +448,8 @@ nav button.on{color:var(--navy)}nav button.on svg{background:#E9F9B8}
 .dsh-solto div{background:#fff;border:1px solid #e3e8f0}
 @media(max-width:520px){.dsh-kpi{padding:12px 14px}.dsh-kpi b{font-size:21px}.dsh-card{padding:14px}}
 details.dsh-det summary{cursor:pointer;font-weight:600;color:#0A1630;padding:6px 0}
+.mf-g{display:flex;align-items:flex-end;gap:6px;height:220px;padding-top:6px}.mf-g .c{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;height:100%}.mf-g .b{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:3px}.mf-g .b i{display:block;width:42%;max-width:18px;border-radius:5px 5px 0 0}.mf-g span{font-size:11px;color:#5a6478;margin-top:4px}.mf-g em{font-style:normal;font-size:10px;font-weight:700;white-space:nowrap}.mf-g em.p{color:#13804a}.mf-g em.n{color:#c2362f}
+.mf-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.mf-2>.card{margin:0 0 12px;min-width:0}@media(max-width:760px){.mf-2{grid-template-columns:1fr}.mf-g em{display:none}}
 </style>
 </head>
 <body>
@@ -938,6 +940,7 @@ const ICON = {
   financeiro:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/>',
   relatorios:'<path d="M4 20h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/>',
   admin:'<path d="M12 3l8 4v5c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V7z"/><path d="M9 12l2 2 4-4"/>',
+  minhasfin:'<path d="M3 7h15a3 3 0 0 1 3 3v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/><path d="M3 7l12-4v4"/><path d="M16 13h2"/>',
   compras:'<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 12.2h11.8L22 7H6.2"/>'
 };
 const TABS = [['inicio','Início'],['venda','Cupom'],['nfe','NF-e'],['notas','Notas'],['caixa','Caixa'],['compras','Compras'],['produtos','Produtos'],['clientes','Clientes'],['financeiro','Financeiro'],['relatorios','Relatórios'],['empresa','Empresa']];
@@ -949,14 +952,14 @@ const semNota = (e = emp()) => !!e && e.doc_tipo === 'cpf';
 const ABAS_OPERADOR = ['venda','nfe','notas','caixa','produtos','clientes'];
 function abas(){
   // conta só de administrador (sem empresa própria e sem modo suporte): o menu é só o Painel NotaOne
-  if (S.adminPlat && !emp()) return [['admin','Painel NotaOne']];
+  if (S.adminPlat && !emp()) return [['admin','Painel NotaOne'], ['minhasfin','Minhas finanças']];
   const sn = semNota(), op = S.papel === 'operador', m = modServ(), esc_ = (m && m.esconder) || [], ren = (m && m.renomear) || {};
   // abas do módulo de serviço entram logo depois do Início: [chave, rótulo, operador vê?]
   const extra = m ? (m.abas || []).filter(([, , vOp]) => !op || vOp).map(([k, l]) => [k, l]) : [];
   const base = TABS.filter(([k]) => !(sn && k === 'nfe') && !esc_.includes(k) && (!op || ABAS_OPERADOR.includes(k)) && !(op && k === 'nfe' && !pode('emitir')))
     .map(([k, l]) => [k, ren[k] || (sn && k === 'venda' ? 'Vender' : sn && k === 'notas' ? 'Vendas' : l)]);
   const i = base[0] && base[0][0] === 'inicio' ? 1 : 0; // funcionário não tem Início: as abas do módulo vêm primeiro
-  return [...base.slice(0, i), ...extra, ...base.slice(i), ...(S.adminPlat ? [['admin','Painel NotaOne']] : [])]; // painel do administrador da plataforma
+  return [...base.slice(0, i), ...extra, ...base.slice(i), ...(S.adminPlat ? [['admin','Painel NotaOne'], ['minhasfin','Minhas finanças']] : [])]; // painel do administrador da plataforma
 }
 const temAba = k => abas().some(([x]) => x === k);
 const nomeModelo = n => n.op === 'dev_venda' ? 'Devolução' : n.op === 'dev_compra' ? 'Dev. compra' : n.modelo === '99' ? 'Venda' : n.modelo === '65' ? 'Cupom' : 'NF-e';
@@ -989,7 +992,7 @@ function render(){
   $('#btnTrocar').style.display = !fora && e && (e.funcionarios || []).length && e.senha_gerente ? '' : 'none';
   $('#ambBar').style.display = !fora && S.ambiente !== 'producao' && !semNota() && abas().some(([k]) => k === 'venda') ? '' : 'none';
   if (!fora && e && !abas().some(([k]) => k === S.tab)) S.tab = abas()[0][0];
-  if (!fora && !e && S.adminPlat) S.tab = 'admin'; // administrador sem empresa própria abre no painel // aba fora do acesso (funcionário) ou NF-e em empresa sem nota
+  if (!fora && !e && S.adminPlat && !['admin','minhasfin'].includes(S.tab)) S.tab = 'admin'; // administrador sem empresa própria abre no painel // aba fora do acesso (funcionário) ou NF-e em empresa sem nota
   if (S.pdv && (fora || S.tab !== 'venda' || !e)) S.pdv = false;
   document.body.classList.toggle('pdv', !!S.pdv);
   if (S.falha){ m.innerHTML = `<div class="card empty"><h2>Ops</h2><p>${esc(S.falha)}</p></div>`; }
@@ -998,6 +1001,7 @@ function render(){
   else if (perf === 'carregando'){ m.innerHTML = '<div class="card empty">Carregando…</div>'; }
   else if (perf){ m.innerHTML = vQuemUsa(); }
   else if (S.tab === 'admin' && S.adminPlat) m.innerHTML = vAdmin();
+  else if (S.tab === 'minhasfin' && S.adminPlat) m.innerHTML = vMinhasFin();
   else if (!e && S.tab !== 'empresa'){
     m.innerHTML = `<div class="card empty"><h2>Bem-vindo 👋</h2><p>${pode('empresa') ? 'Comece cadastrando a empresa emitente. Depois vêm os produtos e os clientes, e aí já dá para emitir.' : 'O gerente ainda não cadastrou a empresa emitente.'}</p>${pode('empresa') ? '<button class="btn pri" data-act="novaEmp">Cadastrar empresa</button>' : ''}</div>`;
   } else if (S.pdv && S.tab === 'venda') m.innerHTML = vPdv();
@@ -3034,6 +3038,154 @@ function demoSair(){
 }
 const cardDemo = () => `<div class="dsh-card" style="margin-bottom:12px"><h3>🧪 Testar o sistema</h3><div class="sub">Abre o sistema com uma empresa de exemplo, do jeito que o cliente vê. Pode clicar em tudo: nada é gravado no banco nem enviado para a SEFAZ, e nenhum cliente é afetado.</div>
   <div class="actions" style="justify-content:flex-start;flex-wrap:wrap;margin-top:10px">${DEMO_RAMOS.map(([k, l]) => `<button class="btn${k === 'protocolos' ? ' pri' : ''}" data-act="demoAbrir" data-r="${k}">${l}</button>`).join('')}</div></div>`;
+/* ---------- MINHAS FINANÇAS (Painel NotaOne; pedido do Lucas, 01/12/2026) ----------
+   Finanças pessoais do administrador: o que ganha e o que gasta, com painel de gráficos.
+   Guardado em pessoal/<id do usuário>/financas/<id> — só o próprio administrador lê e grava (RLS docs_ler/pode_gravar).
+   As mensalidades do NotaOne baixadas no Painel entram sozinhas como ganhos (categoria NotaOne), se a opção estiver ligada. */
+const MF_GANHOS = ['NotaOne', 'Salário / pró-labore', 'Serviços', 'Investimentos', 'Vendas', 'Aluguel recebido', 'Outros ganhos'];
+const MF_GASTOS = ['Moradia', 'Alimentação', 'Mercado', 'Transporte', 'Saúde', 'Educação', 'Lazer', 'Contas da casa (água, luz, internet)', 'Cartão de crédito', 'Custos do NotaOne', 'Impostos', 'Outros gastos'];
+const MF_FORMAS = ['PIX', 'Dinheiro', 'Cartão de débito', 'Cartão de crédito', 'Boleto', 'Transferência'];
+const mfCol = () => 'pessoal/' + S.meuId + '/financas';
+const mfAutoLigado = () => { try { return localStorage.getItem('notaone.mf.auto.' + S.meuId) !== 'nao'; } catch(_){ return true; } };
+function mfLigar(){
+  if (!db || !S.meuId || S.demo) return;
+  if (S.mfUnsub && S.mfDe === S.meuId) return;
+  if (S.mfUnsub) S.mfUnsub();
+  S.mfDe = S.meuId; S.mfCarregando = true;
+  S.mfUnsub = db.collection(mfCol()).onSnapshot(s => { S.mfLanc = s.docs.map(d => ({ id:d.id, ...d.data() })); S.mfCarregando = false; S.mfErro = null; if (S.tab === 'minhasfin') render(); },
+    err => { S.mfCarregando = false; S.mfErro = /security|permission|policy/i.test(err.message || '') ? 'Rode de novo o supabase/schema.sql no Supabase para ligar Minhas finanças.' : (err.message || 'Erro ao carregar.'); if (S.tab === 'minhasfin') render(); });
+}
+// mensalidades do NotaOne recebidas (baixas do Painel) viram ganhos automáticos
+function mfAuto(){
+  if (!mfAutoLigado() || !S.adm) return [];
+  const out = [];
+  (S.adm.lista || []).forEach(e => ((e.mensalidade_manual || {}).pagamentos || []).forEach(p => out.push({ id:'auto_' + p.id, auto:true, tipo:'ganho', categoria:'NotaOne', descricao:'Mensalidade · ' + nomeEmp(e), valor:num(p.valor), data:String(p.pago_em || '').slice(0, 10), pago:true, forma:(p.forma || '').toUpperCase() === 'PIX' ? 'PIX' : p.forma || '' })));
+  return out;
+}
+const mfTodos = () => [...(S.mfLanc || []), ...mfAuto()].filter(x => x.data);
+const mfMesMais = (m, k) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + k, 1)).toISOString().slice(0, 7);
+const mfSoma = (L, f) => r2(L.filter(f).reduce((a, x) => a + num(x.valor), 0));
+function mfMesDados(m){
+  const L = mfTodos().filter(x => x.data.slice(0, 7) === m);
+  const ganhos = mfSoma(L, x => x.tipo === 'ganho' && x.pago), gastos = mfSoma(L, x => x.tipo === 'gasto' && x.pago);
+  const aReceber = mfSoma(L, x => x.tipo === 'ganho' && !x.pago), aPagar = mfSoma(L, x => x.tipo === 'gasto' && !x.pago);
+  return { L, ganhos, gastos, saldo:r2(ganhos - gastos), aReceber, aPagar, previsto:r2(ganhos + aReceber - gastos - aPagar) };
+}
+function mfGrafico(meses){ // ganhos x gastos lado a lado, com o saldo embaixo
+  const max = Math.max(1, ...meses.flatMap(x => [x.g, x.d]));
+  return `<div class="mf-g">${meses.map(x => `<div class="c" title="${esc(x.dica)}: ganhos ${brl(x.g)} · gastos ${brl(x.d)} · saldo ${brl(x.g - x.d)}">
+    <div class="b"><i style="height:${Math.max(1, x.g / max * 100)}%;background:#13804a"></i><i style="height:${Math.max(1, x.d / max * 100)}%;background:#c2362f"></i></div>
+    <span>${esc(x.rot)}</span><em class="${x.g - x.d >= 0 ? 'p' : 'n'}">${x.g || x.d ? (x.g - x.d >= 0 ? '+' : '−') + brl(Math.abs(x.g - x.d)).replace('R$ ', '').replace(/,\d\d$/, '') : ''}</em></div>`).join('')}</div>
+    <div class="small" style="display:flex;gap:16px;margin-top:6px"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#13804a"></i> Ganhos</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#c2362f"></i> Gastos</span><span>embaixo: saldo do mês</span></div>`;
+}
+function vMinhasFin(){
+  if (S.demo) return '<h2>Minhas finanças</h2><div class="card empty">Saia do modo de teste para ver as suas finanças.</div>';
+  mfLigar(); if (!S.adm && !S.admCarregando) admCarregar();
+  if (S.mfErro) return `<h2>Minhas finanças</h2><div class="msg err">${esc(S.mfErro)}</div>`;
+  if (S.mfCarregando && !S.mfLanc) return '<h2>Minhas finanças</h2><div class="card empty">Carregando…</div>';
+  const hoje = isoNow().slice(0, 10), m = S.mfMes || hoje.slice(0, 7), D = mfMesDados(m), A = mfMesDados(mfMesMais(m, -1));
+  const ano = m.slice(0, 4), LA = mfTodos().filter(x => x.data.slice(0, 4) === ano && x.data.slice(0, 7) <= m && x.pago);
+  const saldoAno = r2(mfSoma(LA, x => x.tipo === 'ganho') - mfSoma(LA, x => x.tipo === 'gasto'));
+  const meses = Array.from({ length:12 }, (_, k) => { const mm = mfMesMais(m, k - 11), d = mfMesDados(mm); return { rot:MES3[+mm.slice(5, 7) - 1], dica:mesNome(mm), g:d.ganhos, d:d.gastos }; });
+  const porCat = tipo => { const c = {}; D.L.filter(x => x.tipo === tipo && x.pago).forEach(x => { c[x.categoria || 'Outros'] = r2((c[x.categoria || 'Outros'] || 0) + num(x.valor)); }); return Object.entries(c).sort((a, b) => b[1] - a[1]).map(([rot, v]) => ({ rot, v, extra:'' })); };
+  const cg = porCat('gasto'), cr = porCat('ganho');
+  cg.forEach(x => x.extra = D.gastos ? Math.round(x.v / D.gastos * 100) + '%' : '');
+  const pend = mfTodos().filter(x => !x.pago && x.data <= diaMais(hoje, 15)).sort((a, b) => a.data.localeCompare(b.data));
+  const maiores = D.L.filter(x => x.tipo === 'gasto' && x.pago).sort((a, b) => num(b.valor) - num(a.valor)).slice(0, 5);
+  const ft = S.mfTipo || 'todos', q = (S.mfBusca || '').toLowerCase();
+  const lista = D.L.filter(x => (ft === 'todos' || x.tipo === ft || (ft === 'pend' && !x.pago)) && (!q || [x.descricao, x.categoria, x.forma, x.obs].some(v => String(v || '').toLowerCase().includes(q)))).sort((a, b) => b.data.localeCompare(a.data));
+  const taxa = D.ganhos ? Math.round((D.ganhos - D.gastos) / D.ganhos * 100) : null;
+  const mesesSel = [...new Set([hoje.slice(0, 7), m, ...mfTodos().map(x => x.data.slice(0, 7))])].sort().reverse();
+  return `<div class="row" style="align-items:center;flex-wrap:wrap;gap:8px"><h2 style="flex:1;margin:0">Minhas finanças</h2>
+      <button class="btn" data-act="mfMesAnt" style="flex:0 0 auto" aria-label="Mês anterior">‹</button>
+      <select id="mfMes" style="flex:0 0 auto;width:auto">${mesesSel.map(x => `<option value="${x}" ${x === m ? 'selected' : ''}>${mesNome(x)}</option>`).join('')}</select>
+      <button class="btn" data-act="mfMesProx" style="flex:0 0 auto" aria-label="Próximo mês">›</button>
+      <button class="btn" data-act="mfNovo" data-tipo="ganho" style="flex:0 0 auto;border-color:#13804a;color:#13804a">+ Ganho</button>
+      <button class="btn pri" data-act="mfNovo" data-tipo="gasto" style="flex:0 0 auto">+ Gasto</button></div>
+    <p class="small" style="margin:4px 0 12px">Só você vê esta área. 🔒</p>
+    <div class="dsh-kpis">${dKpi('Ganhos do mês', brl(D.ganhos), dVar(D.ganhos, A.ganhos), '#13804a')}${dKpi('Gastos do mês', brl(D.gastos), dVar(D.gastos, A.gastos).replace('class="up"', 'class="down"').replace(/class="down">▼/, 'class="up">▼'), '#c2362f')}${dKpi('Sobrou no mês', brl(D.saldo), taxa === null ? '' : `você guardou ${taxa}% do que ganhou`, D.saldo >= 0 ? '#0A1630' : '#c2362f', D.saldo < 0 ? 'var(--bad)' : '')}${dKpi('Saldo do ano', brl(saldoAno), `janeiro até ${mesNome(m).split('/')[0]}`, '#6a4ce2', saldoAno < 0 ? 'var(--bad)' : '')}</div>
+    ${D.aPagar || D.aReceber ? `<div class="msg info" style="margin-bottom:12px">Ainda neste mês: <b>${brl(D.aReceber)}</b> a receber e <b>${brl(D.aPagar)}</b> a pagar. Se tudo acontecer, o mês fecha com <b>${brl(D.previsto)}</b>.</div>` : ''}
+    <div class="card"><h3 style="margin-top:0">Ganhos × gastos · últimos 12 meses</h3>${mfGrafico(meses)}</div>
+    <div class="mf-2"><div class="card"><h3 style="margin-top:0">Para onde foi o dinheiro</h3>${cg.length ? dStack(cg) + dBarrasH(cg) : dVazio('Nenhum gasto pago neste mês.')}</div>
+      <div class="card"><h3 style="margin-top:0">De onde veio</h3>${cr.length ? dBarrasH(cr.map(x => ({ ...x, extra:D.ganhos ? Math.round(x.v / D.ganhos * 100) + '%' : '' }))) : dVazio('Nenhum ganho recebido neste mês.')}</div></div>
+    <div class="mf-2"><div class="card"><h3 style="margin-top:0">Contas a pagar e receber</h3><p class="small">Pendentes até ${dataBR(diaMais(hoje, 15))}</p>${pend.length ? pend.slice(0, 10).map(x => mfLinha(x, true)).join('') : dVazio('Nada pendente. 👏')}</div>
+      <div class="card"><h3 style="margin-top:0">Maiores gastos do mês</h3>${maiores.length ? maiores.map(x => mfLinha(x)).join('') : dVazio('Nenhum gasto pago neste mês.')}</div></div>
+    <div class="card"><div class="row" style="align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 8px"><h3 style="margin:0;flex:1">Lançamentos de ${mesNome(m)}</h3><button class="btn sm" data-act="mfPlanilha" style="flex:0 0 auto">Baixar planilha</button></div>
+      <div class="row" style="margin:0 0 8px"><input id="mfBusca" placeholder="Buscar descrição, categoria ou forma…" value="${esc(S.mfBusca || '')}" autocomplete="off"></div>
+      <div class="seg" style="margin-bottom:8px;flex-wrap:wrap">${[['todos','Todos'],['ganho','Ganhos'],['gasto','Gastos'],['pend','Pendentes']].map(([k, l]) => `<button data-act="mfTipo" data-f="${k}" class="${ft === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      ${lista.length ? `<div class="fin-lista">${lista.map(x => mfLinha(x)).join('')}</div>` : dVazio(D.L.length ? 'Nada neste filtro.' : 'Nenhum lançamento neste mês. Use <b>+ Ganho</b> ou <b>+ Gasto</b>.')}
+      <label class="chk" style="margin-top:12px"><input type="checkbox" id="mfAuto" ${mfAutoLigado() ? 'checked' : ''}> Somar sozinho as mensalidades do NotaOne baixadas no Painel (categoria NotaOne)</label></div>`;
+}
+function mfLinha(x, comBotao){
+  const g = x.tipo === 'ganho';
+  return `<div class="fin-l nt-l ${!x.pago && x.data < isoNow().slice(0, 10) ? 'vencido' : ''}" ${x.auto ? '' : `data-act="mfEditar" data-id="${esc(x.id)}"`}>
+    <div class="fin-v">${x.data.slice(8, 10)}/${x.data.slice(5, 7)}<small>${g ? 'ganho' : 'gasto'}</small></div>
+    <div class="fin-d"><b>${esc(x.descricao || x.categoria)}</b><span>${esc(x.categoria || '')}${x.forma ? ' · ' + esc(x.forma) : ''}${x.auto ? ' · automático' : ''}${x.parcela ? ' · ' + esc(x.parcela) : ''}${!x.pago ? ` · <b style="color:#b07800">${g ? 'a receber' : 'a pagar'}</b>` : ''}</span></div>
+    <div class="fin-r"><b style="color:${g ? '#13804a' : '#c2362f'}">${g ? '+' : '−'} ${brl(x.valor)}</b>${comBotao && !x.pago && !x.auto ? ` <button class="btn sm" data-act="mfPagar" data-id="${esc(x.id)}">${g ? 'Recebi' : 'Paguei'}</button>` : ''}</div></div>`;
+}
+function mfForm(x){
+  const novo = !x.id, g = x.tipo === 'ganho', cats = [...new Set([...(g ? MF_GANHOS : MF_GASTOS), ...(S.mfLanc || []).filter(y => y.tipo === x.tipo).map(y => y.categoria)].filter(Boolean))];
+  openModal(`${mhead((novo ? 'Novo ' : 'Editar ') + (g ? 'ganho' : 'gasto'))}
+    <div class="seg" style="margin-bottom:12px"><button type="button" data-act="mfTrocaTipo" data-tipo="ganho" class="${g ? 'on' : ''}">Ganho</button><button type="button" data-act="mfTrocaTipo" data-tipo="gasto" class="${!g ? 'on' : ''}">Gasto</button></div>
+    <div class="row">${fld('mfValor', 'Valor *', x.valor ? brl(x.valor) : '', 'data-rs inputmode="decimal"')}${fld('mfData', 'Data *', x.data || isoNow().slice(0, 10), 'type="date"')}</div>
+    ${fld('mfDesc', 'Descrição', x.descricao, g ? 'placeholder="ex.: mensalidade de cliente, salário"' : 'placeholder="ex.: aluguel, supermercado, gasolina"')}
+    <div class="row"><div><label for="mfCat">Categoria</label><input id="mfCat" list="mfCats" value="${esc(x.categoria || '')}" placeholder="escolha ou digite" autocomplete="off"><datalist id="mfCats">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
+      ${sel('mfForma', 'Forma', x.forma || 'PIX', MF_FORMAS.map(f => [f, f]))}</div>
+    <label class="chk"><input type="checkbox" id="mfPago" ${x.pago !== false ? 'checked' : ''}> Já ${g ? 'recebi' : 'paguei'}</label>
+    ${novo ? `<div class="row" style="margin-top:8px">${sel('mfRepetir', 'Repetir', '1', [['1', 'Só este mês'], ['3', 'Por 3 meses'], ['6', 'Por 6 meses'], ['12', 'Por 12 meses']])}<div></div></div><p class="small">Repetir cria o mesmo lançamento nos próximos meses (os futuros ficam como pendentes). Bom para aluguel, salário, contas fixas e parcelas.</p>` : ''}
+    ${fld('mfObs', 'Observação (opcional)', x.obs)}
+    <div id="errM"></div>
+    <div class="actions">${!novo ? `<button class="btn bad" data-act="mfExcluir" data-id="${esc(x.id)}">Excluir</button>` : ''}<button class="btn pri" data-act="mfSalvar" data-id="${esc(x.id || '')}" data-tipo="${x.tipo}">Salvar</button></div>`);
+  S.mfForm = x;
+}
+async function mfSalvar(id, tipo, t){
+  const valor = numIn(val('mfValor')), data = val('mfData'), err = msg => { $('#errM').innerHTML = `<div class="msg err">${esc(msg)}</div>`; };
+  if (!(valor > 0)) return err('Informe o valor.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return err('Informe a data.');
+  const base = { tipo, valor:r2(valor), data, descricao:val('mfDesc'), categoria:val('mfCat') || (tipo === 'ganho' ? 'Outros ganhos' : 'Outros gastos'), forma:val('mfForma'), pago:$('#mfPago').checked, obs:val('mfObs'), atualizado_em:isoNow() };
+  const n = id ? 1 : Math.max(1, +(val('mfRepetir') || 1)), grupo = n > 1 ? uid() : null;
+  t.disabled = true;
+  try {
+    for (let k = 0; k < n; k++){
+      const d = k ? mfMesMais(data.slice(0, 7), k) + '-' + String(Math.min(+data.slice(8, 10), new Date(Date.UTC(+mfMesMais(data.slice(0, 7), k).slice(0, 4), +mfMesMais(data.slice(0, 7), k).slice(5, 7), 0)).getUTCDate())).padStart(2, '0') : data;
+      const doc = { ...(id ? S.mfForm : {}), ...base, data:d, ...(k ? { pago:false } : {}), ...(grupo ? { grupo, parcela:`${k + 1}/${n}` } : {}) };
+      delete doc.id; const ref = id || uid();
+      await db.collection(mfCol()).doc(ref).set(doc);
+    }
+    closeModal(); toast(n > 1 ? `Lançado em ${n} meses.` : 'Salvo.');
+  } catch(e){ t.disabled = false; err(e.message || 'Não foi possível salvar.'); }
+}
+function mfPlanilha(){
+  const m = S.mfMes || isoNow().slice(0, 7), L = mfMesDados(m).L.sort((a, b) => a.data.localeCompare(b.data));
+  const linhas = [['Data', 'Tipo', 'Descrição', 'Categoria', 'Forma', 'Situação', 'Valor'], ...L.map(x => [dataBR(x.data), x.tipo === 'ganho' ? 'Ganho' : 'Gasto', x.descricao || '', x.categoria || '', x.forma || '', x.pago ? (x.tipo === 'ganho' ? 'Recebido' : 'Pago') : 'Pendente', (x.tipo === 'ganho' ? 1 : -1) * num(x.valor)])];
+  const csv = '﻿' + linhas.map(l => l.map(v => typeof v === 'number' ? String(v).replace('.', ',') : '"' + String(v).replace(/"/g, '""') + '"').join(';')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv;charset=utf-8' })); a.download = `minhas-financas-${m}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+async function acoesMinhasFin(a, t, id){
+  if (!/^mf/.test(a) || !S.adminPlat) return false;
+  const achar = () => (S.mfLanc || []).find(x => x.id === id);
+  if (a === 'mfNovo'){ mfForm({ tipo:t.dataset.tipo, pago:true }); return true; }
+  if (a === 'mfEditar'){ const x = achar(); if (x) mfForm({ ...x }); return true; }
+  if (a === 'mfTrocaTipo'){ mfForm({ ...(S.mfForm || {}), tipo:t.dataset.tipo, valor:numIn(val('mfValor')) || '', data:val('mfData'), descricao:val('mfDesc'), categoria:'', forma:val('mfForma'), pago:$('#mfPago').checked, obs:val('mfObs') }); return true; }
+  if (a === 'mfSalvar'){ await mfSalvar(id, t.dataset.tipo, t); return true; }
+  if (a === 'mfExcluir'){ const x = achar(); if (!x) return true;
+    const doGrupo = x.grupo && confirm('Este lançamento se repete em outros meses. Excluir também os próximos (deste em diante)?\n\nOK = este e os próximos · Cancelar = só este');
+    if (!doGrupo && !confirm('Excluir este lançamento?')) return true;
+    const alvo = doGrupo ? (S.mfLanc || []).filter(y => y.grupo === x.grupo && y.data >= x.data) : [x];
+    for (const y of alvo) await db.collection(mfCol()).doc(y.id).delete();
+    closeModal(); toast(alvo.length > 1 ? alvo.length + ' lançamentos excluídos.' : 'Excluído.'); return true; }
+  if (a === 'mfPagar'){ const x = achar(); if (!x) return true; const { id:_i, ...d } = x; await db.collection(mfCol()).doc(x.id).set({ ...d, pago:true, atualizado_em:isoNow() }); toast(x.tipo === 'ganho' ? 'Marcado como recebido.' : 'Marcado como pago.'); return true; }
+  if (a === 'mfTipo'){ S.mfTipo = t.dataset.f; render(); return true; }
+  if (a === 'mfMesAnt' || a === 'mfMesProx'){ S.mfMes = mfMesMais(S.mfMes || isoNow().slice(0, 7), a === 'mfMesAnt' ? -1 : 1); render(); return true; }
+  if (a === 'mfPlanilha'){ mfPlanilha(); return true; }
+  return false;
+}
+document.addEventListener('input', ev => { if (ev.target.id === 'mfBusca'){ S.mfBusca = ev.target.value; render(); const c = $('#mfBusca'); if (c){ c.focus(); c.setSelectionRange(c.value.length, c.value.length); } } });
+document.addEventListener('change', ev => {
+  if (ev.target.id === 'mfMes'){ S.mfMes = ev.target.value; render(); }
+  if (ev.target.id === 'mfAuto'){ try { localStorage.setItem('notaone.mf.auto.' + S.meuId, ev.target.checked ? 'sim' : 'nao'); } catch(_){} render(); }
+});
+
 async function acoesAdmin(a, t, id){
   if (!['admAtualizar','admAbrir','admSair','admMais','admPlanilha','admBaixa','admBaixaOk','admDesfazer','admValor','admValorOk','admValorPlano','demoAbrir','demoSair','demoReiniciar','demoComo'].includes(a)) return false;
   if (a === 'demoSair'){ demoSair(); return true; }
@@ -5529,6 +5681,7 @@ document.addEventListener('click', async ev => {
   const P = () => S.produtos.find(x => x.id === id);
   { const m = modServ(); if (m && m.acoes && await m.acoes(a, t, id)) return; }
   if (await acoesAdmin(a, t, id)) return;
+  if (await acoesMinhasFin(a, t, id)) return;
   if (await acoesEstoque(a, t, id)) return;
   if (await acoesFin(a, t, id)) return;
   if (await acoesV5(a, t, id)) return;

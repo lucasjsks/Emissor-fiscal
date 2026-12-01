@@ -65,6 +65,8 @@ create or replace function public.pode_gravar(p_col text, p_empresa text) return
 language sql stable security definer set search_path = public as $$
   select case
     when p_col = 'ncm' then public.eh_admin()
+    -- Minhas finanças (Painel NotaOne): pessoal/<id do usuário>/financas só o próprio administrador grava
+    when p_col like 'pessoal/%' then p_empresa is null and p_col = 'pessoal/' || auth.uid()::text || '/financas' and public.eh_admin()
     when p_empresa is null then false
     when p_col = 'empresas' then coalesce(public.meu_papel(p_empresa) in ('dono','gerente'), false)
     when split_part(p_col, '/', 3) in ('perfis','fornecedores','compras_xml','financeiro') then coalesce(public.meu_papel(p_empresa) in ('dono','gerente'), false)
@@ -84,6 +86,7 @@ create or replace function public.pode_apagar(p_col text, p_empresa text) return
 language sql stable security definer set search_path = public as $$
   select case
     when p_col = 'ncm' then public.eh_admin()
+    when p_col like 'pessoal/%' then p_empresa is null and p_col = 'pessoal/' || auth.uid()::text || '/financas' and public.eh_admin()
     when p_empresa is null then false
     -- empresa com notas não pode ser apagada (guarda fiscal obrigatória)
     when p_col = 'empresas' then coalesce(public.meu_papel(p_empresa) = 'dono', false)
@@ -126,7 +129,10 @@ drop policy if exists docs_ler on public.docs;
 create policy docs_ler on public.docs for select to authenticated
   -- empresas/<id>/segredos (senha do gerente, em hash) só o servidor lê
   -- o administrador da plataforma (tabela admins) lê tudo para o Painel NotaOne e o modo suporte (só leitura: gravar continua pelo papel na empresa)
-  using (col = 'ncm' or ((public.meu_papel(empresa_id) is not null or public.eh_admin()) and split_part(col, '/', 3) <> 'segredos'));
+  -- pessoal/<id>/... (Minhas finanças do administrador) só o próprio dono dos dados lê — nem outro administrador
+  using (col = 'ncm'
+    or (col like 'pessoal/%' and col = 'pessoal/' || auth.uid()::text || '/financas')
+    or (col not like 'pessoal/%' and (public.meu_papel(empresa_id) is not null or public.eh_admin()) and split_part(col, '/', 3) <> 'segredos'));
 
 drop policy if exists docs_inserir on public.docs;
 create policy docs_inserir on public.docs for insert to authenticated
