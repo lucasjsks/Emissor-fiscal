@@ -14,7 +14,7 @@ export default rota(async (req, b) => {
   const p = planoPorId(b.plano);
   if (!p) throw new Falha('Plano inválido.');
   const g = docDaEmpresa(e);
-  if (p.doc !== g) throw new Falha(g === 'academia' ? 'Academia usa o plano Academia.' : g === 'protocolos' ? 'Este ramo usa o plano Protocolos.' : p.doc === 'academia' ? 'O plano Academia é só para academias.' : p.doc === 'protocolos' ? 'O plano Protocolos é só para o ramo de protocolos de serviços.' : p.doc === 'cpf' ? 'O plano Pessoa Física é só para quem não tem CNPJ.' : 'Empresa sem CNPJ usa o plano Pessoa Física.');
+  if (p.doc !== g) throw new Falha(g === 'industria' ? 'Indústria usa o plano Indústria.' : p.doc === 'industria' ? 'O plano Indústria é só para indústrias.' : g === 'academia' ? 'Academia usa o plano Academia.' : g === 'protocolos' ? 'Este ramo usa o plano Protocolos.' : p.doc === 'academia' ? 'O plano Academia é só para academias.' : p.doc === 'protocolos' ? 'O plano Protocolos é só para o ramo de protocolos de serviços.' : p.doc === 'cpf' ? 'O plano Pessoa Física é só para quem não tem CNPJ.' : 'Empresa sem CNPJ usa o plano Pessoa Física.');
   const caixas = Array.isArray(e.pdvs) ? e.pdvs.length : 0;
   if (caixas > p.caixas) throw new Falha(`Este plano permite ${p.caixas} caixa(s) e a empresa tem ${caixas} cadastrados. Exclua o caixa a mais em Empresa → Caixas da empresa e tente de novo.`);
   const plano = { id:p.id, nome:p.nome, valor:p.valor, caixas:p.caixas, escolhido_em:isoBR(), escolhido_por:u.id };
