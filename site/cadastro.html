@@ -34,7 +34,7 @@ header{background:#0A1630;color:#fff}
 .card h2{font-family:'Space Grotesk',sans-serif;margin:0 0 4px;font-size:26px}
 .card .sub{color:#4A5875;margin:0 0 16px;font-size:15px}
 label{display:block;font-weight:600;font-size:13px;margin:12px 0 5px}
-.tipo{display:flex;gap:6px;margin-top:4px}.tipo button{flex:1;padding:10px 8px;border:1.5px solid #d5dbe6;border-radius:10px;background:#fff;font:inherit;font-size:13px;font-weight:600;cursor:pointer;color:#0A1630}.tipo button.on{background:#0A1630;color:#fff;border-color:#0A1630}.tipo small{display:block;font-weight:400;font-size:11px;opacity:.8}
+.tipo{display:flex;gap:6px;margin-top:4px}.tipo button{flex:1;padding:10px 8px;border:1.5px solid #d5dbe6;border-radius:10px;background:#fff;font:inherit;font-size:13px;font-weight:600;cursor:pointer;color:#0A1630}.tipo button.on{background:#0A1630;color:#fff;border-color:#0A1630}.tipo small{display:block;font-weight:400;font-size:11px;opacity:.8}#ramo{flex-wrap:wrap}#ramo button{flex:1 1 40%}
 select{width:100%;padding:11px 12px;border:1.5px solid #d5dbe6;border-radius:10px;font:inherit;font-size:15px;background:#fff;color:#0A1630;margin-top:4px}
 .planos{display:flex;gap:6px;margin-top:4px}.planos button{flex:1;padding:10px 8px;border:1.5px solid #d5dbe6;border-radius:10px;background:#fff;font:inherit;font-size:13px;font-weight:600;cursor:pointer;color:#0A1630;text-align:center}.planos button.on{background:#0A1630;color:#fff;border-color:#0A1630}.planos b{display:block;font-size:17px;margin-top:2px}.planos small{display:block;font-weight:400;font-size:11px;opacity:.8}
 input{width:100%;font:inherit;font-size:15px;padding:11px 13px;border:1px solid #CDD5E2;border-radius:11px;background:#fff;color:#0A1630}
@@ -75,7 +75,8 @@ input:focus{outline:2px solid #0E7A5A;outline-offset:1px;border-color:#0E7A5A}
 <h2>Criar conta</h2>
 <p class="sub">Todos os campos são obrigatórios.</p>
 <label>Ramo de atividade</label>
-<div class="tipo" id="ramo"><button type="button" data-r="comercio" class="on">Comércio<small>com CNPJ: emite nota fiscal</small></button><button type="button" data-r="pf">Comércio PF<small>sem CNPJ (CPF): vende sem nota</small></button><button type="button" data-r="servico">Serviço<small>academia, protocolos</small></button></div>
+<div class="tipo" id="ramo"><button type="button" data-r="comercio" class="on">Comércio<small>com CNPJ: emite nota fiscal</small></button><button type="button" data-r="pf">Comércio PF<small>sem CNPJ (CPF): vende sem nota</small></button><button type="button" data-r="industria">Indústria<small>redes de dormir: produção e NF-e</small></button><button type="button" data-r="servico">Serviço<small>academia, protocolos</small></button></div>
+<div id="indBox" hidden><label for="industria">Tipo de indústria</label><select id="industria"><option value="redes">Redes de dormir</option></select></div>
 <div id="servBox" hidden>
 <div class="duo">
 <div><label for="servico">Tipo de serviço</label><select id="servico"><option value="academia">Academia</option><option value="protocolos">Protocolos de serviços (escritório, despachante)</option></select></div>
@@ -129,12 +130,12 @@ function desenharPlanos(){
 }
 $('#planos').addEventListener('click', ev => { const b = ev.target.closest('button[data-p]'); if (!b) return; PLANO = b.dataset.p; desenharPlanos(); });
 function ajustar(){
-  const tipoNovo = RAMO === 'pf' ? 'cpf' : RAMO === 'comercio' ? 'cnpj' : TIPO_SERV;
+  const tipoNovo = RAMO === 'pf' ? 'cpf' : RAMO === 'comercio' || RAMO === 'industria' ? 'cnpj' : TIPO_SERV;
   if (tipoNovo !== TIPO) $('#cnpj').value = '';
   TIPO = tipoNovo;
   document.querySelectorAll('#ramo button').forEach(x => x.classList.toggle('on', x.dataset.r === RAMO));
   document.querySelectorAll('#tipo button').forEach(x => x.classList.toggle('on', x.dataset.t === TIPO_SERV));
-  $('#servBox').hidden = RAMO !== 'servico';
+  $('#servBox').hidden = RAMO !== 'servico'; $('#indBox').hidden = RAMO !== 'industria';
   $('#lbDoc').textContent = TIPO === 'cpf' ? 'Seu CPF' : 'CNPJ da empresa'; $('#cnpj').placeholder = TIPO === 'cpf' ? '000.000.000-00' : '00.000.000/0000-00';
   $('#lbEmp').textContent = RAMO === 'servico' ? ($('#servico').value === 'protocolos' ? 'Nome do escritório' : 'Nome da academia') : TIPO === 'cpf' ? 'Nome da loja' : 'Nome da empresa';
   desenharPlanos();
@@ -144,7 +145,7 @@ document.querySelectorAll('#ramo button').forEach(b => b.addEventListener('click
 document.querySelectorAll('#tipo button').forEach(b => b.addEventListener('click', () => { TIPO_SERV = b.dataset.t; ajustar(); }));
 $('#servico').addEventListener('change', ajustar);
 const pedido = new URLSearchParams(location.search).get('plano'); // vindo do site: /cadastro?plano=2caixas
-if (pedido === 'cpf') RAMO = 'pf'; else if (pedido === 'academia' || pedido === 'protocolos'){ RAMO = 'servico'; $('#servico').value = pedido; }
+if (pedido === 'cpf') RAMO = 'pf'; else if (new URLSearchParams(location.search).get('ramo') === 'industria') RAMO = 'industria'; else if (pedido === 'academia' || pedido === 'protocolos'){ RAMO = 'servico'; $('#servico').value = pedido; }
 if (pedido) PLANO = pedido;
 ajustar();
 const fmtCnpj = d => d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{0,2}).*/, '$1.$2.$3/$4-$5');
@@ -179,7 +180,7 @@ $('#form').addEventListener('submit', async ev => {
     const { data, error } = await sb.auth.signUp({ email, password:senha, options:{ emailRedirectTo:SISTEMA + '/confirmado', // o link do e-mail abre a página "E-mail confirmado" (não entra direto no sistema)
      
       data:{ nome, telefone:fone, empresa, ...(TIPO === 'cpf' ? { cpf:cnpj, tipo:'cpf' } : { cnpj }), plano:PLANO, origem:'site',
-        ...(RAMO === 'servico' ? { modulo:'servico', servico:$('#servico').value } : { modulo:'comercio' }) } } });
+        ...(RAMO === 'servico' ? { modulo:'servico', servico:$('#servico').value } : RAMO === 'industria' ? { modulo:'industria', servico:$('#industria').value } : { modulo:'comercio' }) } } });
     const jaExiste = (error && /already|registered|exists/i.test(error.message)) || (data && data.user && Array.isArray(data.user.identities) && !data.user.identities.length);
     if (jaExiste) throw new Error('Já existe uma conta com este e-mail. <a href="https://app.notaoneapp.com.br">Acesse o sistema</a> com a sua senha ou use "Esqueci a senha".');
     if (error) throw new Error(/password/i.test(error.message) ? 'Senha fraca: use pelo menos 8 caracteres, misturando letras e números.' : /email/i.test(error.message) ? 'E-mail inválido. Confira o endereço.' : esc(error.message));
