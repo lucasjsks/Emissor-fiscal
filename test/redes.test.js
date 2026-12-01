@@ -43,3 +43,12 @@ test('redes: registro do módulo', () => {
   assert.equal(mod.esconder.length, 0, 'a indústria continua com tudo do comércio');
   for (const [k] of mod.abas) assert.equal(typeof mod.views[k], 'function', 'cada aba tem sua tela: ' + k);
 });
+
+test('redes: indústria usa o plano Indústria (R$ 119,99)', async () => {
+  const { docDaEmpresa, planoPorId, planoDaEmpresa } = await import('../api/_planos.js');
+  const e = { modulo:'industria', servico:'redes', cnpj:'11222333000181', plano:{ id:'industria' } };
+  assert.equal(docDaEmpresa(e), 'industria');
+  assert.equal(planoPorId('industria').valor, 119.99);
+  assert.equal(planoDaEmpresa(e).id, 'industria');
+  assert.equal(planoDaEmpresa({ ...e, plano:{ id:'1caixa' } }), null); // plano do comércio não vale para indústria
+});

@@ -2328,11 +2328,12 @@ const PLANOS_PADRAO = [
   { id:'1caixa', nome:'1 Caixa', valor:89.99, caixas:1, doc:'cnpj', resumo:'NF-e e NFC-e, 1 caixa (PDV), estoque, compras e financeiro' },
   { id:'2caixas', nome:'2 Caixas', valor:129.99, caixas:2, doc:'cnpj', resumo:'NF-e e NFC-e, 2 caixas (PDV), estoque, compras e financeiro' },
   { id:'academia', nome:'Academia', valor:89.99, caixas:1, doc:'academia', resumo:'Alunos, check-in, mensalidades, avisos no WhatsApp, financeiro e relatórios' },
-  { id:'protocolos', nome:'Protocolos', valor:89.99, caixas:1, doc:'protocolos', resumo:'Ordens de serviço, protocolo com acompanhamento on-line, prazos e documentos' }];
+  { id:'protocolos', nome:'Protocolos', valor:89.99, caixas:1, doc:'protocolos', resumo:'Ordens de serviço, protocolo com acompanhamento on-line, prazos e documentos' },
+  { id:'industria', nome:'Indústria', valor:119.99, caixas:1, doc:'industria', resumo:'NF-e e NFC-e, pedidos, ordens de produção, fichas técnicas, estoque e financeiro' }];
 const planos = () => S.planos || PLANOS_PADRAO;
 const planosDoc = doc => planos().filter(p => p.doc === doc);
 // grupo de planos: academia (com CPF ou CNPJ, preço único — pedido do Lucas, 26/11/2026) ou, nos outros ramos, CPF / CNPJ
-const grupoPlano = (modulo, servico, tipo) => modulo === 'servico' && ['academia', 'protocolos'].includes(servico) ? servico : tipo === 'cpf' ? 'cpf' : 'cnpj';
+const grupoPlano = (modulo, servico, tipo) => modulo === 'industria' ? 'industria' : modulo === 'servico' && ['academia', 'protocolos'].includes(servico) ? servico : tipo === 'cpf' ? 'cpf' : 'cnpj';
 const docEmp = e => grupoPlano((e || {}).modulo, (e || {}).servico, (e || {}).doc_tipo);
 const planoAtual = (e = emp()) => { const p = planos().find(x => x.id === ((e || {}).plano || {}).id); return p && p.doc === docEmp(e) ? p : null; };
 // escolha do plano (cadastro da empresa e quadro Plano): cartões clicáveis
@@ -2976,7 +2977,7 @@ function demoDados(r){
   const base = { id:E, telefone:'(86) 98193-1921', email:'teste@notaone.com.br', logradouro:'Rua Santo Antônio', numero:'120', bairro:'Centro', municipio:'Campo Maior', uf:'PI', cep:'64280000', ibge:'2202208', ambiente:'homologacao', limite_caixas:1, limite_funcionarios:2, criado_em:dh(-40) };
   if (r === 'academia') add('empresas', { ...base, cnpj:'12345678000195', razao:'ACADEMIA EXEMPLO LTDA', fantasia:'Academia Exemplo', modulo:'servico', servico:'academia', plano:{ id:'academia', nome:'Academia', valor:89.99, caixas:1 } });
   else if (r === 'protocolos') add('empresas', { ...base, cnpj:'12345678000195', razao:'ESCRITÓRIO EXEMPLO LTDA', fantasia:'Escritório Exemplo', modulo:'servico', servico:'protocolos', plano:{ id:'protocolos', nome:'Protocolos', valor:89.99, caixas:1 } });
-  else if (r === 'redes') add('empresas', { ...base, cnpj:'12345678000195', ie:'194567890', razao:'REDES EXEMPLO INDÚSTRIA LTDA', fantasia:'Redes Exemplo', regime:'1', modulo:'industria', servico:'redes', serie_nfce:'1', prox_nfce:1, serie_nfe:'1', prox_nfe:1, plano:{ id:'1caixa', nome:'1 Caixa', valor:89.99, caixas:1 } });
+  else if (r === 'redes') add('empresas', { ...base, cnpj:'12345678000195', ie:'194567890', razao:'REDES EXEMPLO INDÚSTRIA LTDA', fantasia:'Redes Exemplo', regime:'1', modulo:'industria', servico:'redes', serie_nfce:'1', prox_nfce:1, serie_nfe:'1', prox_nfe:1, plano:{ id:'industria', nome:'Indústria', valor:119.99, caixas:1 } });
   else if (r === 'comercio_pf') add('empresas', { ...base, doc_tipo:'cpf', cpf:'52998224725', cnpj:'', razao:'JOSÉ EXEMPLO', fantasia:'Loja Exemplo', modulo:'comercio', prox_venda:6, plano:{ id:'cpf', nome:'Pessoa Física', valor:49.99, caixas:1 } });
   else add('empresas', { ...base, cnpj:'12345678000195', ie:'194567890', razao:'MERCADINHO EXEMPLO LTDA', fantasia:'Mercadinho Exemplo', regime:'1', modulo:'comercio', serie_nfce:'1', prox_nfce:6, serie_nfe:'1', prox_nfe:1, plano:{ id:'1caixa', nome:'1 Caixa', valor:89.99, caixas:1 } });
   if (r === 'comercio' || r === 'comercio_pf'){
