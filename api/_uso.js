@@ -1,8 +1,8 @@
 // Conta o uso das ferramentas grátis do site (página /contadores): quantos DANFEs foram gerados.
-// Público (a página não tem login): só aceita o evento 'danfe' e de 1 a 50 de cada vez; grava pela função do banco contar_uso.
+// Chamado pelo POST de /api/config (a Vercel grátis aceita só 12 funções). Público (a página não tem login): só aceita o evento 'danfe' e de 1 a 50 de cada vez; grava pela função do banco contar_uso.
 import { rpc } from './_lib.js';
 
-export default async function handler(req, res){
+export async function contarUso(req, res){
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ erro:'Use POST.' });
   let b = req.body; if (typeof b === 'string'){ try { b = JSON.parse(b); } catch { b = {}; } }

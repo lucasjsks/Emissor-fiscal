@@ -333,17 +333,18 @@ test('notas recebidas: busca automática (cron) só com CRON_SECRET e só empres
   const r1 = res(); await h({ method:'GET', headers:{} }, r1); assert.equal(r1.code, 401);
 });
 
-// api/uso.js — conta DANFEs gerados no site dos contadores
+// api/_uso.js (POST /api/config) — conta DANFEs gerados no site dos contadores
 test('uso: só aceita danfe de 1 a 50 e chama contar_uso', async () => {
   process.env.SUPABASE_URL = 'https://sb.test'; process.env.SUPABASE_SERVICE_ROLE_KEY = 'eyJteste';
   const chamadas = []; const antigo = globalThis.fetch;
   globalThis.fetch = async (u, o) => { chamadas.push([u, JSON.parse(o.body)]); return { ok:true, status:200, text:async () => '' }; };
-  const { default: uso } = await import('../api/uso.js');
+  const { contarUso: uso } = await import('../api/_uso.js'); const { default: config } = await import('../api/config.js');
   const res = () => { const r = { c:0, j:null, setHeader(){}, status(c){ r.c = c; return r; }, json(j){ r.j = j; return r; } }; return r; };
   let r = res(); await uso({ method:'POST', body:{ evento:'danfe', qtd:3 } }, r); assert.equal(r.c, 200);
   assert.equal(chamadas[0][0], 'https://sb.test/rest/v1/rpc/contar_uso'); assert.deepEqual(chamadas[0][1], { p_evento:'danfe', p_qtd:3 });
   r = res(); await uso({ method:'POST', body:{ evento:'danfe', qtd:999 } }, r); assert.equal(r.c, 400);
   r = res(); await uso({ method:'POST', body:{ evento:'outra', qtd:1 } }, r); assert.equal(r.c, 400);
   r = res(); await uso({ method:'GET' }, r); assert.equal(r.c, 405);
-  assert.equal(chamadas.length, 1); globalThis.fetch = antigo;
+  r = res(); await config({ method:'POST', body:{ evento:'danfe', qtd:1 } }, r); assert.equal(r.c, 200);
+  assert.equal(chamadas.length, 2); globalThis.fetch = antigo;
 });
