@@ -227,3 +227,11 @@ reset role; select pg_temp.como('11111111-1111-1111-1111-111111111111','dono@x.c
 select public.lancar_producao(:'e','OP1',true) as desfeito;
 select (select data->>'estoque' from docs where path='empresas/'||:'e'||'/produtos/FIO') fio_volta_100, (select data->>'estoque' from docs where path='empresas/'||:'e'||'/produtos/R1') rede_0;
 reset role;
+
+-- Uso do site dos contadores: contar_uso só pelo servidor (service_role); soma total, dia e mês
+reset role; set role authenticated;
+select public.contar_uso('danfe', 1); -- usuário comum não pode: falha
+reset role; set role service_role;
+select public.contar_uso('danfe', 3); select public.contar_uso('danfe', 2);
+reset role;
+select data->'danfe'->>'total' as total_5, jsonb_array_length(jsonb_path_query_array(data->'danfe'->'dias', '$.*')) as dias_1 from docs where path = 'estatisticas/site';

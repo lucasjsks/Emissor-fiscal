@@ -821,3 +821,28 @@ do $$ begin
       on conflict (id) do update set public = false, file_size_limit = 3145728;
   end if;
 end $$;
+
+
+-- ---------- USO DAS FERRAMENTAS DO SITE (pedido do Lucas, 01/12/2026) ----------
+-- Conta quantos DANFEs foram gerados na página dos contadores (/contadores). Só o servidor (api/uso.js, service_role) chama.
+-- Fica em estatisticas/site (empresa_id nulo): o administrador lê pelo Painel NotaOne; a tela não grava (pode_gravar recusa).
+create or replace function public.contar_uso(p_evento text, p_qtd int) returns void
+language plpgsql security definer set search_path = public as $$
+declare hoje text := to_char(now() at time zone 'America/Sao_Paulo', 'YYYY-MM-DD'); mes text := left(hoje, 7);
+        d jsonb; ev jsonb; dias jsonb;
+begin
+  if p_evento not in ('danfe') or p_qtd is null or p_qtd < 1 or p_qtd > 500 then raise exception 'Uso inválido.'; end if;
+  insert into public.docs(path, col, empresa_id, data) values ('estatisticas/site', 'estatisticas', null, '{}') on conflict (path) do nothing;
+  select data into d from public.docs where path = 'estatisticas/site' for update;
+  ev := coalesce(d->p_evento, '{}'::jsonb);
+  -- guarda só os últimos 60 dias por dia; por mês guarda tudo
+  select coalesce(jsonb_object_agg(k, v), '{}'::jsonb) into dias from jsonb_each(coalesce(ev->'dias', '{}'::jsonb)) as x(k, v)
+   where k >= to_char((now() at time zone 'America/Sao_Paulo') - interval '60 days', 'YYYY-MM-DD');
+  ev := jsonb_build_object('total', coalesce((ev->>'total')::bigint, 0) + p_qtd,
+    'dias', dias || jsonb_build_object(hoje, coalesce((dias->>hoje)::bigint, 0) + p_qtd),
+    'meses', coalesce(ev->'meses', '{}'::jsonb) || jsonb_build_object(mes, coalesce((ev->'meses'->>mes)::bigint, 0) + p_qtd),
+    'ultimo', to_char(now() at time zone 'America/Sao_Paulo', 'YYYY-MM-DD"T"HH24:MI:SS-03:00'));
+  update public.docs set data = coalesce(data, '{}'::jsonb) || jsonb_build_object(p_evento, ev) where path = 'estatisticas/site';
+end $$;
+revoke execute on function public.contar_uso(text, int) from public, anon, authenticated;
+grant execute on function public.contar_uso(text, int) to service_role;

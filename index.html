@@ -2850,7 +2850,18 @@ async function admCarregar(forcar){
   S.admCarregando = true; S.admErro = '';
   try { const { data, error } = await SB.rpc('admin_painel'); if (error) throw error; S.adm = { lista:data || [], em:Date.now() }; }
   catch(err){ S.admErro = /admin_painel/.test(err.message || '') ? 'Rode de novo o supabase/schema.sql no Supabase para ligar o painel.' : (err.message || 'Erro ao carregar.'); }
+  try { const u = await db.doc('estatisticas/site').get(); S.admUso = u.exists ? u.data() : {}; } catch(_){ S.admUso = S.admUso || null; } // DANFEs gerados no site dos contadores
   S.admCarregando = false; if (S.tab === 'admin') render();
+}
+// quadro com os números de uso da página dos contadores (DANFEs gerados), contados por api/uso.js
+function cardUsoSite(hoje){
+  if (!S.admUso) return '';
+  const u = S.admUso.danfe || {}, dias = u.dias || {}, meses = u.meses || {}, mes = hoje.slice(0, 7);
+  const ult7 = Object.entries(dias).filter(([k]) => k > diaMais(hoje, -7)).reduce((a, [, v]) => a + num(v), 0);
+  const ant = new Date(Date.UTC(+mes.slice(0, 4), +mes.slice(5, 7) - 2, 1)).toISOString().slice(0, 7);
+  const n = v => num(v).toLocaleString('pt-BR');
+  return `<div class="card"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px"><h3 style="margin:0;flex:1">📄 DANFEs gerados no site dos contadores</h3><a class="btn sm" href="/contadores" target="_blank" rel="noopener" style="flex:0 0 auto">Abrir a página</a></div>
+    <div class="dsh-kpis" style="margin:0">${dKpi('Hoje', n(dias[hoje]), '', '#0A1630')}${dKpi('Últimos 7 dias', n(ult7), '', '#257de0')}${dKpi('Este mês', n(meses[mes]), `mês passado: ${n(meses[ant])}`, '#13804a')}${dKpi('Total', n(u.total), u.ultimo ? 'último em ' + dataBR(u.ultimo) + ' ' + String(u.ultimo).slice(11, 16) : 'nenhum ainda', '#6a4ce2')}</div></div>`;
 }
 function vAdmin(){
   if (!S.adm){ admCarregar(); return `<div class="card empty">${S.admErro ? esc(S.admErro) : 'Carregando o painel…'}</div>`; }
@@ -2879,6 +2890,7 @@ function vAdmin(){
   const sitMens = e => { const x = sitNotaone(e); return `<span class="tag ${x.cls}">${esc(x.txt)}</span>`; };
   return `<div class="card" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1"><h2 style="margin:0">Painel NotaOne</h2><div class="small">Todas as empresas do sistema · atualizado ${new Date(S.adm.em).toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' })}</div></div><button class="btn" data-act="admAtualizar">Atualizar</button></div>
   ${cardDemo()}
+  ${cardUsoSite(hoje)}
   <div class="dsh-kpis">${dKpi('Clientes', L.length, `${novos.length} novo(s) este mês`, '#0A1630')}${dKpi('Mensalidades previstas', brl(mrr), `${comPlano.length} empresa(s) com plano · por mês`, '#13804a')}${dKpi('Mensalidades atrasadas', atras.length, atras.length ? 'veja a lista abaixo' : 'ninguém atrasado', atras.length ? 'var(--bad)' : 'var(--ok)', atras.length ? 'var(--bad)' : '')}${dKpi('Usaram nos últimos 7 dias', ativos.length, `${L.length ? Math.round(ativos.length / L.length * 100) : 0}% dos clientes`, '#257de0')}${dKpi('Notas fiscais no mês', notasProd, `em produção · ${prod.length} empresa(s) emitindo de verdade`, '#f2a600')}</div>
   <div class="dsh-grid"><div class="dsh-card"><h3>Clientes por ramo</h3><div class="sub">Comércio (emite nota), Comércio PF (sem nota), Academia e Protocolos</div>${dStack(ramos)}${dBarrasH(ramos, v => v + ' cliente' + (v === 1 ? '' : 's'))}</div>
     <div class="dsh-card"><h3>Planos</h3><div class="sub">Quanto cada plano rende por mês</div>${Object.keys(pl).length ? dBarrasH(Object.entries(pl).sort((a, b) => b[1].v - a[1].v).map(([k, x]) => ({ rot:k, v:x.v, extra:x.n + ' cliente' + (x.n === 1 ? '' : 's') }))) : dVazio('Nenhuma empresa escolheu plano ainda.')}</div></div>
