@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import vm from 'node:vm';
 
 const scripts = arq => [...readFileSync(new URL('../' + arq, import.meta.url), 'utf8').matchAll(/<script(?![^>]*\bsrc=)(?![^>]*type="module")[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
-for (const arq of ['index.html', 'site/acompanhar.html', 'site/confirmado.html', 'site/cadastro.html']){
+for (const arq of ['index.html', 'site/acompanhar.html', 'site/confirmado.html', 'site/cadastro.html', 'site/contadores.html']){
   test('sintaxe: ' + arq, () => { for (const js of scripts(arq)) assert.doesNotThrow(() => new vm.Script(js, { filename:arq })); });
 }
 for (const f of readdirSync(new URL('../modulos/servico/', import.meta.url))){

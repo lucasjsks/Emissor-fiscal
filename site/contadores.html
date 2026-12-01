@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NotaOne para contadores — ferramentas grátis para escritórios de contabilidade</title>
+<meta name="description" content="Ferramentas grátis para contadores: gere o DANFE em PDF a partir do XML da NF-e (vários de uma vez) e confira os dados de uma chave de acesso. Sem cadastro, os arquivos não saem do seu computador.">
+<meta property="og:title" content="NotaOne para contadores">
+<meta property="og:description" content="XML da NF-e para PDF (DANFE), vários de uma vez, grátis e sem cadastro.">
+<meta property="og:image" content="/img/logo.png">
+<link rel="icon" href="/img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:Inter,sans-serif;color:#0A1630;background:#F5F7FB}
+a{color:#0E7A5A}a:hover{color:#0A1630}
+.wrap{max-width:1100px;margin:0 auto;padding:0 24px}
+.g{font-family:'Space Grotesk',sans-serif}
+header{background:#0A1630;color:#fff;position:relative;overflow:hidden}
+nav{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:22px 0}
+nav .marca{display:flex;align-items:center;gap:12px;text-decoration:none;color:#fff;flex:1 1 auto}
+nav .marca img{width:44px;height:44px;object-fit:contain}
+nav .lk{display:flex;gap:20px;flex-wrap:wrap;font-size:15px;font-weight:500}nav .lk a{color:#D5DCEB;text-decoration:none}nav .lk a.on{color:#C6F432;font-weight:700}
+.bt{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:999px;font-weight:700;font-size:15px;padding:12px 20px;min-height:44px;text-decoration:none;border:2px solid #0A1630;cursor:pointer;font-family:inherit}
+.bt.lim{background:#C6F432;color:#0A1630;border-color:#C6F432}.bt.esc{background:#0A1630;color:#fff}.bt.cla{background:#fff;color:#0A1630}
+.bt:disabled{opacity:.5;cursor:default}
+.hero{padding:40px 0 70px;display:flex;flex-direction:column;gap:16px;max-width:760px}
+.hero .tag{align-self:flex-start;background:rgba(198,244,50,.14);color:#C6F432;border:1px solid rgba(198,244,50,.35);border-radius:999px;padding:6px 14px;font-weight:700;font-size:13px;letter-spacing:1px}
+.hero h1{margin:0;font-size:52px;line-height:1.05;letter-spacing:-1.5px}.hero h1 span{color:#C6F432}
+.hero p{margin:0;font-size:19px;line-height:1.55;color:#D5DCEB}
+.atal{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+main{padding:0 0 70px}
+.card{background:#fff;border:1.5px solid #E1E6EF;border-radius:24px;padding:30px;margin-top:-40px;position:relative;box-shadow:0 24px 60px rgba(10,22,48,.08)}
+.card+.card{margin-top:24px}
+.card h2{margin:0 0 6px;font-size:30px;letter-spacing:-.5px}.card .sub{margin:0 0 18px;color:#4A5875;font-size:16px;line-height:1.55}
+.ic{display:inline-flex;width:44px;height:44px;border-radius:14px;background:#0A1630;color:#C6F432;align-items:center;justify-content:center;margin-bottom:12px}
+.drop{display:block;border:2px dashed #B9C3D6;border-radius:20px;padding:34px 20px;text-align:center;background:#F8FAFD;cursor:pointer;transition:.15s}
+.drop:hover,.drop.on{border-color:#0E7A5A;background:#EEFAF3}
+.drop b{display:block;font-size:19px;margin:8px 0 4px}.drop span{color:#4A5875;font-size:15px}
+.priv{display:flex;gap:8px;align-items:center;color:#0E7A5A;font-size:14px;font-weight:600;margin:12px 0 0}
+.lista{margin-top:18px;display:flex;flex-direction:column;gap:8px}
+.it{display:flex;align-items:center;gap:14px;border:1px solid #E6EAF1;border-radius:14px;padding:12px 14px;background:#fff}
+.it .n{flex:0 0 auto;background:#0A1630;color:#fff;border-radius:10px;padding:6px 10px;font-weight:700;font-size:13px;text-align:center;min-width:76px}
+.it .n small{display:block;font-weight:500;font-size:11px;color:#C6F432}
+.it .d{flex:1;min-width:0}.it .d b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.it .d span{font-size:13px;color:#4A5875}
+.it .v{font-weight:700;white-space:nowrap}.it.err{border-color:#F3C1BD;background:#FFF6F5}.it.err .n{background:#C2362F}
+.it .bt{padding:8px 14px;min-height:36px;font-size:14px}
+.tot{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}.tot .r{flex:1;color:#4A5875;font-size:15px}
+.chave{display:flex;gap:10px;flex-wrap:wrap}.chave input{flex:1 1 360px;font:inherit;font-size:18px;letter-spacing:1px;padding:14px 16px;border:1.5px solid #C9D2E2;border-radius:14px;min-width:0}
+.chave input:focus{outline:none;border-color:#0E7A5A}
+.res{margin-top:16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.grid div{border:1px solid #E6EAF1;border-radius:14px;padding:10px 14px}.grid small{display:block;color:#4A5875;font-size:12px;text-transform:uppercase;letter-spacing:.5px}.grid b{font-size:17px}
+.msg{border-radius:14px;padding:12px 16px;font-size:15px;line-height:1.5;margin-top:14px}.msg.ok{background:#EEFAF3;color:#0b5f43}.msg.err{background:#FFF1F0;color:#A1271F}.msg.info{background:#EEF3FC;color:#24406E}
+.parc{background:#0A1630;color:#fff;border-radius:24px;padding:34px;margin-top:24px;display:flex;gap:24px;align-items:center;flex-wrap:wrap}
+.parc h2{margin:0 0 8px;font-size:30px}.parc p{margin:0;color:#D5DCEB;font-size:17px;line-height:1.55}.parc>div{flex:1 1 420px}
+footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{color:#fff}
+@media (max-width:640px){.hero h1{font-size:38px}nav .lk{display:none}.card{padding:22px}.it{flex-wrap:wrap}.it .d{flex:1 1 60%}}
+</style>
+</head>
+<body>
+<header>
+<div class="wrap">
+<nav>
+<a class="marca" href="/"><img src="/img/logo.png" alt=""><span style="display:flex;flex-direction:column;line-height:1"><span class="g" style="font-weight:700;font-size:24px;letter-spacing:-.5px">Nota<span style="color:#C6F432">One</span></span><span style="font-size:11px;color:#A9B3C6;letter-spacing:1px;margin-top:3px">PARA CONTADORES</span></span></a>
+<div class="lk"><a href="/">Início</a><a href="/#planos">Planos</a><a class="on" href="/contadores">Contadores</a></div>
+<a class="bt lim" target="_blank" rel="noopener" href="https://wa.me/5586981931921?text=Ol%C3%A1!%20Sou%20contador(a)%20e%20quero%20saber%20mais%20sobre%20o%20NotaOne.">Falar no WhatsApp</a>
+</nav>
+<div class="hero">
+<span class="tag">GRÁTIS · SEM CADASTRO</span>
+<h1 class="g">Ferramentas para o <span>escritório de contabilidade</span>.</h1>
+<p>Gere o DANFE em PDF a partir do XML da NF-e, vários de uma vez, e confira os dados de uma chave de acesso. Tudo direto no navegador.</p>
+<div class="atal"><a class="bt lim" href="#xml">XML → PDF (DANFE)</a><a class="bt cla" href="#chave" style="border-color:#fff">Chave de acesso</a></div>
+</div>
+</div>
+</header>
+
+<main><div class="wrap">
+
+<section class="card" id="xml">
+<div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 13h6M9 17h4"/></svg></div>
+<h2 class="g">XML da NF-e → PDF (DANFE)</h2>
+<p class="sub">Arraste os arquivos XML das notas (pode ser vários de uma vez). O sistema monta o DANFE no modelo oficial, com código de barras da chave, e você imprime ou salva em PDF.</p>
+<label class="drop" id="drop" for="arq">
+<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#0E7A5A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/></svg>
+<b>Arraste os XMLs aqui ou clique para escolher</b>
+<span>Arquivos .xml de NF-e (modelo 55) ou NFC-e (modelo 65)</span>
+<input type="file" id="arq" accept=".xml,text/xml,application/xml" multiple hidden>
+</label>
+<p class="priv"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Os arquivos não saem do seu computador: o PDF é montado aqui mesmo, no navegador.</p>
+<div id="lista" class="lista"></div>
+<div id="tot" class="tot" hidden></div>
+</section>
+
+<section class="card" id="chave">
+<div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12 20 3M17 6l3 3M15 8l2 2"/></svg></div>
+<h2 class="g">Conferir chave de acesso</h2>
+<p class="sub">Digite ou cole os 44 números da chave. O sistema confere se a chave é válida e mostra o que ela diz: estado, mês de emissão, CNPJ do emitente, modelo, série e número da nota.</p>
+<div class="chave"><input id="ch" inputmode="numeric" autocomplete="off" placeholder="0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000" aria-label="Chave de acesso"><button class="bt esc" id="chBt">Conferir</button></div>
+<div id="chRes" class="res"></div>
+</section>
+
+<section class="parc">
+<div><h2 class="g">Seu cliente emitindo nota pelo NotaOne</h2>
+<p>NF-e, cupom fiscal, estoque, compras e financeiro num sistema só, e o pacote do mês (XMLs + resumos) chega sozinho no e-mail do escritório. Indique para os seus clientes e fale com a gente sobre parceria.</p></div>
+<div style="display:flex;gap:10px;flex-wrap:wrap"><a class="bt lim" target="_blank" rel="noopener" href="https://wa.me/5586981931921?text=Ol%C3%A1!%20Sou%20contador(a)%20e%20quero%20falar%20sobre%20parceria%20com%20o%20NotaOne.">Quero ser parceiro</a><a class="bt cla" href="/#planos" style="border-color:#fff">Ver planos</a></div>
+</section>
+
+</div></main>
+
+<footer><div class="wrap" style="display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap"><span>© NotaOne — Emissão Inteligente</span><span><a href="/">notaoneapp.com.br</a> · WhatsApp <a target="_blank" rel="noopener" href="https://wa.me/5586981931921">(86) 98193-1921</a></span></div></footer>
+
+<script src="/site/danfe.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const brl = v => (Number(v) || 0).toLocaleString('pt-BR', { style:'currency', currency:'BRL' });
+let NOTAS = []; // { nome, D, erro }
+
+/* ---------- XML → DANFE ---------- */
+function lerArquivo(f){ return new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result || '')); r.onerror = () => ok(''); r.readAsText(f); }); }
+function analisar(nome, txt){
+  if (!/<infNFe[\s>]/.test(txt)){
+    if (/<procEventoNFe|<evento[\s>]/.test(txt)) return { nome, erro:'É o XML de um evento (cancelamento ou carta de correção), não da nota.' };
+    if (/<retConsReciNFe|<retEnviNFe/.test(txt)) return { nome, erro:'É o retorno da SEFAZ, não o XML da nota.' };
+    return { nome, erro:'Não é o XML de uma NF-e/NFC-e.' };
+  }
+  try {
+    const D = danfeDeXml(txt);
+    if (!D.numero) throw new Error('sem número');
+    return { nome, D, semProt:!/<protNFe[\s>]/.test(txt) };
+  } catch(_){ return { nome, erro:'Não consegui ler este XML (arquivo incompleto ou corrompido).' }; }
+}
+async function receber(files){
+  const L = [...files].filter(f => /\.xml$/i.test(f.name) || /xml/.test(f.type));
+  if (!L.length){ $('#lista').innerHTML = '<div class="msg err">Escolha arquivos .xml.</div>'; return; }
+  for (const f of L){ const n = analisar(f.name, await lerArquivo(f)); if (!(n.D && NOTAS.some(x => x.D && x.D.chave && x.D.chave === n.D.chave))) NOTAS.push(n); }
+  desenhar();
+}
+function desenhar(){
+  const ok = NOTAS.filter(n => n.D);
+  $('#lista').innerHTML = NOTAS.map((n, k) => n.D ? `<div class="it"><div class="n">${n.D.modelo === '65' ? 'NFC-e' : 'NF-e'}<small>nº ${esc(n.D.numero)}</small></div>
+      <div class="d"><b>${esc(n.D.emit.nome || '')}</b><span>${esc(fmtDoc(n.D.emit.doc || ''))} · emitida em ${dataBR(n.D.dhEmi)}${n.D.dest.nome ? ' · para ' + esc(n.D.dest.nome) : ''}${n.semProt ? ' · <b style="color:#b07800">sem protocolo de autorização</b>' : ''}</span></div>
+      <div class="v">${brl(n.D.tot.vNF)}</div><button class="bt esc" data-ver="${k}">Ver PDF</button><button class="bt cla" data-tirar="${k}" aria-label="Tirar da lista">×</button></div>`
+    : `<div class="it err"><div class="n">Erro</div><div class="d"><b>${esc(n.nome)}</b><span>${esc(n.erro)}</span></div><button class="bt cla" data-tirar="${k}" aria-label="Tirar da lista">×</button></div>`).join('');
+  const tot = $('#tot'); tot.hidden = !NOTAS.length;
+  tot.innerHTML = `<div class="r">${ok.length} nota(s) · total ${brl(ok.reduce((a, n) => a + (Number(n.D.tot.vNF) || 0), 0))}</div>
+    ${ok.length > 1 ? '<button class="bt esc" id="todas">Gerar PDF de todas</button>' : ''}<button class="bt cla" id="limpar">Limpar lista</button>`;
+}
+function abrirPdf(lista){
+  const w = window.open('', '_blank');
+  if (!w){ alert('O navegador bloqueou a janela. Libere os pop-ups deste site e tente de novo.'); return; }
+  const titulo = lista.length === 1 ? `DANFE ${lista[0].numero} - ${(lista[0].emit.nome || '').slice(0, 40)}` : `DANFEs (${lista.length} notas)`;
+  w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>${DANFE_CSS}.quebra{page-break-after:always;break-after:page}
+    .barra{position:sticky;top:0;background:#0A1630;color:#fff;font:14px Inter,Arial,sans-serif;padding:10px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between}
+    .barra button{font:inherit;font-weight:700;background:#C6F432;border:0;border-radius:999px;padding:8px 16px;cursor:pointer}@media print{.barra{display:none}}</style></head>
+    <body><div class="barra"><span>Para salvar em PDF, escolha <b>Salvar como PDF</b> na impressora.</span><button onclick="print()">Imprimir / salvar PDF</button></div>
+    ${lista.map((D, i) => `<div class="${i < lista.length - 1 ? 'quebra' : ''}">${danfeOficialHtml(D)}</div>`).join('')}</body></html>`);
+  w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch(_){} }, 400);
+}
+document.addEventListener('click', ev => {
+  const t = ev.target.closest('button'); if (!t) return;
+  if (t.dataset.ver !== undefined) abrirPdf([NOTAS[+t.dataset.ver].D]);
+  else if (t.dataset.tirar !== undefined){ NOTAS.splice(+t.dataset.tirar, 1); desenhar(); }
+  else if (t.id === 'todas') abrirPdf(NOTAS.filter(n => n.D).map(n => n.D));
+  else if (t.id === 'limpar'){ NOTAS = []; desenhar(); }
+  else if (t.id === 'chBt') conferir();
+  else if (t.id === 'copiar'){ navigator.clipboard && navigator.clipboard.writeText(dig($('#ch').value)).then(() => { t.textContent = 'Copiada ✓'; }); }
+});
+$('#arq').addEventListener('change', e => { receber(e.target.files); e.target.value = ''; });
+const drop = $('#drop');
+['dragenter', 'dragover'].forEach(k => drop.addEventListener(k, e => { e.preventDefault(); drop.classList.add('on'); }));
+['dragleave', 'drop'].forEach(k => drop.addEventListener(k, e => { e.preventDefault(); drop.classList.remove('on'); }));
+drop.addEventListener('drop', e => receber(e.dataTransfer.files));
+
+/* ---------- chave de acesso ---------- */
+const UF = { 11:'RO',12:'AC',13:'AM',14:'RR',15:'PA',16:'AP',17:'TO',21:'MA',22:'PI',23:'CE',24:'RN',25:'PB',26:'PE',27:'AL',28:'SE',29:'BA',31:'MG',32:'ES',33:'RJ',35:'SP',41:'PR',42:'SC',43:'RS',50:'MS',51:'MT',52:'GO',53:'DF' };
+const TPEMIS = { 1:'Normal', 2:'Contingência FS-IA', 4:'Contingência EPEC', 5:'Contingência FS-DA', 6:'Contingência SVC-AN', 7:'Contingência SVC-RS', 9:'Contingência off-line (NFC-e)' };
+const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+function dvChave(c43){ let p = 2, s = 0; for (let i = c43.length - 1; i >= 0; i--){ s += +c43[i] * p; p = p === 9 ? 2 : p + 1; } const r = s % 11; return r < 2 ? 0 : 11 - r; }
+function conferir(){
+  const c = dig($('#ch').value), box = $('#chRes');
+  if (c.length !== 44){ box.innerHTML = `<div class="msg err">A chave tem 44 números. Você digitou ${c.length}.</div>`; return; }
+  const uf = UF[+c.slice(0, 2)], ano = 2000 + +c.slice(2, 4), mes = +c.slice(4, 6), mod = c.slice(20, 22);
+  const valida = dvChave(c.slice(0, 43)) === +c[43] && uf && mes >= 1 && mes <= 12 && ['55', '65'].includes(mod);
+  if (!valida){ box.innerHTML = '<div class="msg err"><b>Chave inválida.</b> Algum número está errado (o dígito verificador não confere). Confira a chave no DANFE ou no XML.</div>'; return; }
+  box.innerHTML = `<div class="msg ok"><b>Chave válida ✓</b> — os números conferem com o padrão da SEFAZ.</div>
+    <div class="grid" style="margin-top:12px">
+      <div><small>Documento</small><b>${mod === '55' ? 'NF-e (modelo 55)' : 'NFC-e (modelo 65)'}</b></div>
+      <div><small>Número / série</small><b>${+c.slice(25, 34)} / ${+c.slice(22, 25)}</b></div>
+      <div><small>Estado do emitente</small><b>${uf}</b></div>
+      <div><small>Emitida em</small><b>${MESES[mes - 1]} de ${ano}</b></div>
+      <div><small>CNPJ / CPF do emitente</small><b>${esc(fmtDoc(c.slice(6, 20)))}</b></div>
+      <div><small>Forma de emissão</small><b>${TPEMIS[+c[34]] || c[34]}</b></div>
+    </div>
+    <div class="msg info">Para ver se a nota está <b>autorizada ou cancelada</b>, consulte no portal oficial (a SEFAZ pede para resolver um "não sou um robô"). Para o <b>PDF completo</b>, use o XML da nota na ferramenta acima.</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button class="bt cla" id="copiar">Copiar chave</button>
+      ${mod === '55' ? '<a class="bt esc" target="_blank" rel="noopener" href="https://www.nfe.fazenda.gov.br/portal/consultaRecaptcha.aspx?tipoConsulta=resumo&tipoConteudo=7PhJ+gAVw2g=">Consultar no portal da NF-e</a>' : ''}</div>`;
+}
+$('#ch').addEventListener('input', e => { const d = dig(e.target.value).slice(0, 44); e.target.value = d.replace(/(\d{4})(?=\d)/g, '$1 '); });
+$('#ch').addEventListener('keydown', e => { if (e.key === 'Enter') conferir(); });
+</script>
+</body>
+</html>
