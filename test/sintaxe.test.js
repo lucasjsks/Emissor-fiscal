@@ -11,3 +11,6 @@ for (const arq of ['index.html', 'site/acompanhar.html', 'site/confirmado.html',
 for (const f of readdirSync(new URL('../modulos/servico/', import.meta.url))){
   test('sintaxe: modulos/servico/' + f, () => assert.doesNotThrow(() => new vm.Script(readFileSync(new URL('../modulos/servico/' + f, import.meta.url), 'utf8'))));
 }
+for (const f of readdirSync(new URL('../modulos/industria/', import.meta.url))){
+  test('sintaxe: modulos/industria/' + f, () => assert.doesNotThrow(() => new vm.Script(readFileSync(new URL('../modulos/industria/' + f, import.meta.url), 'utf8'))));
+}

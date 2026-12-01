@@ -204,3 +204,26 @@ insert into docs (path, col, empresa_id, data) values ('pessoal/11111111-1111-11
 reset role; select pg_temp.como('55555555-5555-5555-5555-555555555555','admin@x.com'); set role authenticated;
 delete from docs where path = 'pessoal/55555555-5555-5555-5555-555555555555/financas/f1' returning 1 as admin_apaga_o_seu;
 reset role;
+
+-- Indústria de redes: concluir a ordem de produção baixa insumos, entra a rede e calcula o custo; não aplica duas vezes
+select pg_temp.como('11111111-1111-1111-1111-111111111111','dono@x.com'); set role authenticated;
+insert into docs(path,col,empresa_id,data) values ('empresas/'||:'e'||'/produtos/R1','empresas/'||:'e'||'/produtos',:'e','{"descricao":"REDE CASAL","preco":190}'),
+  ('empresas/'||:'e'||'/produtos/FIO','empresas/'||:'e'||'/produtos',:'e','{"descricao":"FIO","unidade":"KG"}');
+select public.ajustar_estoque(:'e','FIO',100,'inicial'); select public.definir_custo(:'e','FIO',20);
+insert into docs(path,col,empresa_id,data) values ('empresas/'||:'e'||'/in_ops/OP1','empresas/'||:'e'||'/in_ops',:'e',
+  '{"numero":1,"produto_id":"R1","qtd":10,"estoque_aplicado":true,"insumos":[{"pid":"FIO","q":12}],"etapas":[{"nome":"Tecelagem","valor":15},{"nome":"Varanda","valor":5}]}');
+select data->>'estoque_aplicado' as forjado_na_insercao_tem_que_ser_nulo from docs where path='empresas/'||:'e'||'/in_ops/OP1';
+select public.lancar_producao(:'e','OP1',false) as custo_unit_44;  -- (12×20 + 20×10)/10 = 44
+select public.lancar_producao(:'e','OP1',false) as segunda_vez_nulo;
+select (select data->>'estoque' from docs where path='empresas/'||:'e'||'/produtos/FIO') fio_88, (select data->>'estoque' from docs where path='empresas/'||:'e'||'/produtos/R1') rede_10,
+  (select data->>'custo_medio' from docs where path='empresas/'||:'e'||'/produtos/R1') custo_medio_44;
+update docs set data = data || '{"estoque_aplicado":false,"insumos":[]}' where path='empresas/'||:'e'||'/in_ops/OP1';
+select data->>'estoque_aplicado' aplicado_continua_true, jsonb_array_length(data->'insumos') insumos_preservados_1 from docs where path='empresas/'||:'e'||'/in_ops/OP1';
+reset role; select pg_temp.como('22222222-2222-2222-2222-222222222222','op@x.com'); set role authenticated;
+select public.lancar_producao(:'e','OP1',true); -- funcionário não desfaz: falha
+insert into docs(path,col,empresa_id,data) values ('empresas/'||:'e'||'/in_pedidos/PD1','empresas/'||:'e'||'/in_pedidos',:'e','{"numero":1}') returning 1 as funcionario_lanca_pedido;
+insert into docs(path,col,empresa_id,data) values ('empresas/'||:'e'||'/in_fichas/F1','empresas/'||:'e'||'/in_fichas',:'e','{}'); -- funcionário não cria ficha: falha (RLS)
+reset role; select pg_temp.como('11111111-1111-1111-1111-111111111111','dono@x.com'); set role authenticated;
+select public.lancar_producao(:'e','OP1',true) as desfeito;
+select (select data->>'estoque' from docs where path='empresas/'||:'e'||'/produtos/FIO') fio_volta_100, (select data->>'estoque' from docs where path='empresas/'||:'e'||'/produtos/R1') rede_0;
+reset role;
