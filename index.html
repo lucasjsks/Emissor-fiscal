@@ -2879,8 +2879,31 @@ async function admCarregar(forcar){
   S.admCarregando = true; S.admErro = '';
   try { const { data, error } = await SB.rpc('admin_painel'); if (error) throw error; S.adm = { lista:data || [], em:Date.now() }; }
   catch(err){ S.admErro = /admin_painel/.test(err.message || '') ? 'Rode de novo o supabase/schema.sql no Supabase para ligar o painel.' : (err.message || 'Erro ao carregar.'); }
+  try { const { data, error } = await SB.rpc('admin_cadastros'); if (error) throw error; S.admCad = data || []; } catch(_){ S.admCad = S.admCad || null; } // cadastros incompletos
   try { const u = await db.doc('estatisticas/site').get(); S.admUso = u.exists ? u.data() : {}; } catch(_){ S.admUso = S.admUso || null; } // DANFEs gerados no site dos contadores
   S.admCarregando = false; if (S.tab === 'admin') render();
+}
+// CADASTROS INCOMPLETOS (pedido do Lucas, 02/12/2026): contas criadas que não confirmaram o e-mail ou ainda não cadastraram a empresa.
+// Dados pela função do banco admin_cadastros (só admin); "Confirmar e-mail" chama admin_confirmar_email; "Reenviar" pede ao Supabase um novo e-mail.
+function cardCadastros(){
+  const C = S.admCad; if (!C) return '';
+  const naoConf = C.filter(c => !c.confirmado_em), semEmp = C.filter(c => c.confirmado_em);
+  if (!C.length) return `<div class="dsh-card" style="margin-bottom:12px"><h3>📬 Cadastros incompletos</h3><div class="sub">Ninguém parado no meio do cadastro: todas as contas confirmaram o e-mail e cadastraram a empresa.</div></div>`;
+  const f = S.admCadF || (naoConf.length ? 'naoconf' : 'sememp'), L = f === 'naoconf' ? naoConf : semEmp, lim = S.admCadLim || 10;
+  const ramo = m => m.modulo === 'servico' ? ({ academia:'Academia', protocolos:'Protocolos', nfse:'NFS-e' })[m.servico] || 'Serviço' : m.modulo === 'industria' ? 'Indústria' : m.tipo === 'cpf' ? 'Comércio PF' : m.cnpj ? 'Comércio' : '';
+  const quando = d => { const x = Math.round((Date.now() - Date.parse(d)) / 864e5); return x <= 0 ? 'hoje' : x === 1 ? 'ontem' : `há ${x} dias`; };
+  const linha = c => { const m = c.meta || {}, tel = dig(m.telefone), doc = dig(m.cnpj) || dig(m.cpf), pl = planos().find(p => p.id === m.plano);
+    const msg = c.confirmado_em ? `Olá${m.nome ? ', ' + String(m.nome).split(' ')[0] : ''}! Aqui é do NotaOne. Vi que você criou sua conta, mas ainda não cadastrou a empresa. Posso te ajudar a terminar? É só entrar em app.notaoneapp.com.br com seu e-mail e senha.`
+      : `Olá${m.nome ? ', ' + String(m.nome).split(' ')[0] : ''}! Aqui é do NotaOne. Vi que você criou sua conta (${c.email}), mas ainda não confirmou o e-mail. Recebeu nossa mensagem? Às vezes ela cai no spam. Se preferir, eu libero o acesso para você.`;
+    return `<div class="fin-l nt-l" style="align-items:center;gap:10px;cursor:default;flex-wrap:wrap">
+      <span style="flex:1;min-width:220px"><b>${esc(m.empresa || m.nome || c.email)}</b>${m.empresa && m.nome ? ` <span class="small">· ${esc(m.nome)}</span>` : ''}<br>
+        <span class="small">${esc(c.email)}${doc ? ' · ' + fmtDoc(doc) : ''}${tel ? ' · ' + esc(m.telefone) : ''}</span></span>
+      <span class="small" style="min-width:150px">${ramo(m) ? `<span class="tag">${esc(ramo(m))}</span> ` : ''}${pl ? esc(pl.nome) : ''}<br>cadastro ${quando(c.criado_em)} (${dataBR(String(c.criado_em).slice(0, 10))})</span>
+      <span style="display:flex;gap:6px;flex-wrap:wrap">${tel.length >= 10 ? `<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/${tel.startsWith('55') ? tel : '55' + tel}?text=${encodeURIComponent(msg)}">WhatsApp</a>` : ''}
+        ${c.confirmado_em ? '' : `<button class="btn sm" data-act="admCadReenviar" data-id="${esc(c.email)}">Reenviar e-mail</button><button class="btn sm pri" data-act="admCadConfirmar" data-id="${esc(c.id)}" data-email="${esc(c.email)}">Confirmar e-mail</button>`}</span></div>`; };
+  return `<div class="dsh-card" style="margin-bottom:12px"><h3>📬 Cadastros incompletos</h3><div class="sub">Quem criou a conta no site e parou no meio: não confirmou o e-mail ou ainda não cadastrou a empresa. Chame no WhatsApp, reenvie o e-mail ou confirme por aqui.</div>
+    <div class="seg" style="margin:10px 0 6px">${[['naoconf', `Não confirmaram o e-mail (${naoConf.length})`], ['sememp', `Confirmaram, sem empresa (${semEmp.length})`]].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-act="admCadF" data-f="${k}">${l}</button>`).join('')}</div>
+    ${L.length ? L.slice(0, lim).map(linha).join('') + (L.length > lim ? `<button class="btn sm" data-act="admCadMais" style="margin-top:8px">Mostrar mais (${L.length - lim})</button>` : '') : '<p class="small" style="padding:8px 0">Ninguém aqui.</p>'}</div>`;
 }
 // quadro com os números de uso da página dos contadores (DANFEs gerados), contados por api/uso.js
 // Emissor de NFS-e (Notaas): o que os escritórios emitiram no mês — o plano SaaS Pro da Notaas tem 2.000 notas/mês somadas (pedido do Lucas, 02/12/2026)
@@ -2927,6 +2950,7 @@ function vAdmin(){
   const sitMens = e => { const x = sitNotaone(e); return `<span class="tag ${x.cls}">${esc(x.txt)}</span>`; };
   return `<div class="card" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1"><h2 style="margin:0">Painel NotaOne</h2><div class="small">Todas as empresas do sistema · atualizado ${new Date(S.adm.em).toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' })}</div></div><button class="btn" data-act="admAtualizar">Atualizar</button></div>
   ${cardDemo()}
+  ${cardCadastros()}
   ${(() => { const L = ((S.adm || {}).lista || []).filter(precisaGerarAsaas); return L.length ? `<div class="card" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-left:4px solid #C6F432"><div style="flex:1;min-width:240px"><b>${L.length} empresa(s) ainda sem cobrança no Asaas</b><div class="small">${esc(L.map(nomeEmp).join(', '))}. Gerar cria a assinatura e o boleto/PIX do próximo vencimento de cada uma (o vencimento que já aparece na lista).</div></div><button class="btn pri" data-act="admGerarTodas">Gerar cobranças de todas</button></div>` : ''; })()}
   ${cardUsoSite(hoje)}
   ${cardNfseAdm(L)}
@@ -3348,13 +3372,22 @@ document.addEventListener('change', ev => {
 });
 
 async function acoesAdmin(a, t, id){
-  if (!['admAtualizar','admAbrir','admSair','admMais','admPlanilha','admBaixa','admBaixaOk','admDesfazer','admValor','admValorOk','admValorPlano','admGerar','admGerarTodas','demoAbrir','demoSair','demoReiniciar','demoComo'].includes(a)) return false;
+  if (!['admAtualizar','admAbrir','admSair','admMais','admPlanilha','admBaixa','admBaixaOk','admDesfazer','admValor','admValorOk','admValorPlano','admGerar','admGerarTodas','demoAbrir','demoSair','demoReiniciar','demoComo','admCadF','admCadMais','admCadReenviar','admCadConfirmar'].includes(a)) return false;
   if (a === 'demoSair'){ demoSair(); return true; }
   if (a === 'demoComo'){ if (S.demo){ S.demoComo = t.dataset.u || null; S.prVistos = null; await carregarPapel(S.empId); S.tab = S.demoComo ? (abas()[0] || ['inicio'])[0] : 'inicio'; render(); toast(S.demoComo ? 'Agora você está vendo como ' + t.textContent + ' (executor).' : 'De volta como administrador.'); } return true; }
   if (a === 'demoReiniciar'){ if (S.demo && confirm('Apagar tudo o que você fez no teste e recomeçar com a empresa de exemplo?')){ const r = S.demo; delete (S.demoMem || {})[r]; local = demoDados(r); S.empresas = Object.values(local.empresas); S.tab = 'inicio'; setEmp('DEMO', false); toast('Teste recomeçado.'); } return true; }
   if (!S.adminPlat) return true;
   if (a === 'demoAbrir'){ demoEntrar(t.dataset.r); return true; }
   if (a === 'admAtualizar'){ await admCarregar(true); toast('Painel atualizado.'); return true; }
+  if (a === 'admCadF'){ S.admCadF = t.dataset.f; S.admCadLim = 10; render(); return true; }
+  if (a === 'admCadMais'){ S.admCadLim = (S.admCadLim || 10) + 20; render(); return true; }
+  if (a === 'admCadReenviar'){
+    const { error } = await SB.auth.resend({ type:'signup', email:id, options:{ emailRedirectTo:location.origin + '/confirmado' } });
+    toast(error ? 'Não foi possível reenviar: ' + error.message : 'E-mail de confirmação reenviado para ' + id + '.'); return true; }
+  if (a === 'admCadConfirmar'){
+    if (!confirm(`Confirmar o e-mail ${t.dataset.email} sem o cliente clicar no link? Ele passa a entrar direto com o e-mail e a senha.`)) return true;
+    const { data, error } = await SB.rpc('admin_confirmar_email', { p_user:id });
+    toast(error ? error.message : data); await admCarregar(true); return true; }
   if (a === 'admMais'){ S.admLim = (S.admLim || 50) + 50; render(); return true; }
   if (a === 'admBaixa'){ formBaixaNotaone(id); return true; }
   if (a === 'admGerar' || a === 'admGerarTodas'){

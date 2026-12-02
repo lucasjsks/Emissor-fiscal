@@ -245,3 +245,12 @@ insert into docs(path,col,empresa_id,data) values ('empresas/'||:'e'||'/ns_empre
 update docs set data = data || '{"nfse_ambiente":"producao","limite_nfse":99}' where path = 'empresas/'||:'e';
 select data->>'nfse_ambiente' as ambiente_nfse_nulo, data->>'limite_nfse' as limite_nfse_nulo from docs where path = 'empresas/'||:'e';
 reset role;
+
+-- Painel: cadastros incompletos (só admin) e confirmar e-mail pelo Painel
+reset role; select pg_temp.como('11111111-1111-1111-1111-111111111111','dono@x.com'); set role authenticated;
+select public.admin_cadastros(); -- quem não é admin: falha
+reset role; insert into public.admins (user_id) values ('22222222-2222-2222-2222-222222222222') on conflict do nothing;
+select pg_temp.como('22222222-2222-2222-2222-222222222222','op@x.com'); set role authenticated;
+select jsonb_array_length(public.admin_cadastros()) as dois_sem_empresa, (select string_agg(x->>'email', ',' order by x->>'email') from jsonb_array_elements(public.admin_cadastros()) x) as cpf2_e_novo;
+select public.admin_confirmar_email('77777777-7777-7777-7777-777777777777');
+reset role; select email_confirmed_at is not null as confirmado from auth.users where email = 'novo@x.com';

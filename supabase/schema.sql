@@ -887,3 +887,35 @@ begin
 end $$;
 revoke execute on function public.contar_uso(text, int) from public, anon, authenticated;
 grant execute on function public.contar_uso(text, int) to service_role;
+
+-- CADASTROS INCOMPLETOS (Painel NotaOne; pedido do Lucas, 02/12/2026): quem criou a conta e não confirmou o e-mail,
+-- ou confirmou e ainda não cadastrou a empresa. Só administrador. Funcionários (e-mail interno) e admins ficam de fora.
+create or replace function public.admin_cadastros() returns jsonb
+language plpgsql stable security definer set search_path = public, auth as $$
+declare r jsonb;
+begin
+  if not public.eh_admin() then raise exception 'Sem permissão.'; end if;
+  select coalesce(jsonb_agg(x order by x->>'criado_em' desc), '[]'::jsonb) into r from (
+    select jsonb_strip_nulls(jsonb_build_object('id', u.id, 'email', u.email, 'criado_em', u.created_at, 'confirmado_em', u.email_confirmed_at,
+      'ultimo_login', u.last_sign_in_at, 'meta', u.raw_user_meta_data)) as x
+      from auth.users u
+     where coalesce(u.email, '') not like '%@funcionarios.notaone.example.com'
+       and not exists (select 1 from public.membros m where m.user_id = u.id)
+       and not exists (select 1 from public.admins a where a.user_id = u.id)
+     order by u.created_at desc limit 300) t;
+  return r;
+end $$;
+revoke execute on function public.admin_cadastros() from public, anon;
+grant execute on function public.admin_cadastros() to authenticated;
+
+-- confirma o e-mail de um cadastro pelo Painel (quando o cliente não recebeu o e-mail de confirmação)
+create or replace function public.admin_confirmar_email(p_user uuid) returns text
+language plpgsql security definer set search_path = public, auth as $$
+begin
+  if not public.eh_admin() then raise exception 'Sem permissão.'; end if;
+  update auth.users set email_confirmed_at = coalesce(email_confirmed_at, now()) where id = p_user;
+  if not found then raise exception 'Cadastro não encontrado.'; end if;
+  return 'E-mail confirmado: o cliente já pode entrar com o e-mail e a senha dele.';
+end $$;
+revoke execute on function public.admin_confirmar_email(uuid) from public, anon;
+grant execute on function public.admin_confirmar_email(uuid) to authenticated;
