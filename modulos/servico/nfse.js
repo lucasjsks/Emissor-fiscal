@@ -254,7 +254,7 @@
     openModal(`${mhead(esc(nomeCli(c)))}
       <p><b>${esc(c.razao)}</b><br>${fmtDoc(c.doc)}${c.im ? ' · IM ' + esc(c.im) : ''} · ${esc(REGIME[c.regime] || '')}<br>${esc(c.logradouro || '')}${c.numero ? ', ' + esc(c.numero) : ''}${c.bairro ? ' — ' + esc(c.bairro) : ''} · ${esc(c.municipio || '')}/${esc(c.uf || '')}</p>
       <p><span class="tag ${ck}">${ct}</span> ${c.ativo === false ? '<span class="tag">desativada</span>' : ''} <span class="tag ${(c.notaas || {}).ambiente === 'producao' ? 'g' : 'w'}">${(c.notaas || {}).ambiente === 'producao' ? 'produção' : 'teste'}</span></p>
-      <p class="small">Padrão das notas: ${p.codigo ? 'código ' + esc(p.codigo) : 'sem código'} · ISS ${p.aliquota !== '' && p.aliquota !== undefined ? pct(p.aliquota) : '—'}${p.descricao ? ' · "' + esc(p.descricao.slice(0, 80)) + '"' : ''}</p>
+      <p class="small">Padrão das notas: ${p.codigo ? 'código ' + esc(p.codigo) : 'sem código'} · ISS ${p.aliquota !== '' && p.aliquota !== undefined ? pct(p.aliquota) : '—'}${p.descricao ? ' · "' + esc(p.descricao.slice(0, 80)) + '"' : ''}<br>IBS/CBS: CST ${esc(p.cst_ibscbs || '—')} · cClassTrib ${esc(p.cclasstrib || '—')} · cIndOp ${esc(p.indop || '—')} · NBS ${esc(p.nbs || '—')}</p>
       <p class="small">${N.filter(valida).length} nota(s) autorizada(s) · ${brl(N.filter(valida).reduce((a, n) => a + num(n.valor), 0))} no total</p>
       <div class="actions ns-acoes" style="justify-content:flex-start;flex-wrap:wrap">
         ${c.ativo !== false && pode('emitir') ? `<button class="btn pri" data-act="nsNovaDe" data-id="${esc(c.id)}">+ Nova NFS-e desta empresa</button>` : ''}
@@ -277,6 +277,9 @@
       <h3 style="margin:10px 0 4px">Padrão das notas desta empresa</h3><p class="small" style="margin:0 0 6px">Já vem preenchido em cada nota nova (dá para mudar na hora).</p>
       <div class="row">${fld('nsePCod', 'Código do serviço (tributação nacional)', p.codigo, 'inputmode="numeric" maxlength="6" placeholder="6 dígitos, ex.: 171901"')}${fld('nsePAliq', 'Alíquota do ISS (%)', p.aliquota !== '' && p.aliquota !== undefined ? String(p.aliquota).replace('.', ',') : '', 'inputmode="decimal" placeholder="ex.: 2"')}</div>
       <div><label for="nsePDesc">Descrição padrão do serviço</label><textarea id="nsePDesc" rows="2">${esc(p.descricao || '')}</textarea></div>
+      <p class="small" style="margin:10px 0 2px"><b>Reforma tributária (IBS/CBS)</b> — vão em todas as notas desta empresa.</p>
+      <div class="row">${fld('nsePCst', 'CST IBS/CBS', p.cst_ibscbs || '000', 'inputmode="numeric" maxlength="3" placeholder="ex.: 000"')}${fld('nsePClass', 'cClassTrib', p.cclasstrib || '000001', 'inputmode="numeric" maxlength="6" placeholder="ex.: 000001"')}</div>
+      <div class="row">${fld('nsePIndOp', 'Indicador da operação (cIndOp)', p.indop, 'inputmode="numeric" maxlength="6" placeholder="6 dígitos, ex.: 100301"')}${fld('nsePNbs', 'NBS (nomenclatura de serviços)', p.nbs, 'inputmode="numeric" maxlength="9" placeholder="9 dígitos, ex.: 114012100"')}</div>
       <div id="errM"></div>
       <div class="actions"><button class="btn pri" data-act="nsEmpSalvar" data-id="${esc(c.id || '')}">${novo ? 'Cadastrar empresa' : 'Salvar'}</button></div>`);
   }
@@ -284,12 +287,17 @@
     const antigo = id ? cliDe(id) : null;
     const c = { doc:antigo ? antigo.doc : dig(val('nseDoc')), im:val('nseIm'), razao:val('nseRazao'), fantasia:val('nseFant'), regime:val('nseReg'), email:val('nseEmail'),
       cep:dig(val('nseCep')), logradouro:val('nseLog'), numero:val('nseNum'), bairro:val('nseBai'), municipio:val('nseMun'), uf:val('nseUf').toUpperCase(), ibge:dig(val('nseIbge')), telefone:val('nseFone'),
-      padrao:{ codigo:dig(val('nsePCod')), aliquota:val('nsePAliq') === '' ? '' : num(val('nsePAliq')), descricao:val('nsePDesc') } };
+      padrao:{ codigo:dig(val('nsePCod')), aliquota:val('nsePAliq') === '' ? '' : num(val('nsePAliq')), descricao:val('nsePDesc'),
+        cst_ibscbs:dig(val('nsePCst')), cclasstrib:dig(val('nsePClass')), indop:dig(val('nsePIndOp')), nbs:dig(val('nsePNbs')) } };
     const e = [];
     if (!docOk(c.doc)) e.push('CNPJ/CPF inválido.');
     if (c.razao.length < 3) e.push('Informe a razão social.');
     if (c.ibge.length !== 7) e.push('Informe o código IBGE do município (o CEP preenche sozinho).');
     if (c.padrao.codigo && c.padrao.codigo.length !== 6) e.push('O código do serviço tem 6 dígitos.');
+    if (c.padrao.cst_ibscbs && c.padrao.cst_ibscbs.length !== 3) e.push('O CST do IBS/CBS tem 3 dígitos (ex.: 000).');
+    if (c.padrao.cclasstrib && c.padrao.cclasstrib.length !== 6) e.push('O cClassTrib tem 6 dígitos (ex.: 000001).');
+    if (c.padrao.indop && c.padrao.indop.length !== 6) e.push('O indicador da operação (cIndOp) tem 6 dígitos.');
+    if (c.padrao.nbs && c.padrao.nbs.length !== 9) e.push('O NBS tem 9 dígitos.');
     if (!antigo && clientes().some(x => x.id === c.doc)) e.push('Esta empresa já está cadastrada.');
     if (e.length) return $('#errM').innerHTML = `<div class="msg err">${e.join('<br>')}</div>`;
     t.disabled = true; $('#errM').innerHTML = '<div class="msg info">Salvando e ligando a empresa ao emissor…</div>';

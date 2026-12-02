@@ -113,6 +113,12 @@ export function montarEnvio(cli, d){
   if (txt(s.info)) servico.informacoesComplementares = txt(s.info, 2000);
   const valores = { total:r2(v.total), aliquotaIss:r2(v.aliquota), issRetido:!!v.iss_retido };
   if (r2(v.desconto) > 0) valores.descontoIncondicionado = r2(v.desconto);
+  // IBS/CBS (pedido do Lucas, 02/12/2026): vai explícito com o padrão da empresa cliente; vazio = a Notaas resolve pelo projeto/Anexo VIII
+  const P = cli.padrao || {}, ibscbs = {};
+  if (dig(P.cst_ibscbs)) ibscbs.cst = dig(P.cst_ibscbs);
+  if (dig(P.cclasstrib)) ibscbs.classificacaoTributaria = dig(P.cclasstrib);
+  if (dig(P.indop)) ibscbs.indicadorOperacao = dig(P.indop);
+  if (Object.keys(ibscbs).length) valores.ibscbs = ibscbs;
   const body = { referencia:d.ref, tomador, servico, valores };
   if (/^\d{4}-\d{2}$/.test(d.competencia || '')) body.competencia = d.competencia;
   return body;
@@ -143,6 +149,11 @@ export function projetoDe(c, ambiente){
   if (txt(c.email)) p.email = txt(c.email, 80);
   if (dig(c.telefone)) p.telefone = dig(c.telefone);
   if (txt(c.logradouro)) p.endereco = { logradouro:txt(c.logradouro, 120), numero:txt(c.numero, 10) || 'S/N', bairro:txt(c.bairro, 60), cidade:txt(c.municipio, 60), uf:txt(c.uf, 2).toUpperCase(), cep:dig(c.cep) };
+  const P = c.padrao || {}; // padrão de IBS/CBS da empresa (o projeto da Notaas usa quando a nota não traz)
+  if (dig(P.cst_ibscbs)) p.defaultCstIbscbs = dig(P.cst_ibscbs);
+  if (dig(P.cclasstrib)) p.defaultClassificacaoTributaria = dig(P.cclasstrib);
+  if (dig(P.indop)) p.defaultIndicadorOperacao = dig(P.indop);
+  if (dig(P.nbs)) p.defaultNbs = dig(P.nbs);
   if (ambiente) p.ambiente = ambiente === 'producao' ? 1 : 2;
   return p;
 }
@@ -155,6 +166,10 @@ function conferirCliente(c){
   const p = c.padrao || {};
   if (dig(p.codigo) && dig(p.codigo).length !== 6) e.push('O código do serviço (tributação nacional) tem 6 dígitos.');
   if (p.aliquota !== undefined && p.aliquota !== '' && !(Number(p.aliquota) >= 0 && Number(p.aliquota) <= 5)) e.push('A alíquota padrão do ISS vai de 0% a 5%.');
+  if (dig(p.cst_ibscbs) && dig(p.cst_ibscbs).length !== 3) e.push('O CST do IBS/CBS tem 3 dígitos (ex.: 000).');
+  if (dig(p.cclasstrib) && dig(p.cclasstrib).length !== 6) e.push('O cClassTrib tem 6 dígitos (ex.: 000001).');
+  if (dig(p.indop) && dig(p.indop).length !== 6) e.push('O indicador da operação (cIndOp) tem 6 dígitos.');
+  if (dig(p.nbs) && dig(p.nbs).length !== 9) e.push('O NBS tem 9 dígitos.');
   return e;
 }
 const segredo = (esc, cli) => `empresas/${esc}/segredos/notaas_${cli}`;
@@ -200,7 +215,7 @@ export async function acaoNfse(req, b, u, papel){
     const cli = { ...(antigo || {}), id, doc:d, razao:txt(c.razao, 150).toUpperCase(), fantasia:txt(c.fantasia, 80), im:txt(c.im, 20), regime:String(c.regime),
       email:txt(c.email, 80), telefone:txt(c.telefone, 20), cep:dig(c.cep), logradouro:txt(c.logradouro, 120), numero:txt(c.numero, 10), bairro:txt(c.bairro, 60),
       municipio:txt(c.municipio, 60), uf:txt(c.uf, 2).toUpperCase(), ibge:dig(c.ibge),
-      padrao:{ codigo:dig((c.padrao || {}).codigo), codigo_municipal:txt((c.padrao || {}).codigo_municipal, 20), nbs:dig((c.padrao || {}).nbs), descricao:txt((c.padrao || {}).descricao, 2000), aliquota:(c.padrao || {}).aliquota === '' || (c.padrao || {}).aliquota == null ? '' : r2((c.padrao || {}).aliquota) },
+      padrao:{ codigo:dig((c.padrao || {}).codigo), codigo_municipal:txt((c.padrao || {}).codigo_municipal, 20), nbs:dig((c.padrao || {}).nbs), cst_ibscbs:dig((c.padrao || {}).cst_ibscbs), cclasstrib:dig((c.padrao || {}).cclasstrib), indop:dig((c.padrao || {}).indop), descricao:txt((c.padrao || {}).descricao, 2000), aliquota:(c.padrao || {}).aliquota === '' || (c.padrao || {}).aliquota == null ? '' : r2((c.padrao || {}).aliquota) },
       ativo:antigo ? antigo.ativo !== false : true, atualizado_em:isoBR(), ...(antigo ? {} : { criado_em:isoBR(), criado_por:u.id }) };
     const corpo = projetoDe(cli, amb);
     let pid = (cli.notaas || {}).project_id;
