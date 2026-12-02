@@ -85,31 +85,31 @@
     base = base || {};
     const c = cliDe(base.cliente_id || S.nsCli) || A[0], p = c.padrao || {}, t = base.tomador || {};
     S.nsForm = { cliente_id:c.id };
-    openModal(`${mhead('Nova NFS-e')}
+    const E = t.endereco || {}, S_ = base.servico || {};
+    const aliq = base.aliquota !== undefined ? String(base.aliquota).replace('.', ',') : p.aliquota !== '' && p.aliquota !== undefined ? String(p.aliquota).replace('.', ',') : '';
+    // formulário compacto (pedido do Lucas, 02/12/2026): 3 ou 4 campos por linha no computador
+    openModal(`${mhead('Nova NFS-e')}<div class="ns-form">
       ${ambiente() !== 'producao' ? '<div class="msg warn">Ambiente de teste: a nota não tem valor fiscal.</div>' : ''}
-      <h3 style="margin:4px 0 6px">1. Quem presta o serviço</h3>
-      <div class="row">${sel('nsfCli', 'Empresa (prestador) *', c.id, A.map(x => [x.id, nomeCli(x) + ' · ' + fmtDoc(x.doc)]))}</div>
+      <h3>1. Quem presta o serviço</h3>
+      ${sel('nsfCli', 'Empresa (prestador) *', c.id, A.map(x => [x.id, nomeCli(x) + ' · ' + fmtDoc(x.doc)]))}
       <div id="nsfCert">${avisoCert(c)}</div>
-      <h3 style="margin:10px 0 6px">2. Tomador (quem contratou)</h3>
-      <div class="row"><div><label for="nsfTomBusca">Buscar tomador já usado</label><input id="nsfTomBusca" list="nsfTomLista" placeholder="nome ou CPF/CNPJ" autocomplete="off">
-        <datalist id="nsfTomLista">${tomadores().map(x => `<option value="${esc(x.nome)} · ${esc(fmtDoc(x.doc))}">`).join('')}</datalist></div><div></div></div>
-      <div class="row">${fld('nsfTomDoc', 'CPF ou CNPJ', t.doc ? fmtDoc(t.doc) : '', 'inputmode="numeric" autocomplete="off" placeholder="em branco = não identificado"')}${fld('nsfTomNome', 'Nome / razão social', t.nome)}</div>
-      <div class="row">${fld('nsfTomEmail', 'E-mail (recebe a nota)', t.email, 'type="email"')}${fld('nsfTomFone', 'WhatsApp', t.telefone, 'inputmode="tel"')}</div>
+      <h3>2. Tomador (quem contratou)</h3>
+      <div class="ns-r3"><div><label for="nsfTomBusca">Buscar tomador já usado</label><input id="nsfTomBusca" list="nsfTomLista" placeholder="nome ou CPF/CNPJ" autocomplete="off">
+        <datalist id="nsfTomLista">${tomadores().map(x => `<option value="${esc(x.nome)} · ${esc(fmtDoc(x.doc))}">`).join('')}</datalist></div>
+        ${fld('nsfTomDoc', 'CPF ou CNPJ', t.doc ? fmtDoc(t.doc) : '', 'inputmode="numeric" autocomplete="off" placeholder="vazio = não identificado"')}${fld('nsfTomNome', 'Nome / razão social', t.nome)}</div>
+      <div class="ns-r3">${fld('nsfTomEmail', 'E-mail (recebe a nota)', t.email, 'type="email"')}${fld('nsfTomFone', 'WhatsApp', t.telefone, 'inputmode="tel"')}<div><label>&nbsp;</label><label class="chk"><input type="checkbox" id="nsfGuardar" checked> Guardar tomador</label></div></div>
       <details class="ns-det"><summary>Endereço do tomador (opcional)</summary>
-        <div class="row">${fld('nsfTomCep', 'CEP', (t.endereco || {}).cep, 'inputmode="numeric"')}${fld('nsfTomLog', 'Rua', (t.endereco || {}).logradouro)}</div>
-        <div class="row">${fld('nsfTomNum', 'Número', (t.endereco || {}).numero)}${fld('nsfTomBai', 'Bairro', (t.endereco || {}).bairro)}</div>
-        <div class="row">${fld('nsfTomCid', 'Cidade', (t.endereco || {}).cidade)}${fld('nsfTomUf', 'UF', (t.endereco || {}).uf, 'maxlength="2"')}</div></details>
-      <label class="chk"><input type="checkbox" id="nsfGuardar" checked> Guardar este tomador para as próximas notas</label>
-      <h3 style="margin:12px 0 6px">3. Serviço</h3>
-      <div><label for="nsfDesc">Descrição do serviço *</label><textarea id="nsfDesc" rows="3" placeholder="ex.: Serviços de consultoria contábil referentes a novembro/2026">${esc((base.servico || {}).descricao || p.descricao || '')}</textarea></div>
-      <div class="row">${fld('nsfCod', 'Código do serviço (tributação nacional)', (base.servico || {}).codigo || p.codigo || '', 'inputmode="numeric" maxlength="6" placeholder="6 dígitos, ex.: 171901"')}${fld('nsfComp', 'Competência', base.competencia || mesAtual(), 'type="month"')}</div>
-      <h3 style="margin:12px 0 6px">4. Valores</h3>
-      <div class="row">${fld('nsfValor', 'Valor do serviço *', base.valor ? fmtRS(base.valor) : '', 'data-rs inputmode="decimal"')}${fld('nsfDescNt', 'Desconto', base.desconto ? fmtRS(base.desconto) : '', 'data-rs inputmode="decimal"')}</div>
-      <div class="row">${fld('nsfAliq', 'Alíquota do ISS (%)', base.aliquota !== undefined ? String(base.aliquota).replace('.', ',') : p.aliquota !== '' && p.aliquota !== undefined ? String(p.aliquota).replace('.', ',') : '', 'inputmode="decimal" placeholder="ex.: 2 ou 5"')}<div><label>&nbsp;</label><label class="chk" style="margin:8px 0 0"><input type="checkbox" id="nsfRetido" ${base.iss_retido ? 'checked' : ''}> ISS retido pelo tomador</label></div></div>
+        <div class="ns-r3">${fld('nsfTomCep', 'CEP', E.cep, 'inputmode="numeric"')}${fld('nsfTomLog', 'Rua', E.logradouro)}${fld('nsfTomNum', 'Número', E.numero)}</div>
+        <div class="ns-r3">${fld('nsfTomBai', 'Bairro', E.bairro)}${fld('nsfTomCid', 'Cidade', E.cidade)}${fld('nsfTomUf', 'UF', E.uf, 'maxlength="2"')}</div></details>
+      <h3>3. Serviço</h3>
+      <div><label for="nsfDesc">Descrição do serviço *</label><textarea id="nsfDesc" rows="2" placeholder="ex.: Serviços de consultoria contábil referentes a novembro/2026">${esc(S_.descricao || p.descricao || '')}</textarea></div>
+      <div class="ns-r3">${fld('nsfCod', 'Código do serviço (nacional)', S_.codigo || p.codigo || '', 'inputmode="numeric" maxlength="6" placeholder="6 dígitos"')}${fld('nsfComp', 'Competência', base.competencia || mesAtual(), 'type="month"')}${fld('nsfInfo', 'Informações complementares', S_.info || '', 'placeholder="opcional"')}</div>
+      <h3>4. Valores</h3>
+      <div class="ns-r4">${fld('nsfValor', 'Valor do serviço *', base.valor ? fmtRS(base.valor) : '', 'data-rs inputmode="decimal"')}${fld('nsfDescNt', 'Desconto', base.desconto ? fmtRS(base.desconto) : '', 'data-rs inputmode="decimal"')}${fld('nsfAliq', 'Alíquota ISS (%)', aliq, 'inputmode="decimal" placeholder="ex.: 2"')}<div><label>&nbsp;</label><label class="chk"><input type="checkbox" id="nsfRetido" ${base.iss_retido ? 'checked' : ''}> ISS retido</label></div></div>
       <div id="nsfResumo" class="ns-resumo"></div>
-      ${fld('nsfInfo', 'Informações complementares (opcional)', (base.servico || {}).info || '')}
       <div id="errM"></div>
-      <div class="actions"><button class="btn pri" data-act="nsEmitir">Emitir NFS-e</button></div>`);
+      <div class="actions"><button class="btn pri" data-act="nsEmitir">Emitir NFS-e</button></div></div>`);
+    $('#mbox').classList.add('compacto');
     resumoForm();
   }
   function avisoCert(c){
@@ -494,11 +494,12 @@
       .ns-resumo{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.ns-resumo>div{flex:1;min-width:120px;background:#f4f6fa;border-radius:12px;padding:8px 11px}.ns-resumo span{display:block;font-size:12px;color:#5a6478}.ns-resumo b{font-family:'Space Grotesk',Inter,sans-serif;font-size:17px}
       .ns-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:10px}.ns-stats>div{background:#f4f6fa;border-radius:12px;padding:10px;cursor:pointer;min-width:0}
       .ns-stats b{display:block;font-family:'Space Grotesk',Inter,sans-serif;font-size:24px;white-space:nowrap}.ns-stats span{font-size:12px;color:#5a6478}.ns-stats .bad b{color:var(--bad,#c2362f)}
-      .ns-det{margin:6px 0}.ns-det summary{cursor:pointer;font-size:13px;color:#257de0;margin-bottom:6px}
+      .ns-det{margin:6px 0}.ns-form h3{margin:12px 0 2px;font-size:15px}.ns-form .msg{margin:6px 0}.ns-form label.chk{margin:9px 0 0;white-space:nowrap}.ns-form textarea{min-height:0}.ns-form .ns-resumo>div{padding:6px 10px}.ns-form .ns-resumo b{font-size:15px}
+      .ns-r3,.ns-r4{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 10px}.ns-r4{grid-template-columns:repeat(4,minmax(0,1fr))}#mbox.compacto .ns-form .ns-det summary{margin:6px 0 2px}.ns-det summary{cursor:pointer;font-size:13px;color:#257de0;margin-bottom:6px}
       .ns-off{opacity:.55}.ns-acoes .btn{flex:0 0 auto;padding:9px 14px}
       .ns-tab>div{display:grid;grid-template-columns:2.2fr .7fr 1fr 1fr 1fr;gap:8px;padding:8px 2px;border-bottom:1px solid #eef1f6;font-size:14px;align-items:center}.ns-tab small{display:block;font-size:11px;color:#5a6478}
       .ns-tab .h{font-size:11px;color:#5a6478;text-transform:uppercase}.ns-tab .t{font-weight:700;border-bottom:0;background:#f4f6fa;border-radius:10px;padding:8px 6px}
-      @media(max-width:760px){.ns-stats{grid-template-columns:repeat(2,1fr)}.ns-g{grid-template-columns:1fr}.ns-tab>div{grid-template-columns:2fr .6fr 1.2fr;font-size:13px}.ns-tab>div>span:nth-child(n+4){display:none}}`;
+      @media(max-width:760px){.ns-r3,.ns-r4{grid-template-columns:repeat(2,minmax(0,1fr))}.ns-stats{grid-template-columns:repeat(2,1fr)}.ns-g{grid-template-columns:1fr}.ns-tab>div{grid-template-columns:2fr .6fr 1.2fr;font-size:13px}.ns-tab>div>span:nth-child(n+4){display:none}}`;
     document.head.appendChild(s);
   }
 
