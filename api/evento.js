@@ -1,14 +1,19 @@
 // POST /api/evento — consultar, cancelar, carta de correção e inutilização.
+// Também atende o Emissor de NFS-e (tipo:'nfse', api/_nfse.js) e o webhook da Notaas (cabeçalho X-Notaas-Event).
+import { acaoNfse, webhookNotaas } from './_nfse.js';
 import { rota, Falha, usuario, papelDe, getDoc, putDoc, rpc, focus as focusAmb, statusDe, resumoFocus, mensagemFocus, isoBR, ambienteEmp, focusBase } from './_lib.js';
 
 const SO_GERENTE = ['cancelar','cce','inutilizar'];
 
 export default rota(async (req, b) => {
+  // aviso da Notaas (nota de serviço autorizada/recusada/cancelada): só dispara uma nova consulta da nota
+  if ((req.headers && req.headers['x-notaas-event']) || /^nfse\./.test(String(b.event || ''))) return webhookNotaas(b);
   const u = await usuario(req);
   const { empresa_id, tipo } = b;
   if (!empresa_id || !tipo) throw new Falha('Requisição incompleta.');
   const papel = await papelDe(empresa_id, u.id);
   if (!papel) throw new Falha('Você não tem acesso a esta empresa.', 403);
+  if (tipo === 'nfse') return acaoNfse(req, b, u, papel);
   if (SO_GERENTE.includes(tipo) && papel === 'operador') throw new Falha('Essa ação é só para gerente ou dono.', 403);
 
   let amb = 'homologacao'; const focus = (m, p, b) => focusAmb(m, p, b, { amb });

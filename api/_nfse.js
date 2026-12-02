@@ -1,0 +1,374 @@
+// Emissor de NFS-e para escritórios de contabilidade (módulo Serviço › NFS-e; pedido do Lucas, 02/12/2026).
+// Fala com a API da Notaas (https://docs.notaas.com.br), que emite a NFS-e do Padrão Nacional.
+// Entra pela rota /api/evento com tipo:'nfse' (a Vercel grátis aceita no máximo 12 funções em api/: por isso o "_").
+//
+// Como fica na Notaas: a conta (organização) é do NotaOne; cada EMPRESA CLIENTE do escritório vira um "projeto"
+// (POST /org/projects) com a sua própria chave de emissão (ntaas_…), guardada só no servidor em
+// empresas/<escritório>/segredos/notaas_<cliente> (a tela não lê "segredos").
+// Certificado: o do ESCRITÓRIO (procuração eletrônica da Receita, serviço 00233) vai para cada empresa cliente com
+// allowProxy; ou o certificado A1 da PRÓPRIA empresa cliente. O arquivo e a senha nunca são gravados no NotaOne.
+// A emissão é assíncrona: a Notaas devolve um invoiceId; a situação vem pela consulta (a tela consulta sozinha)
+// e pelo webhook (POST /api/evento com o cabeçalho X-Notaas-Event), que só dispara uma nova consulta.
+//
+// Variáveis da Vercel: NOTAAS_ORG_TOKEN (Organization Token ntaas_org_… criado no painel da Notaas).
+import { Falha, env, getDoc, putDoc, sb, rpc, isoBR } from './_lib.js';
+
+export const NOTAAS = 'https://platform.notaas.com.br/api/v1';
+export const LIMITE_PADRAO = 10; // plano Emissor de NFS-e: até 10 empresas clientes por escritório
+
+const dig = s => String(s || '').replace(/\D/g, '');
+const txt = (s, n = 200) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+const r2 = v => Math.round((Number(v) || 0) * 100) / 100;
+export function docValido(d){
+  d = dig(d);
+  if (d.length === 11){ if (/^(\d)\1+$/.test(d)) return false;
+    const dv = k => { let s = 0; for (let i = 0; i < k; i++) s += +d[i] * (k + 1 - i); const r = s * 10 % 11; return r === 10 ? 0 : r; };
+    return dv(9) === +d[9] && dv(10) === +d[10]; }
+  if (d.length === 14){ if (/^(\d)\1+$/.test(d)) return false;
+    const dv = k => { const p = k === 12 ? [5,4,3,2,9,8,7,6,5,4,3,2] : [6,5,4,3,2,9,8,7,6,5,4,3,2]; let s = 0; for (let i = 0; i < k; i++) s += +d[i] * p[i]; const r = s % 11; return r < 2 ? 0 : 11 - r; };
+    return dv(12) === +d[12] && dv(13) === +d[13]; }
+  return false;
+}
+
+// ---------- chamada à Notaas ----------
+// chave: a do projeto (emitir/consultar/cancelar) ou, sem ela, o Organization Token (cadastro de empresas e certificados)
+export async function notaas(method, path, { body, form, chave, redirect } = {}){
+  const k = chave || env('NOTAAS_ORG_TOKEN');
+  let r;
+  try {
+    r = await fetch(NOTAAS + path, { method, redirect:redirect || 'follow',
+      headers:{ 'x-api-key':k, Authorization:'Bearer ' + k, ...(form ? {} : { 'Content-Type':'application/json' }), ...(body && body.__idem ? { 'Idempotency-Key':body.__idem } : {}) },
+      body:form || (body === undefined ? undefined : JSON.stringify(limpaIdem(body))) });
+  } catch(e){ return { status:0, body:{ error:'Não foi possível conectar à Notaas: ' + e.message }, headers:{ get:() => null } }; }
+  if (redirect === 'manual' && r.status >= 300 && r.status < 400) return { status:r.status, body:{}, headers:r.headers };
+  const t = await r.text(); let j;
+  try { j = t ? JSON.parse(t) : {}; } catch { j = { error:t.slice(0, 400) }; }
+  return { status:r.status, body:j, headers:r.headers || { get:() => null } };
+}
+const limpaIdem = b => { if (b && b.__idem){ const o = { ...b }; delete o.__idem; return o; } return b; };
+
+// mensagem de erro da Notaas em português simples
+export function erroNotaas(r = {}){
+  const b = r.body || {}, cod = b.code || b.errorCode || (b.error && b.error.code) || '';
+  const MSG = {
+    PAYWALL_PRODUCTION_PROJECT_REQUIRED:'A conta da Notaas do NotaOne ainda está no plano grátis: empresa em produção precisa do plano pago. Fale com o suporte do NotaOne.',
+    SANDBOX_PROJECT_LIMIT_REACHED:'A conta da Notaas chegou ao limite de empresas de teste do plano grátis. Fale com o suporte do NotaOne.',
+    PAYWALL_PROXY_CERTIFICATE_REQUIRED:'O certificado de procuração exige o plano pago da Notaas. Fale com o suporte do NotaOne.',
+    NO_ACTIVE_SUBSCRIPTION:'A assinatura da Notaas do NotaOne não está ativa. Fale com o suporte do NotaOne.',
+    HOLDER_MISMATCH:'Este certificado não é desta empresa. Se for o certificado do escritório (procuração), envie em Empresa → Certificado do escritório.',
+    PROXY_CERTIFICATE_UNSUPPORTED_ENGINE:'A prefeitura desta empresa não usa o Emissor Nacional: aqui a procuração não vale, use o certificado A1 da própria empresa.'
+  };
+  if (MSG[cod]) return MSG[cod];
+  if (r.status === 0) return b.error || 'Sem conexão com a Notaas.';
+  const m = b.message || b.mensagem || b.errorMessage || (typeof b.error === 'string' ? b.error : b.error && b.error.message) || '';
+  const det = Array.isArray(b.errors) ? b.errors.map(e => [e.Codigo || e.codigo || e.code, e.Descricao || e.descricao || e.message, e.Complemento || e.complemento].filter(Boolean).join(' — ')).join('; ')
+    : Array.isArray(b.details) ? b.details.map(e => e.message || e.msg || JSON.stringify(e)).join('; ') : '';
+  if (r.status === 401 || r.status === 403) return 'A Notaas recusou o acesso (chave inválida ou sem permissão). Fale com o suporte do NotaOne.' + (m ? ' (' + m + ')' : '');
+  if (r.status === 429) return 'Muitas notas de uma vez: aguarde um minuto e tente de novo.';
+  return [m, det].filter(Boolean).join(' ') || `A Notaas não aceitou (HTTP ${r.status}).`;
+}
+
+// ---------- situação da nota ----------
+const SIT = { queued:'processando', processing:'processando', validated:'processando', issued:'autorizada', error:'rejeitada', cancelling:'cancelando', cancelled:'cancelada' };
+// no Padrão Nacional o nº curto da NFS-e (13 dígitos) fica dentro da chave de acesso
+export const numeroDaChave = ch => { const s = dig(ch); return s.length >= 36 ? String(Number(s.substring(23, 36))) : ''; };
+export function aplicarStatus(n, s = {}){
+  const o = { ...n, status:SIT[s.status] || n.status, notaas_status:s.status || n.notaas_status, atualizado_em:isoBR() };
+  if (s.chNFSe) o.chave = String(s.chNFSe);
+  const nn = numeroDaChave(s.chNFSe) || (s.numeroNfe && String(s.numeroNfe).length <= 15 ? String(s.numeroNfe) : '');
+  if (nn) o.numero = nn;
+  if (s.emittedAt) o.emitida_em = s.emittedAt;
+  if (s.pdfUrl) o.pdf_url = s.pdfUrl;
+  if (s.xmlUrl) o.xml_url = s.xmlUrl;
+  if (s.cancelXmlUrl) o.xml_cancel_url = s.cancelXmlUrl;
+  if (s.status === 'error'){
+    const det = (s.errors || s.rejection_errors || []).map(e => [e.Codigo, e.Descricao, e.Complemento].filter(Boolean).join(' — ')).filter(Boolean);
+    o.erro = { codigo:s.errorCode || s.cod_rejeicao || '', mensagem:s.errorMessage || s.msg_rejeicao || 'A prefeitura recusou a nota.', detalhes:det.slice(0, 10) };
+  } else if (s.status === 'issued' || s.status === 'cancelled') delete o.erro;
+  if (s.cancelOutcome){ o.cancel = { ...(n.cancel || {}), resultado:s.cancelOutcome, pedido_em:s.cancelRequestedAt || (n.cancel || {}).pedido_em, decisao_em:s.cancelDecisionAt || null };
+    if (s.cancelOutcome === 'rejected') o.cancel.recusado = true; }
+  if (s.cancelledAt) o.cancelada_em = s.cancelledAt;
+  return o;
+}
+
+// ---------- montagem da nota (o que vai para POST /emitir) ----------
+export function montarEnvio(cli, d){
+  const tom = d.tomador || {}, td = dig(tom.doc), s = d.servico || {}, v = d.valores || {};
+  const tomador = {};
+  if (td.length === 14) tomador.cnpj = td; else if (td.length === 11) tomador.cpf = td;
+  if (txt(tom.nome)) tomador.nome = txt(tom.nome, 150);
+  if (txt(tom.email)) tomador.email = txt(tom.email, 80);
+  if (dig(tom.telefone)) tomador.telefone = dig(tom.telefone);
+  if (txt(tom.im)) tomador.inscricaoMunicipal = txt(tom.im, 20);
+  const end = tom.endereco || {};
+  if (txt(end.logradouro) && dig(end.cep).length === 8)
+    tomador.endereco = { logradouro:txt(end.logradouro, 120), numero:txt(end.numero, 10) || 'S/N', ...(txt(end.complemento) ? { complemento:txt(end.complemento, 60) } : {}),
+      bairro:txt(end.bairro, 60) || 'Centro', cidade:txt(end.cidade, 60), uf:txt(end.uf, 2).toUpperCase(), cep:dig(end.cep), pais:'BR' };
+  const servico = { descricao:txt(s.descricao, 2000) };
+  const cod = dig(s.codigo || (cli.padrao || {}).codigo);
+  if (cod) servico.codigo = cod;
+  if (txt(s.codigo_municipal || (cli.padrao || {}).codigo_municipal)) servico.codigoTributacaoMunicipal = txt(s.codigo_municipal || (cli.padrao || {}).codigo_municipal, 20);
+  if (dig(s.nbs || (cli.padrao || {}).nbs)) servico.nbs = dig(s.nbs || (cli.padrao || {}).nbs);
+  if (dig(s.local)) servico.localPrestacao = dig(s.local);
+  if (txt(s.info)) servico.informacoesComplementares = txt(s.info, 2000);
+  const valores = { total:r2(v.total), aliquotaIss:r2(v.aliquota), issRetido:!!v.iss_retido };
+  if (r2(v.desconto) > 0) valores.descontoIncondicionado = r2(v.desconto);
+  const body = { referencia:d.ref, tomador, servico, valores };
+  if (/^\d{4}-\d{2}$/.test(d.competencia || '')) body.competencia = d.competencia;
+  return body;
+}
+export function conferirNota(cli, d){
+  const e = [], s = d.servico || {}, v = d.valores || {}, td = dig((d.tomador || {}).doc);
+  if (!cli || cli.ativo === false) e.push('Escolha a empresa que vai emitir.');
+  if (txt(s.descricao).length < 5) e.push('Descreva o serviço prestado.');
+  if (!(r2(v.total) > 0)) e.push('Informe o valor do serviço.');
+  if (!(r2(v.aliquota) >= 0 && r2(v.aliquota) <= 5)) e.push('A alíquota do ISS vai de 0% a 5%.');
+  if (r2(v.desconto) >= r2(v.total) && r2(v.desconto) > 0) e.push('O desconto não pode ser maior que o valor.');
+  if (td && !docValido(td)) e.push('CPF/CNPJ do tomador inválido.');
+  if (td.length === 14 && txt((d.tomador || {}).nome).length < 2) e.push('Informe o nome (razão social) do tomador.');
+  const cod = dig(s.codigo || ((cli || {}).padrao || {}).codigo);
+  if (cod && cod.length !== 6) e.push('O código do serviço (tributação nacional) tem 6 dígitos.');
+  if (d.competencia && !/^\d{4}-\d{2}$/.test(d.competencia)) e.push('Competência inválida.');
+  return e;
+}
+
+// ---------- empresa cliente → projeto da Notaas ----------
+const REGIMES = ['1', '2', '3'];
+export function projetoDe(c, ambiente){
+  const d = dig(c.doc), p = { name:txt(c.fantasia || c.razao, 80), razaoSocial:txt(c.razao, 150), [d.length === 11 ? 'cpf' : 'cnpj']:d };
+  if (txt(c.fantasia)) p.nomeFantasia = txt(c.fantasia, 80);
+  if (txt(c.im)) p.inscricaoMunicipal = txt(c.im, 20);
+  if (REGIMES.includes(String(c.regime))) p.regimeTributario = String(c.regime);
+  if (dig(c.ibge).length === 7) p.codigoMunicipio = dig(c.ibge);
+  if (txt(c.email)) p.email = txt(c.email, 80);
+  if (dig(c.telefone)) p.telefone = dig(c.telefone);
+  if (txt(c.logradouro)) p.endereco = { logradouro:txt(c.logradouro, 120), numero:txt(c.numero, 10) || 'S/N', bairro:txt(c.bairro, 60), cidade:txt(c.municipio, 60), uf:txt(c.uf, 2).toUpperCase(), cep:dig(c.cep) };
+  if (ambiente) p.ambiente = ambiente === 'producao' ? 1 : 2;
+  return p;
+}
+function conferirCliente(c){
+  const e = [], d = dig(c.doc);
+  if (!docValido(d)) e.push('CNPJ/CPF da empresa inválido.');
+  if (txt(c.razao).length < 3) e.push('Informe a razão social.');
+  if (dig(c.ibge).length !== 7) e.push('Informe o município (código IBGE com 7 dígitos; o CEP preenche sozinho).');
+  if (!REGIMES.includes(String(c.regime))) e.push('Escolha o regime tributário.');
+  const p = c.padrao || {};
+  if (dig(p.codigo) && dig(p.codigo).length !== 6) e.push('O código do serviço (tributação nacional) tem 6 dígitos.');
+  if (p.aliquota !== undefined && p.aliquota !== '' && !(Number(p.aliquota) >= 0 && Number(p.aliquota) <= 5)) e.push('A alíquota padrão do ISS vai de 0% a 5%.');
+  return e;
+}
+const segredo = (esc, cli) => `empresas/${esc}/segredos/notaas_${cli}`;
+const ambEsc = e => (e && e.nfse_ambiente === 'producao') ? 'producao' : 'homologacao';
+async function clientesDe(escId){
+  const rows = await sb('/rest/v1/docs?select=data&col=eq.' + encodeURIComponent(`empresas/${escId}/ns_empresas`));
+  return (rows || []).map(r => r.data).filter(Boolean);
+}
+// chave de emissão do projeto (cria uma se ainda não houver)
+async function chaveDo(escId, cli, userId){
+  const s = await getDoc(segredo(escId, cli.id));
+  if (s && s.key) return s.key;
+  const pid = (cli.notaas || {}).project_id; if (!pid) throw new Falha('Esta empresa ainda não está ligada à Notaas. Abra a empresa e toque em Salvar.');
+  const r = await notaas('POST', `/org/projects/${encodeURIComponent(pid)}/api-keys`, { body:{ name:'NotaOne' } });
+  if (r.status !== 201 && r.status !== 200 || !r.body.key) throw new Falha('Não foi possível criar a chave de emissão na Notaas: ' + erroNotaas(r), 502);
+  await putDoc(segredo(escId, cli.id), { key:r.body.key, key_id:r.body.id || null, criada_em:isoBR() }, userId);
+  return r.body.key;
+}
+async function ligarWebhook(chave, url){
+  if (!url) return;
+  try { await notaas('POST', '/webhooks/endpoints', { chave, body:{ url, events:['nfse.issued', 'nfse.error', 'nfse.cancelled', 'nfse.documents_ready'], active:true } }); } catch { /* o webhook é só um atalho: a tela também consulta */ }
+}
+
+// ---------- ações (chamadas por api/evento.js) ----------
+const SO_GERENTE = ['empresa_salvar', 'empresa_ativar', 'certificado', 'ambiente', 'cancelar'];
+export async function acaoNfse(req, b, u, papel){
+  const acao = b.acao, escId = b.empresa_id;
+  if (SO_GERENTE.includes(acao) && papel === 'operador') throw new Falha('Essa ação é só para gerente ou dono.', 403);
+  const esc = await getDoc('empresas/' + escId);
+  if (!esc || esc.modulo !== 'servico' || esc.servico !== 'nfse') throw new Falha('Esta empresa não usa o Emissor de NFS-e.', 400);
+  const amb = ambEsc(esc);
+  const hookUrl = req.headers && req.headers.host ? `https://${req.headers.host}/api/evento` : null;
+
+  if (acao === 'empresa_salvar'){
+    const c = b.cliente || {}, d = dig(c.doc), id = d;
+    const erros = conferirCliente(c); if (erros.length) throw new Falha(erros.join(' '));
+    const todos = await clientesDe(escId), antigo = todos.find(x => x.id === id);
+    if (!antigo){
+      const lim = Number(esc.limite_nfse) > 0 ? Number(esc.limite_nfse) : LIMITE_PADRAO;
+      if (todos.filter(x => x.ativo !== false).length >= lim) throw new Falha(`O plano permite até ${lim} empresas. Desative uma empresa ou fale com o suporte para aumentar o limite.`);
+    }
+    const cli = { ...(antigo || {}), id, doc:d, razao:txt(c.razao, 150).toUpperCase(), fantasia:txt(c.fantasia, 80), im:txt(c.im, 20), regime:String(c.regime),
+      email:txt(c.email, 80), telefone:txt(c.telefone, 20), cep:dig(c.cep), logradouro:txt(c.logradouro, 120), numero:txt(c.numero, 10), bairro:txt(c.bairro, 60),
+      municipio:txt(c.municipio, 60), uf:txt(c.uf, 2).toUpperCase(), ibge:dig(c.ibge),
+      padrao:{ codigo:dig((c.padrao || {}).codigo), codigo_municipal:txt((c.padrao || {}).codigo_municipal, 20), nbs:dig((c.padrao || {}).nbs), descricao:txt((c.padrao || {}).descricao, 2000), aliquota:(c.padrao || {}).aliquota === '' || (c.padrao || {}).aliquota == null ? '' : r2((c.padrao || {}).aliquota) },
+      ativo:antigo ? antigo.ativo !== false : true, atualizado_em:isoBR(), ...(antigo ? {} : { criado_em:isoBR(), criado_por:u.id }) };
+    const corpo = projetoDe(cli, amb);
+    let pid = (cli.notaas || {}).project_id;
+    if (pid){
+      const p = { ...corpo }; delete p.cnpj; delete p.cpf; // CNPJ/CPF não muda na Notaas
+      const r = await notaas('PATCH', `/org/projects/${encodeURIComponent(pid)}`, { body:p });
+      if (r.status >= 300) throw new Falha('A Notaas não aceitou os dados: ' + erroNotaas(r), 502);
+    } else {
+      const r = await notaas('POST', '/org/projects', { body:corpo });
+      if (r.status === 409 && r.body.existingProjectId){
+        pid = r.body.existingProjectId; // a empresa já existia na conta (ex.: cadastrada antes): reaproveita
+        const p = { ...corpo }; delete p.cnpj; delete p.cpf;
+        await notaas('PATCH', `/org/projects/${encodeURIComponent(pid)}`, { body:p });
+      } else if (r.status !== 201 && r.status !== 200 || !r.body.id) throw new Falha('Não foi possível cadastrar a empresa na Notaas: ' + erroNotaas(r), 502);
+      else pid = r.body.id;
+      cli.notaas = { project_id:pid, ambiente:amb, ligada_em:isoBR() };
+      const chave = await chaveDo(escId, cli, u.id);
+      await ligarWebhook(chave, hookUrl);
+    }
+    cli.notaas = { ...(cli.notaas || {}), project_id:pid, ambiente:amb };
+    await putDoc(`empresas/${escId}/ns_empresas/${id}`, cli, u.id);
+    return { ok:true, cliente:cli };
+  }
+
+  if (acao === 'empresa_ativar'){
+    const cli = await getDoc(`empresas/${escId}/ns_empresas/${dig(b.cliente_id)}`); if (!cli) throw new Falha('Empresa não encontrada.', 404);
+    const ativar = !!b.ativo;
+    if (ativar && cli.ativo === false){
+      const lim = Number(esc.limite_nfse) > 0 ? Number(esc.limite_nfse) : LIMITE_PADRAO;
+      if ((await clientesDe(escId)).filter(x => x.ativo !== false).length >= lim) throw new Falha(`O plano permite até ${lim} empresas ativas.`);
+    }
+    const o = { ...cli, ativo:ativar, atualizado_em:isoBR() };
+    await putDoc(`empresas/${escId}/ns_empresas/${cli.id}`, o, u.id);
+    return { ok:true, cliente:o };
+  }
+
+  if (acao === 'certificado'){
+    // modo 'escritorio' = certificado do escritório (procuração) em todas as empresas ativas (ou só em b.cliente_id);
+    // modo 'proprio' = certificado A1 da própria empresa cliente
+    const modo = b.modo === 'proprio' ? 'proprio' : 'escritorio';
+    const buf = Buffer.from(String(b.pfx || ''), 'base64');
+    if (!buf.length) throw new Falha('Escolha o arquivo do certificado (.pfx ou .p12).');
+    if (buf.length > 50 * 1024) throw new Falha('Este arquivo passa de 50 KB: confira se é mesmo o certificado A1 (.pfx).');
+    if (!String(b.senha || '')) throw new Falha('Digite a senha do certificado.');
+    let alvo = (await clientesDe(escId)).filter(c => c.ativo !== false && (c.notaas || {}).project_id);
+    if (b.cliente_id) alvo = alvo.filter(c => c.id === dig(b.cliente_id));
+    if (modo === 'proprio' && alvo.length !== 1) throw new Falha('Escolha a empresa dona do certificado.');
+    if (!alvo.length) throw new Falha('Cadastre primeiro as empresas clientes.');
+    const res = []; let info = null;
+    for (const c of alvo){
+      const f = new FormData();
+      f.append('file', new Blob([buf], { type:'application/x-pkcs12' }), 'certificado.pfx');
+      f.append('password', String(b.senha));
+      if (modo === 'escritorio') f.append('allowProxy', 'true');
+      const r = await notaas('POST', `/org/projects/${encodeURIComponent(c.notaas.project_id)}/certificate`, { form:f });
+      if (r.status === 200 || r.status === 201){
+        info = info || { titular:r.body.holderDocument || '', valido_ate:r.body.validUntil || null, nome:r.body.subjectCN || '' };
+        await putDoc(`empresas/${escId}/ns_empresas/${c.id}`, { ...c, cert:{ modo:modo === 'escritorio' ? 'procuracao' : 'proprio', valido_ate:r.body.validUntil || null, titular:r.body.holderDocument || '', enviado_em:isoBR() } }, u.id);
+        res.push({ id:c.id, ok:true });
+      } else {
+        res.push({ id:c.id, ok:false, erro:erroNotaas(r) });
+        if (r.status === 400 && /senha|password/i.test(JSON.stringify(r.body))) throw new Falha('Senha do certificado incorreta (ou arquivo inválido).');
+      }
+    }
+    if (modo === 'escritorio' && info) await rpc('gravar_campo_empresa', { e:escId, caminho:['nfse_cert'], valor:{ ...info, enviado_em:isoBR(), empresas:res.filter(x => x.ok).length } });
+    if (!res.some(x => x.ok)) throw new Falha(res[0].erro || 'A Notaas não aceitou o certificado.');
+    return { ok:true, resultado:res, certificado:info };
+  }
+
+  if (acao === 'ambiente'){
+    // homologação (teste) ou produção para todas as empresas clientes do escritório (só o dono)
+    if (papel !== 'dono') throw new Falha('Só o dono muda o ambiente.', 403);
+    const novo = b.ambiente === 'producao' ? 'producao' : 'homologacao';
+    const falhas = [];
+    for (const c of await clientesDe(escId)){
+      const pid = (c.notaas || {}).project_id; if (!pid) continue;
+      const r = await notaas('PATCH', `/org/projects/${encodeURIComponent(pid)}`, { body:{ ambiente:novo === 'producao' ? 1 : 2 } });
+      if (r.status >= 300){ falhas.push((c.fantasia || c.razao) + ': ' + erroNotaas(r)); continue; }
+      await putDoc(`empresas/${escId}/ns_empresas/${c.id}`, { ...c, notaas:{ ...c.notaas, ambiente:novo } }, u.id);
+    }
+    if (falhas.length) throw new Falha('Não foi possível mudar: ' + falhas.join(' · '));
+    await rpc('gravar_campo_empresa', { e:escId, caminho:['nfse_ambiente'], valor:novo });
+    return { ok:true, ambiente:novo };
+  }
+
+  if (acao === 'emitir'){
+    const d = b.nota || {};
+    const cli = await getDoc(`empresas/${escId}/ns_empresas/${dig(d.cliente_id)}`);
+    const erros = conferirNota(cli, d); if (erros.length) throw new Falha(erros.join(' '));
+    const id = /^[A-Za-z0-9_-]{8,60}$/.test(d.id || '') ? d.id : 'ns' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    const ja = await getDoc(`empresas/${escId}/ns_notas/${id}`);
+    if (ja && ja.invoice_id) return { ok:true, nota:ja, repetida:true }; // a mesma nota não sai duas vezes
+    const envio = montarEnvio(cli, { ...d, ref:id });
+    const chave = await chaveDo(escId, cli, u.id);
+    const r = await notaas('POST', '/emitir', { chave, body:{ ...envio, __idem:'notaone-' + id } });
+    const v = d.valores || {}, tom = d.tomador || {};
+    const nota = { id, cliente_id:cli.id, cliente_nome:cli.fantasia || cli.razao, cliente_doc:cli.doc, ambiente:(cli.notaas || {}).ambiente || amb,
+      tomador:{ doc:dig(tom.doc), nome:txt(tom.nome, 150), email:txt(tom.email, 80), telefone:txt(tom.telefone, 20) },
+      servico:{ descricao:envio.servico.descricao, codigo:envio.servico.codigo || '', info:envio.servico.informacoesComplementares || '' },
+      valor:r2(v.total), desconto:r2(v.desconto), aliquota:r2(v.aliquota), iss:r2((r2(v.total) - r2(v.desconto)) * r2(v.aliquota) / 100), iss_retido:!!v.iss_retido,
+      competencia:envio.competencia || isoBR().slice(0, 7), criada_em:isoBR(), emitida_por:u.id, envio };
+    if (r.status === 202 || r.status === 200 || r.status === 201){
+      Object.assign(nota, { invoice_id:r.body.invoiceId || r.body.id, status:'processando', notaas_status:r.body.status || 'queued' });
+    } else {
+      Object.assign(nota, { status:r.status === 0 || r.status >= 500 ? 'erro_envio' : 'rejeitada', erro:{ codigo:String(r.body.code || r.status), mensagem:erroNotaas(r), detalhes:[] } });
+    }
+    await putDoc(`empresas/${escId}/ns_notas/${id}`, nota, u.id);
+    if (b.guardar_tomador && dig(tom.doc)) await putDoc(`empresas/${escId}/ns_tomadores/${dig(tom.doc)}`, { id:dig(tom.doc), doc:dig(tom.doc), nome:nota.tomador.nome, email:nota.tomador.email, telefone:nota.tomador.telefone, im:txt(tom.im, 20), endereco:tom.endereco || null, atualizado_em:isoBR() }, u.id);
+    return { ok:true, nota };
+  }
+
+  // as demais ações são sobre uma nota já feita
+  const path = `empresas/${escId}/ns_notas/${String(b.nota_id || '').replace(/[^\w-]/g, '')}`;
+  const n = b.nota_id ? await getDoc(path) : null;
+  if (!n) throw new Falha('Nota não encontrada.', 404);
+  const cli = await getDoc(`empresas/${escId}/ns_empresas/${n.cliente_id}`);
+  if (!cli) throw new Falha('A empresa desta nota não foi encontrada.', 404);
+  if (!n.invoice_id) throw new Falha('Esta nota não chegou à Notaas. Emita de novo.');
+  const chave = await chaveDo(escId, cli, u.id);
+
+  if (acao === 'status'){
+    const o = await atualizarNota(path, n, chave, u.id);
+    return { ok:true, nota:o };
+  }
+  if (acao === 'cancelar'){
+    if (n.status !== 'autorizada') throw new Falha('Só dá para cancelar nota autorizada.');
+    const motivo = txt(b.motivo, 255);
+    if (motivo.length < 15) throw new Falha('Escreva o motivo do cancelamento (pelo menos 15 letras).');
+    const cod = [1, 2, 9].includes(Number(b.codigo)) ? Number(b.codigo) : 1;
+    const r = await notaas('POST', '/cancelar', { chave, body:{ invoiceId:n.invoice_id, motivo, codigoMotivo:cod } });
+    if (r.status >= 300) throw new Falha('Não foi possível cancelar: ' + erroNotaas(r));
+    const o = { ...n, status:'cancelando', cancel:{ motivo, codigo:cod, pedido_em:isoBR(), por:u.id } };
+    await putDoc(path, o, u.id);
+    return { ok:true, nota:o };
+  }
+  if (acao === 'pdf' || acao === 'xml'){
+    const pronto = acao === 'pdf' ? n.pdf_url : b.cancelamento ? n.xml_cancel_url : n.xml_url;
+    if (pronto) return { ok:true, url:pronto };
+    const r = await notaas('GET', `/invoices/${encodeURIComponent(n.invoice_id)}/${acao}${acao === 'xml' && b.cancelamento ? '?type=cancel' : ''}`, { chave, redirect:'manual' });
+    const loc = r.headers && r.headers.get && r.headers.get('location');
+    if (loc) return { ok:true, url:loc };
+    if (r.status === 200){
+      // documento ao vivo (sem link do CDN): devolve o conteúdo
+      const conteudo = acao === 'xml' ? (typeof r.body === 'object' && r.body.error ? r.body.error : JSON.stringify(r.body)) : null;
+      if (acao === 'xml' && conteudo) return { ok:true, xml:conteudo };
+    }
+    if (r.status === 409) throw new Falha(acao === 'pdf' ? 'A nota ainda não foi autorizada: o PDF sai depois.' : 'O XML ainda não está pronto.');
+    throw new Falha(`Não foi possível baixar o ${acao.toUpperCase()} agora: ` + erroNotaas(r));
+  }
+  throw new Falha('Ação desconhecida.');
+}
+
+// consulta a situação na Notaas e grava
+export async function atualizarNota(path, n, chave, userId){
+  const r = await notaas('GET', `/invoices/${encodeURIComponent(n.invoice_id)}/status`, { chave });
+  if (r.status !== 200) throw new Falha('Não foi possível consultar a nota: ' + erroNotaas(r), 502);
+  const o = aplicarStatus(n, r.body || {});
+  await putDoc(path, o, userId);
+  return o;
+}
+
+// webhook da Notaas: não confia no conteúdo — só descobre a nota e consulta de novo com a chave dela
+export async function webhookNotaas(b = {}){
+  const inv = String((b.data || {}).invoiceId || b.invoiceId || '').replace(/[^\w-]/g, '');
+  if (!inv) return { ok:true, ignorado:true };
+  const rows = await sb('/rest/v1/docs?select=path,empresa_id,data&col=like.' + encodeURIComponent('empresas/*/ns_notas') + '&data->>invoice_id=eq.' + encodeURIComponent(inv) + '&limit=1');
+  const d = Array.isArray(rows) && rows[0]; if (!d) return { ok:true, ignorado:true };
+  const s = await getDoc(segredo(d.empresa_id, d.data.cliente_id));
+  if (!s || !s.key) return { ok:true, ignorado:true };
+  await atualizarNota(d.path, d.data, s.key, null);
+  return { ok:true };
+}

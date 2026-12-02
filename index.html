@@ -475,6 +475,7 @@ details.dsh-det summary{cursor:pointer;font-weight:600;color:#0A1630;padding:6px
 <!-- módulos de serviço: cada tipo de serviço em um arquivo próprio (ver MÓDULOS no código) -->
 <script src="modulos/servico/academia.js"></script>
 <script src="modulos/servico/protocolos.js"></script>
+<script src="modulos/servico/nfse.js"></script>
 <script src="modulos/industria/redes.js"></script>
 <script>
 /* ================== utilidades ================== */
@@ -525,7 +526,7 @@ function lsSave(){ if (S.demo) return; try { localStorage.setItem(LS, JSON.strin
 const MODULOS = {};
 function registrarModulo(m){ MODULOS[m.id] = m; Object.assign(ACT_PERM, m.perm || {}); Object.assign(ICON, m.icones || {}); }
 const ramoDe = e => !e ? 'comercio' : e.modulo === 'servico' ? 'servico' : e.modulo === 'industria' ? 'industria' : e.doc_tipo === 'cpf' ? 'comercio_pf' : 'comercio';
-const SERVICOS = [['academia','Academia'],['protocolos','Protocolos de serviços (escritório, despachante)']]; // tipos de serviço disponíveis (cada um com seu arquivo)
+const SERVICOS = [['academia','Academia'],['protocolos','Protocolos de serviços (escritório, despachante)'],['nfse','Emissor de NFS-e (escritório de contabilidade)']]; // tipos de serviço disponíveis (cada um com seu arquivo)
 const INDUSTRIAS = [['redes','Indústria (fábrica: produção, pedidos e NF-e)']]; // um sistema só para todas as indústrias (pedido do Lucas, 01/12/2026); id interno 'redes'
 const modServ = (e = emp()) => e && (e.modulo === 'servico' || e.modulo === 'industria') ? (MODULOS[e.servico] || null) : null;
 // chama um "gancho" do módulo de serviço da empresa (se houver); devolve o valor padrão se não houver
@@ -2349,11 +2350,12 @@ const PLANOS_PADRAO = [
   { id:'2caixas', nome:'2 Caixas', valor:129.99, caixas:2, doc:'cnpj', resumo:'NF-e e NFC-e, 2 caixas (PDV), estoque, compras e financeiro' },
   { id:'academia', nome:'Academia', valor:89.99, caixas:1, doc:'academia', resumo:'Alunos, check-in, mensalidades, avisos no WhatsApp, financeiro e relatórios' },
   { id:'protocolos', nome:'Protocolos', valor:89.99, caixas:1, doc:'protocolos', resumo:'Ordens de serviço, protocolo com acompanhamento on-line, prazos e documentos' },
-  { id:'industria', nome:'Indústria', valor:119.99, caixas:1, doc:'industria', resumo:'NF-e e NFC-e, pedidos, ordens de produção, fichas técnicas, estoque e financeiro' }];
+  { id:'industria', nome:'Indústria', valor:119.99, caixas:1, doc:'industria', resumo:'NF-e e NFC-e, pedidos, ordens de produção, fichas técnicas, estoque e financeiro' },
+  { id:'nfse', nome:'Emissor de NFS-e', valor:159.90, caixas:1, doc:'nfse', resumo:'NFS-e do Padrão Nacional de até 10 empresas clientes, por procuração ou certificado A1' }];
 const planos = () => S.planos || PLANOS_PADRAO;
 const planosDoc = doc => planos().filter(p => p.doc === doc);
 // grupo de planos: academia (com CPF ou CNPJ, preço único — pedido do Lucas, 26/11/2026) ou, nos outros ramos, CPF / CNPJ
-const grupoPlano = (modulo, servico, tipo) => modulo === 'industria' ? 'industria' : modulo === 'servico' && ['academia', 'protocolos'].includes(servico) ? servico : tipo === 'cpf' ? 'cpf' : 'cnpj';
+const grupoPlano = (modulo, servico, tipo) => modulo === 'industria' ? 'industria' : modulo === 'servico' && ['academia', 'protocolos', 'nfse'].includes(servico) ? servico : tipo === 'cpf' ? 'cpf' : 'cnpj';
 const docEmp = e => grupoPlano((e || {}).modulo, (e || {}).servico, (e || {}).doc_tipo);
 const planoAtual = (e = emp()) => { const p = planos().find(x => x.id === ((e || {}).plano || {}).id); return p && p.doc === docEmp(e) ? p : null; };
 // escolha do plano (cadastro da empresa e quadro Plano): cartões clicáveis
@@ -2870,7 +2872,7 @@ function sitNotaone(e){
 // valor da mensalidade do NotaOne: o valor especial combinado (Painel) vence o do plano
 const mensEsp = e => { const v = num(((e || {}).mensalidade_especial || {}).valor); return v > 0 ? v : 0; };
 const valorMensEmp = e => mensEsp(e) || num(((e || {}).plano || {}).valor);
-const RAMO_NOME = e => e.modulo === 'servico' ? (e.servico === 'protocolos' ? 'Protocolos' : 'Academia') : e.modulo === 'industria' ? 'Indústria' : e.doc_tipo === 'cpf' ? 'Comércio PF' : 'Comércio';
+const RAMO_NOME = e => e.modulo === 'servico' ? (e.servico === 'protocolos' ? 'Protocolos' : e.servico === 'nfse' ? 'NFS-e' : 'Academia') : e.modulo === 'industria' ? 'Indústria' : e.doc_tipo === 'cpf' ? 'Comércio PF' : 'Comércio';
 const nomeEmp = e => e.fantasia || e.razao || '(sem nome)';
 async function admCarregar(forcar){
   if (S.admCarregando || (!forcar && S.adm && Date.now() - S.adm.em < 60e3)) return;
@@ -2927,12 +2929,12 @@ function vAdmin(){
     <div class="dsh-card"><h3>Precisa de atenção</h3><div class="sub">${alertas.length ? alertas.length + ' aviso(s)' : 'Tudo certo com os clientes'}</div>${alertas.length ? alertas.slice(0, 12).map(x => `<div class="dsh-row"><div class="n"><b>${esc(nomeEmp(x.e))}</b><span style="color:${x.cor}">${esc(x.txt)}</span></div>${x.baixa ? `<button class="btn sm" data-act="admBaixa" data-id="${esc(x.e.id)}">Dar baixa</button>` : zap(x.e)}<button class="btn sm" data-act="admAbrir" data-id="${esc(x.e.id)}">Abrir</button></div>`).join('') : dVazio('Nenhum aviso. 👍')}</div></div>
   <div class="card"><div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><h3 style="margin:0;flex:1">Todas as empresas (${lista.length})</h3><span class="small">mensalidades desta lista: <b style="font-size:15px;color:var(--text,#0A1630)">${brl(r2(lista.filter(e => e.plano && e.plano.id && !e.sem_mensalidade).reduce((a, e) => a + valorMensEmp(e), 0)))}/mês</b></span><button class="btn sm" data-act="admPlanilha">Baixar planilha</button></div><div style="height:8px"></div>
     <div class="row" style="margin-bottom:8px"><input id="admBusca" placeholder="Buscar por nome, CNPJ/CPF, e-mail ou cidade" value="${esc(S.admBusca || '')}">
-      <select id="admRamo"><option value="">Todos os ramos</option>${['Comércio','Comércio PF','Indústria','Academia','Protocolos'].map(r => `<option ${fr === r ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
+      <select id="admRamo"><option value="">Todos os ramos</option>${['Comércio','Comércio PF','Indústria','Academia','Protocolos','NFS-e'].map(r => `<option ${fr === r ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
     ${lista.length ? `<div class="fin-lista">${lista.slice(0, S.admLim || 50).map(e => `<div class="fin-l nt-l">
       <div class="fin-v">${e.ultima_atividade ? dataBR(e.ultima_atividade).slice(0, 5) : '—'}<small>último uso</small></div>
       <div class="fin-d"><b>${esc(nomeEmp(e))} <span class="tag">${RAMO_NOME(e)}</span>${e.ambiente === 'producao' ? ' <span class="tag g">produção</span>' : ''}</b>
         <span>${esc(fmtDoc(e.cnpj || e.cpf || ''))}${e.municipio ? ' · ' + esc(e.municipio) + (e.uf ? '/' + esc(e.uf) : '') : ''}${e.dono_email ? ' · ' + esc(e.dono_email) : ''} · desde ${e.criado_em ? dataBR(e.criado_em) : '—'}<br>
-        ${e.plano && e.plano.id ? esc(e.plano.nome) + ' ' + brl(e.plano.valor) + (mensEsp(e) ? ` → especial ${brl(mensEsp(e))}` : '') : 'sem plano'} · ${e.modulo === 'servico' && e.servico === 'protocolos' ? `${num(e.protocolos_abertos)} protocolo(s) em aberto · ${num(e.protocolos_mes)} aberto(s) no mês` : e.modulo === 'servico' ? `${num(e.alunos)} aluno(s) · ${brl(num(e.mensalidades_mes))} em mensalidades no mês` : `${num(e.vendas_mes)} venda(s) · ${brl(num(e.fat_mes))} no mês · ${num(e.notas_prod_mes)} nota(s) em produção`}</span></div>
+        ${e.plano && e.plano.id ? esc(e.plano.nome) + ' ' + brl(e.plano.valor) + (mensEsp(e) ? ` → especial ${brl(mensEsp(e))}` : '') : 'sem plano'} · ${e.modulo === 'servico' && e.servico === 'protocolos' ? `${num(e.protocolos_abertos)} protocolo(s) em aberto · ${num(e.protocolos_mes)} aberto(s) no mês` : e.modulo === 'servico' && e.servico === 'nfse' ? 'Emissor de NFS-e' : e.modulo === 'servico' ? `${num(e.alunos)} aluno(s) · ${brl(num(e.mensalidades_mes))} em mensalidades no mês` : `${num(e.vendas_mes)} venda(s) · ${brl(num(e.fat_mes))} no mês · ${num(e.notas_prod_mes)} nota(s) em produção`}</span></div>
       <div class="fin-r"><div style="text-align:right;min-width:118px"><b style="font-family:'Space Grotesk',Inter,sans-serif;font-size:17px;white-space:nowrap">${valMens(e)}</b><div style="margin-top:2px">${sitMens(e)}</div>${sitNotaone(e).venc ? `<div class="small">${sitNotaone(e).k === 'atrasada' ? 'venceu' : 'vence'} ${dataBR(sitNotaone(e).venc)}</div>` : ''}</div>${precisaGerarAsaas(e) ? `<button class="btn sm" style="background:#C6F432;border-color:#C6F432;color:#0A1630;font-weight:700" data-act="admGerar" data-id="${esc(e.id)}" title="Cria a assinatura no Asaas e a 1ª mensalidade (boleto/PIX) no vencimento acima">Gerar cobrança</button>` : ''}${linkCobranca(e) ? `<a class="btn sm" target="_blank" rel="noopener" href="${esc(linkCobranca(e))}" title="Página da mensalidade no Asaas: boleto, PIX e cartão">Ver boleto</a>${zapCob(e)}` : ''}${e.plano && e.plano.id && !e.sem_mensalidade ? `<button class="btn sm" data-act="admValor" data-id="${esc(e.id)}" title="Editar o valor da mensalidade">Editar valor</button><button class="btn sm" data-act="admBaixa" data-id="${esc(e.id)}">Dar baixa</button>` : ''}${zap(e)}<button class="btn sm pri" data-act="admAbrir" data-id="${esc(e.id)}">Abrir</button></div></div>`).join('')}</div>
       ${lista.length > (S.admLim || 50) ? '<div class="actions"><button class="btn" data-act="admMais">Mostrar mais</button></div>' : ''}` : '<p class="empty">Nenhuma empresa encontrada.</p>'}</div>
   <p class="small">"Abrir" mostra o sistema da empresa como o cliente vê, para dar suporte — somente leitura. Avise nos termos de uso que o suporte pode acessar os dados para ajudar o cliente.</p>`;
@@ -3011,12 +3013,13 @@ async function salvarValorNotaone(id, t, voltar){
    O administrador abre o sistema de qualquer ramo com uma empresa de exemplo e usa tudo como um cliente.
    Os dados ficam só na memória desta aba (db = null, local = exemplo): nada vai para o banco, a SEFAZ,
    o Storage ou o Asaas (api() recusa; a emissão é simulada como autorizada). Ao sair, volta tudo como estava. */
-const DEMO_RAMOS = [['comercio','Comércio (emite nota)'],['comercio_pf','Comércio PF (sem nota)'],['redes','Indústria'],['academia','Academia'],['protocolos','Protocolos de serviços']];
+const DEMO_RAMOS = [['comercio','Comércio (emite nota)'],['comercio_pf','Comércio PF (sem nota)'],['redes','Indústria'],['academia','Academia'],['protocolos','Protocolos de serviços'],['nfse','Emissor de NFS-e']];
 function demoDados(r){
   const hoje = isoNow().slice(0, 10), dh = (d, h = '10:00') => diaMais(hoje, d) + 'T' + h + ':00-03:00', L = {}, E = 'DEMO';
   const add = (col, o) => { const c = col === 'empresas' ? 'empresas' : `empresas/${E}/${col}`; (L[c] = L[c] || {})[o.id] = o; };
   const base = { id:E, telefone:'(86) 98193-1921', email:'teste@notaone.com.br', logradouro:'Rua Santo Antônio', numero:'120', bairro:'Centro', municipio:'Campo Maior', uf:'PI', cep:'64280000', ibge:'2202208', ambiente:'homologacao', limite_caixas:1, limite_funcionarios:2, criado_em:dh(-40) };
   if (r === 'academia') add('empresas', { ...base, cnpj:'12345678000195', razao:'ACADEMIA EXEMPLO LTDA', fantasia:'Academia Exemplo', modulo:'servico', servico:'academia', plano:{ id:'academia', nome:'Academia', valor:89.99, caixas:1 } });
+  else if (r === 'nfse') add('empresas', { ...base, cnpj:'12345678000195', razao:'CONTABILIDADE EXEMPLO LTDA', fantasia:'Contabilidade Exemplo', modulo:'servico', servico:'nfse', plano:{ id:'nfse', nome:'Emissor de NFS-e', valor:159.90, caixas:1 } });
   else if (r === 'protocolos') add('empresas', { ...base, cnpj:'12345678000195', razao:'ESCRITÓRIO EXEMPLO LTDA', fantasia:'Escritório Exemplo', modulo:'servico', servico:'protocolos', plano:{ id:'protocolos', nome:'Protocolos', valor:89.99, caixas:1 } });
   else if (r === 'redes') add('empresas', { ...base, cnpj:'12345678000195', ie:'194567890', razao:'INDÚSTRIA EXEMPLO LTDA', fantasia:'Indústria Exemplo', regime:'1', modulo:'industria', servico:'redes', serie_nfce:'1', prox_nfce:1, serie_nfe:'1', prox_nfe:1, plano:{ id:'industria', nome:'Indústria', valor:119.99, caixas:1 } });
   else if (r === 'comercio_pf') add('empresas', { ...base, doc_tipo:'cpf', cpf:'52998224725', cnpj:'', razao:'JOSÉ EXEMPLO', fantasia:'Loja Exemplo', modulo:'comercio', prox_venda:6, plano:{ id:'cpf', nome:'Pessoa Física', valor:49.99, caixas:1 } });
@@ -3055,6 +3058,7 @@ function demoDados(r){
     pr('t5', 5, '', 'Raimundo Nonato Silva', '52998224725', 'Abertura de MEI', 'nova', dh(0, '09:30'), diaMais(hoje, 5), [H('nova', 'Demanda criada.', dh(0, '09:30'))]);
   }
   L.config = { empresaAtual:E };
+  if (r === 'nfse' && MODULOS.nfse && MODULOS.nfse.demoDados) MODULOS.nfse.demoDados(add, dh); // exemplo do Emissor de NFS-e vem do arquivo do módulo
   if (r === 'redes' && MODULOS.redes && MODULOS.redes.demoDados) MODULOS.redes.demoDados(add, dh); // exemplo da indústria vem do arquivo do módulo
   return L;
 }

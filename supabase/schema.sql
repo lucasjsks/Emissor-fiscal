@@ -81,6 +81,8 @@ language sql stable security definer set search_path = public as $$
     -- módulo Indústria de redes: a equipe lança pedidos e mexe na produção; fichas técnicas e prestadores só gerente/dono
     when split_part(p_col, '/', 3) in ('in_pedidos','in_ops') then public.meu_papel(p_empresa) is not null
     when split_part(p_col, '/', 3) in ('in_fichas','in_prestadores') then coalesce(public.meu_papel(p_empresa) in ('dono','gerente'), false)
+    -- módulo Emissor de NFS-e: a equipe guarda tomadores; empresas clientes (ns_empresas) e notas (ns_notas) só o servidor grava (api/_nfse.js)
+    when split_part(p_col, '/', 3) = 'ns_tomadores' then public.meu_papel(p_empresa) is not null
     else false
   end
 $$;
@@ -94,7 +96,7 @@ language sql stable security definer set search_path = public as $$
     -- empresa com notas não pode ser apagada (guarda fiscal obrigatória)
     when p_col = 'empresas' then coalesce(public.meu_papel(p_empresa) = 'dono', false)
       and not exists (select 1 from public.docs d where d.col = 'empresas/' || p_empresa || '/notas')
-    when split_part(p_col, '/', 3) in ('produtos','perfis','clientes','caixas','fornecedores','compras_xml','financeiro','ac_alunos','ac_planos','ac_mensalidades','ac_checkins','pr_protocolos','pr_servicos','in_pedidos','in_ops','in_fichas','in_prestadores') then coalesce(public.meu_papel(p_empresa) in ('dono','gerente'), false)
+    when split_part(p_col, '/', 3) in ('produtos','perfis','clientes','caixas','fornecedores','compras_xml','financeiro','ac_alunos','ac_planos','ac_mensalidades','ac_checkins','pr_protocolos','pr_servicos','in_pedidos','in_ops','in_fichas','in_prestadores','ns_tomadores') then coalesce(public.meu_papel(p_empresa) in ('dono','gerente'), false)
     else false
   end
 $$;
@@ -397,7 +399,7 @@ language plpgsql security definer set search_path = public as $$
 declare n int;
 begin
   if current_user in ('authenticated', 'anon') and not public.eh_admin() then raise exception 'Sem permissão.'; end if;
-  if p_ramo not in ('comercio', 'academia', 'protocolos', 'redes') then raise exception 'Ramo inválido: use comercio, redes, academia ou protocolos.'; end if;
+  if p_ramo not in ('comercio', 'academia', 'protocolos', 'redes', 'nfse') then raise exception 'Ramo inválido: use comercio, redes, academia, protocolos ou nfse.'; end if;
   update public.docs set data = (data - 'modulo' - 'servico') || case when p_ramo = 'comercio' then '{"modulo":"comercio"}'::jsonb
       when p_ramo = 'redes' then '{"modulo":"industria","servico":"redes"}'::jsonb else jsonb_build_object('modulo', 'servico', 'servico', p_ramo) end
    where col = 'empresas' and public.doc_empresa(data) = regexp_replace(p_doc, '\D', '', 'g');
@@ -421,6 +423,38 @@ begin
   return 'Limite de caixas atualizado para ' || p_limite;
 end $$;
 revoke execute on function public.definir_limite_caixas(text, int) from public, anon;
+
+-- EMISSOR DE NFS-e (escritório de contabilidade; pedido do Lucas, 02/12/2026): ambiente, certificado do escritório e limite de
+-- empresas clientes só o servidor grava (api/_nfse.js). Suporte aumenta o limite (padrão 10):
+--   select public.definir_limite_nfse('CNPJ ou CPF do escritório', 15);
+create or replace function public.proteger_nfse() returns trigger
+language plpgsql as $$
+begin
+  if new.col <> 'empresas' or current_user not in ('authenticated', 'anon') then return new; end if;
+  if tg_op = 'UPDATE' then
+    new.data := (new.data - 'nfse_ambiente' - 'nfse_cert' - 'limite_nfse') || jsonb_strip_nulls(jsonb_build_object(
+      'nfse_ambiente', old.data->'nfse_ambiente', 'nfse_cert', old.data->'nfse_cert', 'limite_nfse', old.data->'limite_nfse'));
+  else
+    new.data := new.data - 'nfse_ambiente' - 'nfse_cert' - 'limite_nfse';
+  end if;
+  return new;
+end $$;
+drop trigger if exists proteger_nfse on public.docs;
+create trigger proteger_nfse before insert or update on public.docs
+  for each row execute function public.proteger_nfse();
+create or replace function public.definir_limite_nfse(p_doc text, p_limite int) returns text
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if current_user in ('authenticated', 'anon') and not public.eh_admin() then raise exception 'Sem permissão.'; end if;
+  if p_limite < 1 or p_limite > 500 then raise exception 'Limite inválido.'; end if;
+  update public.docs set data = jsonb_set(data, '{limite_nfse}', to_jsonb(p_limite), true)
+   where col = 'empresas' and public.doc_empresa(data) = regexp_replace(p_doc, '\D', '', 'g');
+  get diagnostics n = row_count;
+  if n = 0 then raise exception 'Nenhuma empresa com esse CNPJ/CPF.'; end if;
+  return 'Limite de empresas da NFS-e atualizado para ' || p_limite;
+end $$;
+revoke execute on function public.definir_limite_nfse(text, int) from public, anon;
 
 -- FUNCIONÁRIOS: o dono cria o acesso pelo sistema (api/equipe.js). Limite do plano em limite_funcionarios (padrão 2).
 -- A tela não muda o limite (gatilho abaixo); o suporte libera mais: select public.definir_limite_funcionarios('CNPJ ou CPF', 3);
