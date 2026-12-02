@@ -157,18 +157,50 @@ create policy membros_ler_proprio on public.membros for select to authenticated
   using (user_id = auth.uid());
 
 -- ---------- ações (chamadas pelo sistema) ----------
+-- ESCRITÓRIO DE NF-e (pedido do Lucas, 02/12/2026): conta de escritório de contabilidade que emite a NF-e de várias empresas clientes.
+-- O suporte libera no SQL Editor:  select public.definir_escritorio('email da conta', 15);   (15 = total de empresas na conta; 0 desliga)
+create table if not exists public.escritorios (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  limite int not null default 10,
+  criado_em timestamptz not null default now()
+);
+alter table public.escritorios enable row level security; -- sem políticas: só as funções abaixo leem/gravam
+create or replace function public.meu_escritorio() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('limite', e.limite, 'usadas', (select count(*) from public.membros m where m.user_id = auth.uid() and m.papel = 'dono'))
+    from public.escritorios e where e.user_id = auth.uid()
+$$;
+grant execute on function public.meu_escritorio() to authenticated;
+create or replace function public.definir_escritorio(p_email text, p_limite int) returns text
+language plpgsql security definer set search_path = public, auth as $$
+declare u uuid;
+begin
+  if current_user in ('authenticated', 'anon') and not public.eh_admin() then raise exception 'Sem permissão.'; end if;
+  select id into u from auth.users where lower(email) = lower(trim(p_email));
+  if u is null then raise exception 'Nenhuma conta com esse e-mail.'; end if;
+  if coalesce(p_limite, 0) <= 0 then delete from public.escritorios where user_id = u; return 'Escritório desligado: a conta volta a ter uma empresa só (as que já existem continuam).'; end if;
+  insert into public.escritorios (user_id, limite) values (u, p_limite) on conflict (user_id) do update set limite = excluded.limite;
+  return 'Escritório ligado: a conta pode ter até ' || p_limite || ' empresas.';
+end $$;
+revoke execute on function public.definir_escritorio(text, int) from public, anon;
+
 create or replace function public.criar_empresa(dados jsonb) returns text
 language plpgsql security definer set search_path = public as $$
-declare novo text := gen_random_uuid()::text;
+declare novo text := gen_random_uuid()::text; lim int; n int; extra jsonb := '{}'::jsonb;
 begin
   if auth.uid() is null then raise exception 'Faça login para cadastrar a empresa.'; end if;
-  -- cada conta pode ser dona de UMA empresa (o sistema é vendido por empresa)
+  -- cada conta pode ser dona de UMA empresa (o sistema é vendido por empresa), menos a conta de escritório (tabela escritorios)
   perform pg_advisory_xact_lock(hashtext('criar_empresa:' || auth.uid()::text));
-  if exists (select 1 from public.membros where user_id = auth.uid() and papel = 'dono') then
-    raise exception 'Sua conta já tem uma empresa cadastrada. Cada conta pode ter apenas uma empresa.';
+  select count(*) into n from public.membros where user_id = auth.uid() and papel = 'dono';
+  if n > 0 then
+    select limite into lim from public.escritorios where user_id = auth.uid();
+    if lim is null then raise exception 'Sua conta já tem uma empresa cadastrada. Cada conta pode ter apenas uma empresa.'; end if;
+    if n >= lim then raise exception 'Seu escritório chegou ao limite de % empresas. Fale com o suporte para aumentar.', lim; end if;
+    -- empresa cliente do escritório: emite NF-e (comércio, CNPJ) e não tem mensalidade própria (a cobrança é do escritório)
+    extra := jsonb_build_object('escritorio_de', auth.uid()::text, 'sem_mensalidade', true, 'modulo', 'comercio', 'doc_tipo', 'cnpj');
   end if;
   insert into public.docs (path, col, empresa_id, data)
-    values ('empresas/' || novo, 'empresas', novo, coalesce(dados, '{}'::jsonb) || jsonb_build_object('id', novo));
+    values ('empresas/' || novo, 'empresas', novo, (case when n > 0 then coalesce(dados, '{}'::jsonb) - 'servico' else coalesce(dados, '{}'::jsonb) end) || extra || jsonb_build_object('id', novo));
   insert into public.membros (empresa_id, user_id, papel) values (novo, auth.uid(), 'dono');
   return novo;
 end $$;
@@ -230,9 +262,9 @@ language plpgsql as $$
 begin
   if new.col <> 'empresas' or current_user not in ('authenticated', 'anon') then return new; end if;
   if tg_op = 'UPDATE' then
-    new.data := (new.data - 'assinatura' - 'plano' - 'sem_mensalidade' - 'liberar_tipo' - 'mensalidade_manual' - 'mensalidade_especial') || jsonb_strip_nulls(jsonb_build_object('assinatura', old.data->'assinatura', 'plano', old.data->'plano', 'sem_mensalidade', old.data->'sem_mensalidade', 'liberar_tipo', old.data->'liberar_tipo', 'mensalidade_manual', old.data->'mensalidade_manual', 'mensalidade_especial', old.data->'mensalidade_especial'));
+    new.data := (new.data - 'assinatura' - 'plano' - 'sem_mensalidade' - 'liberar_tipo' - 'mensalidade_manual' - 'mensalidade_especial' - 'escritorio_de') || jsonb_strip_nulls(jsonb_build_object('assinatura', old.data->'assinatura', 'plano', old.data->'plano', 'sem_mensalidade', old.data->'sem_mensalidade', 'liberar_tipo', old.data->'liberar_tipo', 'mensalidade_manual', old.data->'mensalidade_manual', 'mensalidade_especial', old.data->'mensalidade_especial', 'escritorio_de', old.data->'escritorio_de'));
   else
-    new.data := new.data - 'assinatura' - 'plano' - 'sem_mensalidade' - 'liberar_tipo' - 'mensalidade_manual' - 'mensalidade_especial';
+    new.data := new.data - 'assinatura' - 'plano' - 'sem_mensalidade' - 'liberar_tipo' - 'mensalidade_manual' - 'mensalidade_especial' - 'escritorio_de';
   end if;
   return new;
 end $$;
@@ -283,7 +315,7 @@ begin
     select jsonb_strip_nulls(jsonb_build_object(
       'id', e.empresa_id, 'fantasia', e.data->'fantasia', 'razao', e.data->'razao', 'cnpj', e.data->'cnpj', 'cpf', e.data->'cpf',
       'doc_tipo', e.data->'doc_tipo', 'modulo', e.data->'modulo', 'servico', e.data->'servico', 'plano', e.data->'plano',
-      'assinatura', ((e.data->'assinatura') - 'mensalidades') || jsonb_build_object('pagas', coalesce(jsonb_path_query_array(e.data->'assinatura'->'mensalidades', '$[*] ? (@.pago_em != null)'), '[]'::jsonb)), 'sem_mensalidade', e.data->'sem_mensalidade', 'mensalidade_manual', e.data->'mensalidade_manual', 'mensalidade_especial', e.data->'mensalidade_especial', 'ambiente', e.data->'ambiente',
+      'assinatura', ((e.data->'assinatura') - 'mensalidades') || jsonb_build_object('pagas', coalesce(jsonb_path_query_array(e.data->'assinatura'->'mensalidades', '$[*] ? (@.pago_em != null)'), '[]'::jsonb)), 'sem_mensalidade', e.data->'sem_mensalidade', 'mensalidade_manual', e.data->'mensalidade_manual', 'mensalidade_especial', e.data->'mensalidade_especial', 'ambiente', e.data->'ambiente', 'escritorio_de', e.data->'escritorio_de',
       'certificado', e.data->'certificado', 'telefone', e.data->'telefone', 'municipio', e.data->'municipio', 'uf', e.data->'uf',
       'funcionarios', case when jsonb_typeof(e.data->'funcionarios') = 'array' then jsonb_array_length(e.data->'funcionarios') else 0 end,
       'criado_em', dono.criado_em, 'dono_email', dono.email,

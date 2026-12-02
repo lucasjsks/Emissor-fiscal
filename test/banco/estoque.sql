@@ -245,3 +245,17 @@ insert into docs(path,col,empresa_id,data) values ('empresas/'||:'e'||'/ns_empre
 update docs set data = data || '{"nfse_ambiente":"producao","limite_nfse":99}' where path = 'empresas/'||:'e';
 select data->>'nfse_ambiente' as ambiente_nfse_nulo, data->>'limite_nfse' as limite_nfse_nulo from docs where path = 'empresas/'||:'e';
 reset role;
+
+-- Escritório de NF-e: conta comum não cria a 2ª empresa; com escritório liberado cria até o limite, já sem mensalidade e como comércio
+reset role; select pg_temp.como('11111111-1111-1111-1111-111111111111','dono@x.com'); set role authenticated;
+select public.meu_escritorio() as escritorio_nulo;
+select public.definir_escritorio('dono@x.com', 9); -- usuário comum não libera: falha
+reset role; select public.definir_escritorio('dono@x.com', 2) as liberado;
+select pg_temp.como('11111111-1111-1111-1111-111111111111','dono@x.com'); set role authenticated;
+select public.meu_escritorio() as escritorio_limite_2_usadas_1;
+select public.criar_empresa('{"razao":"CLIENTE UM","cnpj":"45678912000134","modulo":"servico","servico":"academia","sem_mensalidade":false}') as ec \gset
+select data->>'escritorio_de' as escritorio_de_dono, data->>'sem_mensalidade' as sem_mensalidade_true, data->>'modulo' as modulo_comercio, data->>'servico' as servico_nulo from docs where path = 'empresas/'||:'ec';
+update docs set data = data || '{"escritorio_de":"x","sem_mensalidade":false}' where path = 'empresas/'||:'ec';
+select data->>'escritorio_de' as escritorio_de_mantido, data->>'sem_mensalidade' as sem_mensalidade_mantida from docs where path = 'empresas/'||:'ec';
+select public.criar_empresa('{"razao":"CLIENTE DOIS","cnpj":"12345678000195"}'); -- passou do limite de 2: falha
+reset role;
