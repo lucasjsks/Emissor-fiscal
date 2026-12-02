@@ -227,15 +227,43 @@ let CJ = null;
 $('#cj').addEventListener('input', e => { const d = dig(e.target.value).slice(0, 14); e.target.value = d.length === 14 ? fmtCnpj(d) : d; });
 $('#cj').addEventListener('keydown', e => { if (e.key === 'Enter') consultarCnpj(); });
 $('#cjBt').addEventListener('click', consultarCnpj);
+// a BrasilAPI às vezes fica fora do ar ou limita consultas seguidas: tenta de novo e passa para outras bases públicas
+// (pedido do Lucas, 02/12/2026). minhareceita.org devolve no mesmo formato; publica.cnpj.ws é convertido.
+async function pegaJson(url, ms = 9000){
+  const ab = new AbortController(), t = setTimeout(() => ab.abort(), ms);
+  try { const r = await fetch(url, { signal:ab.signal }); if (r.status === 404) return { naoExiste:true }; if (!r.ok) throw new Error('HTTP ' + r.status); return { j:await r.json() }; }
+  finally { clearTimeout(t); }
+}
+function deCnpjWs(w){
+  const e = w.estabelecimento || {}, s = w.simples || {}, sn = v => v == null ? null : /^s/i.test(v);
+  return { cnpj:e.cnpj, razao_social:w.razao_social, nome_fantasia:e.nome_fantasia, descricao_situacao_cadastral:e.situacao_cadastral, data_situacao_cadastral:e.data_situacao_cadastral,
+    descricao_motivo_situacao_cadastral:(e.motivo_situacao_cadastral || {}).descricao, descricao_identificador_matriz_filial:e.tipo, data_inicio_atividade:e.data_inicio_atividade,
+    opcao_pelo_simples:sn(s.simples), data_opcao_pelo_simples:s.data_opcao_simples, data_exclusao_do_simples:s.data_exclusao_simples,
+    opcao_pelo_mei:sn(s.mei), data_opcao_pelo_mei:s.data_opcao_mei, data_exclusao_do_mei:s.data_exclusao_mei,
+    natureza_juridica:(w.natureza_juridica || {}).descricao, porte:(w.porte || {}).descricao, capital_social:w.capital_social != null ? Number(w.capital_social) : null,
+    cnae_fiscal:(e.atividade_principal || {}).subclasse || (e.atividade_principal || {}).id, cnae_fiscal_descricao:(e.atividade_principal || {}).descricao,
+    cnaes_secundarios:(e.atividades_secundarias || []).map(x => ({ codigo:x.subclasse || x.id, descricao:x.descricao })),
+    qsa:(w.socios || []).map(x => ({ nome_socio:x.nome, qualificacao_socio:(x.qualificacao_socio || {}).descricao, data_entrada_sociedade:x.data_entrada })),
+    descricao_tipo_de_logradouro:e.tipo_logradouro, logradouro:e.logradouro, numero:e.numero, complemento:e.complemento, bairro:e.bairro,
+    municipio:(e.cidade || {}).nome, uf:(e.estado || {}).sigla, cep:e.cep, ddd_telefone_1:e.ddd1 && e.telefone1 ? e.ddd1 + e.telefone1 : '', email:e.email };
+}
+async function buscarCnpj(c, aviso){
+  const fontes = [['https://brasilapi.com.br/api/cnpj/v1/' + c, j => j], ['https://brasilapi.com.br/api/cnpj/v1/' + c, j => j],
+    ['https://minhareceita.org/' + c, j => j], ['https://publica.cnpj.ws/cnpj/' + c, deCnpjWs]];
+  let naoExiste = 0;
+  for (let i = 0; i < fontes.length; i++){
+    if (i) aviso('A consulta está demorando, tentando de novo…');
+    try { const r = await pegaJson(fontes[i][0]); if (r.naoExiste){ naoExiste++; if (naoExiste >= 2) break; continue; } return fontes[i][1](r.j); }
+    catch(_){ if (i === 0) await new Promise(ok => setTimeout(ok, 1200)); }
+  }
+  throw new Error(naoExiste >= 2 ? 'CNPJ não encontrado na Receita Federal.' : 'A Receita está demorando para responder agora. Tente de novo em 1 minuto.');
+}
 async function consultarCnpj(){
   const c = dig($('#cj').value), out = $('#cjRes');
   if (!cnpjValido(c)) return out.innerHTML = '<div class="msg err">CNPJ inválido. Confira os 14 números.</div>';
   out.innerHTML = '<div class="msg info">Consultando a Receita Federal…</div>'; $('#cjBt').disabled = true;
   try {
-    const r = await fetch('https://brasilapi.com.br/api/cnpj/v1/' + c);
-    if (r.status === 404) throw new Error('CNPJ não encontrado na Receita Federal.');
-    if (!r.ok) throw new Error('A consulta está indisponível agora. Tente de novo em alguns minutos.');
-    CJ = await r.json(); out.innerHTML = cnpjHtml(CJ);
+    CJ = await buscarCnpj(c, m => out.innerHTML = `<div class="msg info">${m}</div>`); out.innerHTML = cnpjHtml(CJ);
   } catch(e){ out.innerHTML = `<div class="msg err">${esc(e.message === 'Failed to fetch' ? 'Não foi possível consultar agora. Confira a internet e tente de novo.' : e.message)}</div>`; }
   $('#cjBt').disabled = false;
 }
