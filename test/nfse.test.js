@@ -192,3 +192,19 @@ test('nfse (tela): certificado, valores e mensagem', () => {
   assert.equal(rs('R$ 1.250,50'), 1250.5); assert.equal(rs(''), 0); assert.equal(rs('9.5'), 9.5);
   assert.match(msgNota({ cliente_id:'x', cliente_nome:'Padaria', numero:'12', valor:850, tomador:{ nome:'Maria Oliveira' }, pdf_url:'https://cdn/x.pdf' }), /Olá Maria! .*nº 12 de Padaria.*R\$ 850,00[\s\S]*https:\/\/cdn\/x\.pdf/);
 });
+test('nfse (tela): sugestões das tabelas oficiais (código do serviço, NBS, cIndOp, cClassTrib)', async () => {
+  const { filtrar, fmtNbs, itemDe } = mod._teste;
+  const src = readFileSync(new URL('../modulos/servico/nfse-tabelas.js', import.meta.url), 'utf8');
+  const T = JSON.parse(src.slice(src.indexOf('{'), src.lastIndexOf(';')));
+  assert.ok(T.ctn.length > 300 && T.a8.length > 1000 && T.indop.length > 10 && T.cclass.length > 10);
+  assert.equal(fmtNbs('115021000'), '1.1502.10.00'); assert.equal(itemDe('171401'), '17.14');
+  assert.ok(filtrar(T.ctn, 'advoc').some(([c]) => c === '171401'), 'busca pelo nome, sem acento');
+  assert.deepEqual(filtrar(T.ctn, '17.14')[0][0], '171401', 'busca pelo código com pontos');
+  // toda linha do Anexo VIII tem item, NBS, cIndOp e cClassTrib válidos
+  // com o código do serviço escolhido, NBS/cIndOp/cClassTrib só mostram o que o Anexo VIII permite para ele
+  const campos = { nsePCod:'010101', nsePNbs:'' }; ctx.val = id => campos[id] || ''; mod._teste.usarTabelas(T);
+  const nbs = mod._teste.opcoes('nsePNbs', ''); assert.ok(nbs.length && nbs.every(([n]) => T.a8.some(r => r[0] === '01.01' && r[1] === n)));
+  campos.nsePNbs = '1.1502.10.00'; assert.equal(mod._teste.opcoes('nsePIndOp', '').map(x => x[0]).join(), '100301');
+  assert.ok(mod._teste.opcoes('nsePClass', '').some(x => x[0] === '000001'));
+  for (const [item, nbs, ind, cl] of T.a8){ assert.match(item, /^\d\d\.\d\d(\.\d\d)?$/); assert.match(nbs, /^\d\.\d{4}\.\d\d\.\d\d$/); assert.match(ind, /^\d{6}$/); assert.match(cl, /^\d{6}$/); }
+});
