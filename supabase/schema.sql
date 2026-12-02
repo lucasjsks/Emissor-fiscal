@@ -293,6 +293,13 @@ begin
       'alunos', (select count(*) from public.docs x where x.col = e.path || '/ac_alunos' and coalesce(x.data->>'inativo', 'false') <> 'true'),
       'protocolos_abertos', (select count(*) from public.docs x where x.col = e.path || '/pr_protocolos' and coalesce(x.data->>'etapa', '') not in ('concluido', 'cancelado')),
       'protocolos_mes', (select count(*) from public.docs x where x.col = e.path || '/pr_protocolos' and x.data->>'criado_em' >= ini),
+      -- Emissor de NFS-e: empresas clientes ativas, notas autorizadas no mês (todas e só produção = o que conta na Notaas) e valor
+      'nfse_ambiente', e.data->'nfse_ambiente', 'nfse_cert', e.data->'nfse_cert', 'limite_nfse', e.data->'limite_nfse',
+      'nfse_clientes', (select count(*) from public.docs x where x.col = e.path || '/ns_empresas' and coalesce(x.data->>'ativo', 'true') <> 'false'),
+      'nfse_mes', (select count(*) from public.docs x where x.col = e.path || '/ns_notas' and x.data->>'status' in ('autorizada','cancelada') and x.data->>'criada_em' >= ini),
+      'nfse_prod_mes', (select count(*) from public.docs x where x.col = e.path || '/ns_notas' and x.data->>'status' in ('autorizada','cancelada') and x.data->>'ambiente' = 'producao' and x.data->>'criada_em' >= ini),
+      'nfse_valor_mes', (select coalesce(sum((x.data->>'valor')::numeric), 0) from public.docs x where x.col = e.path || '/ns_notas' and x.data->>'status' = 'autorizada' and x.data->>'criada_em' >= ini),
+      'nfse_problemas', (select count(*) from public.docs x where x.col = e.path || '/ns_notas' and x.data->>'status' in ('rejeitada','erro_envio') and x.data->>'criada_em' >= d7),
       'mensalidades_mes', (select coalesce(sum((x.data->>'valor')::numeric), 0) from public.docs x where x.col = e.path || '/ac_mensalidades'
                              and coalesce(x.data->>'estornada', 'false') <> 'true' and x.data->>'pago_em' >= ini)
     )) as x
