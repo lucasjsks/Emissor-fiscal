@@ -53,6 +53,14 @@ main{padding:0 0 70px}
 .parc{background:#0A1630;color:#fff;border-radius:24px;padding:34px;margin-top:24px;display:flex;gap:24px;align-items:center;flex-wrap:wrap}
 .parc h2{margin:0 0 8px;font-size:30px}.parc p{margin:0;color:#D5DCEB;font-size:17px;line-height:1.55}.parc>div{flex:1 1 420px}
 .breve .ic{background:#E9EDF4;color:#6A7690}.breve .sel{float:right;background:#C6F432;color:#0A1630;font-weight:800;font-size:12px;letter-spacing:1px;border-radius:999px;padding:5px 12px}.breve .sub{margin-bottom:0}
+/* grade de ferramentas (pedido do Lucas, 02/12/2026): cada ferramenta nova entra como um cartão aqui */
+.ferr{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:22px;margin-top:-40px;position:relative}
+.fc{background:#fff;border:1.5px solid #E1E6EF;border-radius:20px;padding:26px;display:flex;flex-direction:column;align-items:flex-start;gap:10px;box-shadow:0 18px 44px rgba(10,22,48,.06)}
+.fc h3{margin:0;font-size:21px;letter-spacing:-.3px;line-height:1.25}.fc p{margin:0 0 6px;color:#2E3B57;font-size:15.5px;line-height:1.55;flex:1}
+.fc .bt{padding:10px 20px;min-height:0;font-size:14px}.fc .sel{background:#C6F432;color:#0A1630;font-weight:800;font-size:11px;letter-spacing:1px;border-radius:999px;padding:4px 10px}
+.fc.breve h3,.fc.breve p{color:#6A7690}
+.tool{display:none;padding-top:24px}.tool.on{display:block}.tool .card{margin-top:0}
+.volta{display:inline-flex;align-items:center;gap:6px;margin:0 0 14px;font-weight:700;text-decoration:none;font-size:15px}
 footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{color:#fff}
 @media (max-width:640px){.hero h1{font-size:38px}nav .lk{display:none}.card{padding:22px}.it{flex-wrap:wrap;row-gap:2px}.it .d{order:5;flex:1 1 100%;white-space:normal}.it .n{flex:1 1 auto}.it .v{min-width:0}}
 </style>
@@ -76,13 +84,13 @@ footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{c
 
 <main><div class="wrap">
 
-<section class="card breve" id="tarefas">
-<div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4M16 2v4M8 11l2 2 4-4M8 17h8"/></svg></div>
-<span class="sel">EM BREVE</span>
-<h2 class="g">Controle de tarefas e obrigações acessórias</h2>
-<p class="sub">Gerencie as tarefas do escritório e as obrigações acessórias de cada cliente em um só lugar. Acompanhe responsáveis, prazos e entregas com muito mais organização.</p>
+<section class="ferr" id="ferramentas">
+<div class="fc"><h3 class="g">XML da NF-e → PDF (DANFE)</h3><p>Transforme os XMLs de NF-e e NFC-e em DANFE no modelo oficial, um por um ou vários de uma vez.</p><a class="bt esc" href="#xml">Abrir ferramenta</a></div>
+<div class="fc"><h3 class="g">Conferir chave de acesso</h3><p>Valide os 44 números da chave e veja estado, mês, CNPJ do emitente, modelo, série e número.</p><a class="bt esc" href="#chave">Abrir ferramenta</a></div>
+<div class="fc breve"><span class="sel">EM BREVE</span><h3 class="g">Tarefas e obrigações acessórias</h3><p>Controle as tarefas do escritório e as obrigações de cada cliente, com responsáveis, prazos e entregas.</p><button class="bt esc" disabled>Em breve</button></div>
 </section>
 
+<div class="tool" id="t-xml"><a class="volta" href="#ferramentas">← Todas as ferramentas</a>
 <section class="card" id="xml">
 <div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 13h6M9 17h4"/></svg></div>
 <h2 class="g">XML da NF-e → PDF (DANFE)</h2>
@@ -97,7 +105,9 @@ footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{c
 <div id="lista" class="lista"></div>
 <div id="tot" class="tot" hidden></div>
 </section>
+</div>
 
+<div class="tool" id="t-chave"><a class="volta" href="#ferramentas">← Todas as ferramentas</a>
 <section class="card" id="chave">
 <div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12 20 3M17 6l3 3M15 8l2 2"/></svg></div>
 <h2 class="g">Conferir chave de acesso</h2>
@@ -105,6 +115,7 @@ footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{c
 <div class="chave"><input id="ch" inputmode="numeric" autocomplete="off" placeholder="0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000" aria-label="Chave de acesso"><button class="bt esc" id="chBt">Conferir</button></div>
 <div id="chRes" class="res"></div>
 </section>
+</div>
 
 <section class="parc">
 <div><h2 class="g">Seu cliente emitindo nota pelo NotaOne</h2>
@@ -119,6 +130,14 @@ footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{c
 <script src="/site/danfe.js"></script>
 <script>
 const $ = s => document.querySelector(s);
+// mostra a grade de ferramentas ou só a ferramenta escolhida (#xml, #chave)
+function mostrarFerramenta(){
+  const h = location.hash.slice(1), t = document.getElementById('t-' + h);
+  document.querySelectorAll('.tool').forEach(x => x.classList.toggle('on', x === t));
+  $('#ferramentas').style.display = t ? 'none' : '';
+  if (t || h === 'ferramentas') setTimeout(() => (t || $('#ferramentas')).scrollIntoView({ behavior:'smooth', block:'start' }), 0);
+}
+addEventListener('hashchange', mostrarFerramenta); addEventListener('DOMContentLoaded', mostrarFerramenta);
 const brl = v => (Number(v) || 0).toLocaleString('pt-BR', { style:'currency', currency:'BRL' });
 let NOTAS = []; // { nome, D, erro }
 
