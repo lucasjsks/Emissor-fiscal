@@ -69,7 +69,7 @@ main{padding:0 0 70px}
 .volta{display:inline-flex;align-items:center;gap:6px;margin:0 0 14px;font-weight:700;text-decoration:none;font-size:15px}
 /* Consulta CNAE + Anexos do Simples */
 .cn-ex{margin:10px 0 0;font-size:14px;color:#4A5875;display:flex;gap:6px;flex-wrap:wrap;align-items:center}.cn-ex button{border:1px solid #D5DCE8;background:#F8FAFD;border-radius:999px;padding:4px 12px;font:inherit;font-size:13.5px;cursor:pointer;color:#0A1630}.cn-ex button:hover{border-color:#0A1630}
-.cn-n{color:#4A5875;font-size:14px;margin-bottom:8px}
+.cn-n{color:#4A5875;font-size:14px;margin-bottom:8px}.cn-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.cn-top .cn-n{margin:0}.cn-nova{padding:8px 16px;font-size:14px}.chave .bt.lim{margin-left:0}.bt[hidden]{display:none}
 .cn-i{border:1px solid #E6EAF1;border-radius:16px;padding:14px 16px;margin-top:10px}.cn-h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.cn-h b{font-size:16.5px}
 .cn-c{font-family:'Space Grotesk',sans-serif;font-weight:700;background:#0A1630;color:#C6F432;border-radius:8px;padding:2px 9px;font-size:14px;white-space:nowrap}
 .cn-t{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px}.cn-a{border-radius:999px;padding:4px 11px;font-weight:800;font-size:13px}
@@ -152,7 +152,7 @@ footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{c
 <div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6M11 8v6"/></svg></div>
 <h2 class="g">Consulta CNAE + Anexos do Simples Nacional</h2>
 <p class="sub">Digite a atividade (ex.: "cabeleireiro", "desenvolvimento de software", "restaurante") ou o código CNAE e veja o anexo provável do Simples, se há Fator R e se a atividade permite MEI.</p>
-<div class="chave"><input id="cn" autocomplete="off" placeholder="Atividade ou código CNAE" aria-label="Atividade ou CNAE"><button class="bt esc" id="cnBt">Consultar</button></div>
+<div class="chave"><input id="cn" autocomplete="off" placeholder="Atividade ou código CNAE" aria-label="Atividade ou CNAE"><button class="bt esc" id="cnBt">Consultar</button><button class="bt lim" id="cnLimpar" hidden>Limpar</button></div>
 <div class="cn-ex">Exemplos: <button data-q="cabeleireiro">cabeleireiro</button><button data-q="desenvolvimento de software">desenvolvimento de software</button><button data-q="restaurante">restaurante</button><button data-q="6920-6/01">6920-6/01</button><button data-q="academia">academia</button></div>
 <div id="cnRes" class="res"></div>
 <details class="cn-fr"><summary>O que é o Fator R?</summary><p>É a folha de salários dos últimos 12 meses (com pró-labore e encargos) dividida pela receita bruta dos últimos 12 meses. Se der <b>28% ou mais</b>, a atividade é tributada pelo <b>Anexo III</b> (a partir de 6%); se der menos, pelo <b>Anexo V</b> (a partir de 15,5%). Exemplo: receita de R$ 300 mil e folha de R$ 90 mil → 30% → Anexo III.</p></details>
@@ -392,7 +392,7 @@ const CN_AN = { I:['Anexo I','an1','Comércio · a partir de 4%'], II:['Anexo II
   R:['Anexo III ou V','anr','Depende do Fator R: III (6%) com folha ≥ 28% da receita; senão V (15,5%)'], X:['Vedado no Simples','anx','Esta atividade impede a opção pelo Simples Nacional'], N:['Não se aplica','ann','Não é atividade de empresa optante'], '?':['Confira','anq','Depende de como a atividade é exercida'] };
 function cnHtml(L, q){
   if (!L.length) return `<div class="msg info">Não achei atividades para "<b>${esc(q)}</b>". Tente outra palavra (ex.: "manicure", "loja de roupas", "consultoria") ou o código CNAE.</div>`;
-  return `<div class="cn-n">${L.length === 40 ? 'Mostrando as 40 primeiras — refine a busca para ver outras.' : L.length + ' atividade(s) encontrada(s)'}</div>` + L.map(([c, desc, a, nota]) => {
+  return `<div class="cn-top"><div class="cn-n">${L.length === 40 ? 'Mostrando as 40 primeiras — refine a busca para ver outras.' : L.length + ' atividade(s) encontrada(s)'}</div><button class="bt lim cn-nova">Nova pesquisa</button></div>` + L.map(([c, desc, a, nota]) => {
     const an = CN_AN[a] || CN_AN['?'], oc = CNS.mei[c] || [], mei = a === 'X' || a === 'N' ? false : oc.length > 0;
     return `<div class="cn-i"><div class="cn-h"><span class="cn-c">${fmtCnae(c)}</span><b>${esc(desc)}</b></div>
       <div class="cn-t"><span class="cn-a ${an[1]}" title="${esc(an[2])}">${an[0]}</span>${a === 'R' ? '<span class="cn-a anr2">Fator R</span>' : ''}<span class="cn-a ${mei ? 'mei' : 'nmei'}">${mei ? '✓ Permite MEI' : 'Não permite MEI'}</span></div>
@@ -402,11 +402,16 @@ function cnHtml(L, q){
 async function consultarCnae(q){
   q = (q ?? $('#cn').value).trim(); const out = $('#cnRes'); if (!q){ out.innerHTML = '<div class="msg info">Digite uma atividade ou um código CNAE.</div>'; return; }
   out.innerHTML = '<div class="msg info">Carregando a tabela…</div>';
+  $('#cnLimpar').hidden = false;
   try { await cnaeDados(); out.innerHTML = cnHtml(cnBuscar(q), q); } catch(err){ out.innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
 }
 addEventListener('DOMContentLoaded', () => {
   $('#cnBt').addEventListener('click', () => consultarCnae());
   $('#cn').addEventListener('keydown', ev => { if (ev.key === 'Enter') consultarCnae(); });
+  const limparCnae = () => { $('#cn').value = ''; $('#cnRes').innerHTML = ''; $('#cnLimpar').hidden = true; $('#cnae').scrollIntoView({ behavior:'smooth', block:'start' }); setTimeout(() => $('#cn').focus(), 300); };
+  $('#cnLimpar').addEventListener('click', limparCnae);
+  $('#cnRes').addEventListener('click', ev => { if (ev.target.closest('.cn-nova')) limparCnae(); });
+  $('#cn').addEventListener('input', () => { $('#cnLimpar').hidden = !$('#cn').value && !$('#cnRes').innerHTML; });
   document.querySelectorAll('.cn-ex button').forEach(b => b.addEventListener('click', () => { $('#cn').value = b.dataset.q; consultarCnae(b.dataset.q); }));
 });
 </script>
