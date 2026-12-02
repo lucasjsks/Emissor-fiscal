@@ -67,6 +67,17 @@ main{padding:0 0 70px}
 .cj-l{border:1px solid #E6EAF1;border-radius:14px;overflow:hidden}.cj-l div{padding:8px 14px;border-top:1px solid #EEF1F6;font-size:14.5px}.cj-l div:first-child{border-top:0}.cj-l small{color:#6A7690}
 .cj-ac{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
 .volta{display:inline-flex;align-items:center;gap:6px;margin:0 0 14px;font-weight:700;text-decoration:none;font-size:15px}
+/* Consulta CNAE + Anexos do Simples */
+.cn-ex{margin:10px 0 0;font-size:14px;color:#4A5875;display:flex;gap:6px;flex-wrap:wrap;align-items:center}.cn-ex button{border:1px solid #D5DCE8;background:#F8FAFD;border-radius:999px;padding:4px 12px;font:inherit;font-size:13.5px;cursor:pointer;color:#0A1630}.cn-ex button:hover{border-color:#0A1630}
+.cn-n{color:#4A5875;font-size:14px;margin-bottom:8px}
+.cn-i{border:1px solid #E6EAF1;border-radius:16px;padding:14px 16px;margin-top:10px}.cn-h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.cn-h b{font-size:16.5px}
+.cn-c{font-family:'Space Grotesk',sans-serif;font-weight:700;background:#0A1630;color:#C6F432;border-radius:8px;padding:2px 9px;font-size:14px;white-space:nowrap}
+.cn-t{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px}.cn-a{border-radius:999px;padding:4px 11px;font-weight:800;font-size:13px}
+.an1{background:#E3F0FF;color:#1D4F91}.an2{background:#EFE9FF;color:#5A3FC0}.an3{background:#E3F7EC;color:#0B5F43}.an4{background:#FFF1DC;color:#8A5A00}.anr{background:#FFF4DB;color:#8A5A00}.anr2{background:#0A1630;color:#C6F432}
+.anx{background:#FDE7E5;color:#A1271F}.ann,.anq{background:#EEF1F6;color:#4A5875}.mei{background:#DCFCE7;color:#166534}.nmei{background:#F3F4F6;color:#6A7690}
+.cn-d{color:#2E3B57;font-size:14.5px;line-height:1.5;margin-top:4px}
+.cn-fr{margin-top:18px;border:1px solid #E6EAF1;border-radius:14px;padding:12px 16px}.cn-fr summary{cursor:pointer;font-weight:700}.cn-fr p{margin:8px 0 0;color:#2E3B57;line-height:1.55}
+.cn-av{margin:14px 0 0;color:#6A7690;font-size:13.5px;line-height:1.5}
 footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{color:#fff}
 @media (max-width:640px){.hero h1{font-size:38px}nav .lk{display:none}.card{padding:22px}.it{flex-wrap:wrap;row-gap:2px}.it .d{order:5;flex:1 1 100%;white-space:normal}.it .n{flex:1 1 auto}.it .v{min-width:0}}
 </style>
@@ -94,6 +105,7 @@ footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{c
 <div class="fc"><span class="sel gratis">GRÁTIS</span><h3 class="g">XML da NF-e → PDF (DANFE)</h3><p>Transforme os XMLs de NF-e e NFC-e em DANFE no modelo oficial, um por um ou vários de uma vez.</p><a class="bt esc" href="#xml">Abrir ferramenta</a></div>
 <div class="fc"><span class="sel gratis">GRÁTIS</span><h3 class="g">Conferir chave de acesso</h3><p>Valide os 44 números da chave e veja estado, mês, CNPJ do emitente, modelo, série e número.</p><a class="bt esc" href="#chave">Abrir ferramenta</a></div>
 <div class="fc"><span class="sel gratis">GRÁTIS</span><h3 class="g">Consulta de CNPJ completa</h3><p>Situação cadastral, Simples Nacional e MEI, CNAE principal e secundários, sócios e endereço da empresa.</p><a class="bt esc" href="#cnpj">Abrir ferramenta</a></div>
+<div class="fc"><span class="sel gratis">GRÁTIS</span><h3 class="g">Consulta CNAE + Anexos do Simples Nacional</h3><p>Digite a atividade ou o código CNAE e veja o anexo provável do Simples, se há Fator R e se a atividade permite MEI.</p><a class="bt esc" href="#cnae">Abrir ferramenta</a></div>
 <div class="fc pago"><span class="sel">PAGO · R$ 159,90/mês</span><h3 class="g">Emissor de NFS-e para escritórios</h3><p>Emita a NFS-e do Padrão Nacional das suas empresas clientes num lugar só, com a procuração do escritório. Até 10 empresas no plano.</p><a class="bt esc" href="/site/cadastro?plano=nfse">Contratar</a></div>
 <div class="fc breve"><span class="sel">EM BREVE</span><h3 class="g">Tarefas e obrigações acessórias</h3><p>Controle as tarefas do escritório e as obrigações de cada cliente, com responsáveis, prazos e entregas.</p><button class="bt esc" disabled>Em breve</button></div>
 </section>
@@ -132,6 +144,19 @@ footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{c
 <p class="sub">Digite o CNPJ e veja os dados da Receita Federal: situação cadastral, se é do Simples Nacional ou MEI, atividades (CNAE), sócios e endereço.</p>
 <div class="chave"><input id="cj" inputmode="numeric" autocomplete="off" placeholder="00.000.000/0000-00" aria-label="CNPJ"><button class="bt esc" id="cjBt">Consultar</button></div>
 <div id="cjRes" class="res"></div>
+</section>
+</div>
+
+<div class="tool" id="t-cnae"><a class="volta" href="#ferramentas">← Todas as ferramentas</a>
+<section class="card" id="cnae">
+<div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6M11 8v6"/></svg></div>
+<h2 class="g">Consulta CNAE + Anexos do Simples Nacional</h2>
+<p class="sub">Digite a atividade (ex.: "cabeleireiro", "desenvolvimento de software", "restaurante") ou o código CNAE e veja o anexo provável do Simples, se há Fator R e se a atividade permite MEI.</p>
+<div class="chave"><input id="cn" autocomplete="off" placeholder="Atividade ou código CNAE" aria-label="Atividade ou CNAE"><button class="bt esc" id="cnBt">Consultar</button></div>
+<div class="cn-ex">Exemplos: <button data-q="cabeleireiro">cabeleireiro</button><button data-q="desenvolvimento de software">desenvolvimento de software</button><button data-q="restaurante">restaurante</button><button data-q="6920-6/01">6920-6/01</button><button data-q="academia">academia</button></div>
+<div id="cnRes" class="res"></div>
+<details class="cn-fr"><summary>O que é o Fator R?</summary><p>É a folha de salários dos últimos 12 meses (com pró-labore e encargos) dividida pela receita bruta dos últimos 12 meses. Se der <b>28% ou mais</b>, a atividade é tributada pelo <b>Anexo III</b> (a partir de 6%); se der menos, pelo <b>Anexo V</b> (a partir de 15,5%). Exemplo: receita de R$ 300 mil e folha de R$ 90 mil → 30% → Anexo III.</p></details>
+<p class="cn-av">O anexo mostrado é o <b>provável</b>, pelas regras da Lei Complementar 123/2006 (art. 17 e art. 18) — a lei não traz uma tabela oficial de CNAE por anexo e a atividade de fato exercida é o que vale. Confirme com o contador antes de abrir a empresa ou mudar o enquadramento. Ocupações do MEI: lista oficial do Portal do Empreendedor (Resolução CGSN 140/2018, Anexo XI).</p>
 </section>
 </div>
 
@@ -333,6 +358,57 @@ function conferir(){
 }
 $('#ch').addEventListener('input', e => { const d = dig(e.target.value).slice(0, 44); e.target.value = d.replace(/(\d{4})(?=\d)/g, '$1 '); });
 $('#ch').addEventListener('keydown', e => { if (e.key === 'Enter') conferir(); });
+// ---------- Consulta CNAE + Anexos do Simples Nacional (pedido do Lucas, 02/12/2026) ----------
+// Dados em /site/cnae-simples.js (gerado por scripts/gerar-cnae-simples.py), carregado só quando a ferramenta é usada.
+let CNS = null;
+function cnaeDados(){
+  if (CNS) return Promise.resolve(CNS);
+  if (window.CNAE_SIMPLES) return Promise.resolve(CNS = window.CNAE_SIMPLES);
+  return new Promise((ok, erro) => { const s = document.createElement('script'); s.src = '/site/cnae-simples.js';
+    s.onload = () => ok(CNS = window.CNAE_SIMPLES); s.onerror = () => erro(new Error('Não foi possível carregar a tabela. Atualize a página.')); document.head.appendChild(s); });
+}
+const semAc = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const fmtCnae = c => c.replace(/^(\d{4})(\d)(\d{2})$/, '$1-$2/$3');
+// sinônimos do dia a dia → palavras da descrição oficial
+const CN_SIN = { software:'programas de computador', sistema:'programas de computador', aplicativo:'programas de computador', app:'programas de computador', ti:'tecnologia da informacao',
+  salao:'cabeleireiros', beleza:'cabeleireiros', unha:'manicure', academia:'condicionamento fisico', 'personal':'condicionamento fisico', contador:'contabilidade', escritorio:'contabilidade',
+  advogado:'advocaticios', medico:'medica', dentista:'odontologica', psicologo:'psicologia', nutricionista:'nutricao', fisioterapeuta:'fisioterapia', veterinario:'veterinarios',
+  mecanico:'manutencao e reparacao mecanica de veiculos', oficina:'manutencao e reparacao mecanica', mercado:'minimercados', mercadinho:'minimercados', supermercado:'supermercados',
+  farmacia:'produtos farmaceuticos', drogaria:'produtos farmaceuticos', roupa:'vestuario', roupas:'vestuario', sapato:'calcados', padaria:'padaria', lanchonete:'lanchonetes', bar:'bares',
+  pizzaria:'restaurantes', hamburgueria:'lanchonetes', marketing:'publicidade', propaganda:'publicidade', engenheiro:'engenharia', arquiteto:'arquitetura', pedreiro:'obras de alvenaria',
+  eletricista:'eletrica', encanador:'hidraulica', motorista:'motorista', uber:'motorista', entregador:'entrega', motoboy:'entrega', loja:'comercio varejista', consultoria:'consultoria',
+  celular:'telefonia', celulares:'telefonia', petshop:'animais', pet:'animais', escola:'ensino', curso:'ensino', idiomas:'idiomas', ingles:'idiomas', fotografo:'fotografia', costureira:'confeccao' };
+function cnBuscar(q){
+  const d = String(q || '').replace(/\D/g, ''), D = CNS.cnae;
+  if (d.length >= 4 && /^[\d\s.\-\/]+$/.test(q.trim())) return D.filter(x => x[0].startsWith(d)).slice(0, 40);
+  const pal = semAc(q).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !['de','da','do','das','dos','para','com','sem','e'].includes(w));
+  if (!pal.length) return [];
+  const txt = x => semAc(x[1] + ' ' + (CNS.mei[x[0]] || []).join(' '));
+  const casa = (x, w) => { const t = txt(x), s = CN_SIN[w]; return t.includes(w) || (w.length > 4 && t.includes(w.slice(0, -1))) || (s && t.includes(s)); };
+  const L = D.map(x => ({ x, n:pal.filter(w => casa(x, w)).length, mei:!!CNS.mei[x[0]] })).filter(o => o.n === pal.length || (pal.length > 2 && o.n >= pal.length - 1));
+  return L.sort((a, b) => b.n - a.n || (semAc(a.x[1]).startsWith(pal[0]) ? -1 : 0) - (semAc(b.x[1]).startsWith(pal[0]) ? -1 : 0) || b.mei - a.mei).slice(0, 40).map(o => o.x);
+}
+const CN_AN = { I:['Anexo I','an1','Comércio · a partir de 4%'], II:['Anexo II','an2','Indústria · a partir de 4,5%'], III:['Anexo III','an3','Serviços · a partir de 6%'], IV:['Anexo IV','an4','Serviços · a partir de 4,5% + INSS patronal à parte'],
+  R:['Anexo III ou V','anr','Depende do Fator R: III (6%) com folha ≥ 28% da receita; senão V (15,5%)'], X:['Vedado no Simples','anx','Esta atividade impede a opção pelo Simples Nacional'], N:['Não se aplica','ann','Não é atividade de empresa optante'], '?':['Confira','anq','Depende de como a atividade é exercida'] };
+function cnHtml(L, q){
+  if (!L.length) return `<div class="msg info">Não achei atividades para "<b>${esc(q)}</b>". Tente outra palavra (ex.: "manicure", "loja de roupas", "consultoria") ou o código CNAE.</div>`;
+  return `<div class="cn-n">${L.length === 40 ? 'Mostrando as 40 primeiras — refine a busca para ver outras.' : L.length + ' atividade(s) encontrada(s)'}</div>` + L.map(([c, desc, a, nota]) => {
+    const an = CN_AN[a] || CN_AN['?'], oc = CNS.mei[c] || [], mei = a === 'X' || a === 'N' ? false : oc.length > 0;
+    return `<div class="cn-i"><div class="cn-h"><span class="cn-c">${fmtCnae(c)}</span><b>${esc(desc)}</b></div>
+      <div class="cn-t"><span class="cn-a ${an[1]}" title="${esc(an[2])}">${an[0]}</span>${a === 'R' ? '<span class="cn-a anr2">Fator R</span>' : ''}<span class="cn-a ${mei ? 'mei' : 'nmei'}">${mei ? '✓ Permite MEI' : 'Não permite MEI'}</span></div>
+      <div class="cn-d">${esc(an[2])}. ${esc(nota)}</div>
+      ${mei ? `<div class="cn-d"><b>Ocupações do MEI:</b> ${oc.map(o => esc(o.toLowerCase())).join(' · ')}</div>` : ''}</div>`; }).join('');
+}
+async function consultarCnae(q){
+  q = (q ?? $('#cn').value).trim(); const out = $('#cnRes'); if (!q){ out.innerHTML = '<div class="msg info">Digite uma atividade ou um código CNAE.</div>'; return; }
+  out.innerHTML = '<div class="msg info">Carregando a tabela…</div>';
+  try { await cnaeDados(); out.innerHTML = cnHtml(cnBuscar(q), q); } catch(err){ out.innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
+}
+addEventListener('DOMContentLoaded', () => {
+  $('#cnBt').addEventListener('click', () => consultarCnae());
+  $('#cn').addEventListener('keydown', ev => { if (ev.key === 'Enter') consultarCnae(); });
+  document.querySelectorAll('.cn-ex button').forEach(b => b.addEventListener('click', () => { $('#cn').value = b.dataset.q; consultarCnae(b.dataset.q); }));
+});
 </script>
 <!-- botão flutuante do WhatsApp, igual ao do sistema (pedido do Lucas, 01/12/2026) -->
 <style>
