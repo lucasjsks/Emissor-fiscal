@@ -265,24 +265,24 @@
   }
   function formEmpresa(c){
     const novo = !c; c = c || { regime:'1', padrao:{} }; const p = c.padrao || {};
-    openModal(`${mhead(novo ? 'Nova empresa cliente' : 'Editar · ' + esc(nomeCli(c)))}
-      <div class="row">${fld('nseDoc', 'CNPJ (ou CPF) *', c.doc ? fmtDoc(c.doc) : '', `inputmode="numeric" autocomplete="off" ${novo ? '' : 'disabled'}`)}${fld('nseIm', 'Inscrição municipal', c.im)}</div>
+    const al = p.aliquota !== '' && p.aliquota !== undefined ? String(p.aliquota).replace('.', ',') : '';
+    // formulário compacto (pedido do Lucas, 02/12/2026): 3 ou 4 campos por linha no computador
+    openModal(`${mhead(novo ? 'Nova empresa cliente' : 'Editar · ' + esc(nomeCli(c)))}<div class="ns-form">
+      <div class="ns-r3 ns-rdoc">${fld('nseDoc', 'CNPJ (ou CPF) *', c.doc ? fmtDoc(c.doc) : '', `inputmode="numeric" autocomplete="off" ${novo ? '' : 'disabled'}`)}${fld('nseIm', 'Inscrição municipal', c.im)}${sel('nseReg', 'Regime tributário *', c.regime || '1', Object.entries(REGIME))}</div>
       <div id="nseInfo" class="small"></div>
-      <div class="row">${fld('nseRazao', 'Razão social *', c.razao)}${fld('nseFant', 'Nome fantasia', c.fantasia)}</div>
-      <div class="row">${sel('nseReg', 'Regime tributário *', c.regime || '1', Object.entries(REGIME))}${fld('nseEmail', 'E-mail', c.email, 'type="email"')}</div>
-      <div class="row">${fld('nseCep', 'CEP', c.cep, 'inputmode="numeric"')}${fld('nseLog', 'Rua', c.logradouro)}</div>
-      <div class="row">${fld('nseNum', 'Número', c.numero)}${fld('nseBai', 'Bairro', c.bairro)}</div>
-      <div class="row">${fld('nseMun', 'Município', c.municipio)}${fld('nseUf', 'UF', c.uf, 'maxlength="2"')}</div>
-      <div class="row">${fld('nseIbge', 'Código IBGE do município *', c.ibge, 'inputmode="numeric" maxlength="7" placeholder="o CEP preenche sozinho"')}${fld('nseFone', 'Telefone', c.telefone)}</div>
-      <h3 style="margin:10px 0 4px">Padrão das notas desta empresa</h3><p class="small" style="margin:0 0 6px">Já vem preenchido em cada nota nova (dá para mudar na hora).</p>
-      <div class="row">${fld('nsePCod', 'Código do serviço (tributação nacional)', p.codigo, 'inputmode="numeric" maxlength="6" placeholder="6 dígitos, ex.: 171901"')}${fld('nsePAliq', 'Alíquota do ISS (%)', p.aliquota !== '' && p.aliquota !== undefined ? String(p.aliquota).replace('.', ',') : '', 'inputmode="decimal" placeholder="ex.: 2"')}</div>
-      <div><label for="nsePDesc">Descrição padrão do serviço</label><textarea id="nsePDesc" rows="2">${esc(p.descricao || '')}</textarea></div>
-      <p class="small" style="margin:10px 0 2px"><b>Reforma tributária (IBS/CBS)</b> — vão em todas as notas desta empresa.</p>
-      <div class="row">${fld('nsePCst', 'CST IBS/CBS', p.cst_ibscbs || '000', 'inputmode="numeric" maxlength="3" placeholder="ex.: 000"')}${fld('nsePClass', 'cClassTrib', p.cclasstrib || '000001', 'inputmode="numeric" maxlength="6" placeholder="ex.: 000001"')}</div>
-      <div class="row">${fld('nsePIndOp', 'Indicador da operação (cIndOp)', p.indop, 'inputmode="numeric" maxlength="6" placeholder="6 dígitos, ex.: 100301"')}${fld('nsePNbs', 'NBS (nomenclatura de serviços)', p.nbs, 'inputmode="numeric" maxlength="9" placeholder="9 dígitos, ex.: 114012100"')}</div>
+      <div class="ns-r4">${sp2(fld('nseRazao', 'Razão social *', c.razao))}${sp2(fld('nseFant', 'Nome fantasia', c.fantasia))}</div>
+      <div class="ns-r4">${fld('nseCep', 'CEP', c.cep, 'inputmode="numeric" placeholder="preenche o endereço"')}${sp2(fld('nseLog', 'Rua', c.logradouro))}${fld('nseNum', 'Número', c.numero)}</div>
+      <div class="ns-r4">${fld('nseBai', 'Bairro', c.bairro)}${fld('nseMun', 'Município', c.municipio)}${fld('nseUf', 'UF', c.uf, 'maxlength="2"')}${fld('nseIbge', 'Código IBGE *', c.ibge, 'inputmode="numeric" maxlength="7" placeholder="vem pelo CEP"')}</div>
+      <div class="ns-r4">${sp2(fld('nseEmail', 'E-mail', c.email, 'type="email"'))}${fld('nseFone', 'Telefone', c.telefone)}<div></div></div>
+      <h3>Padrão das notas desta empresa <span class="small" style="font-weight:400">· já vem em cada nota nova</span></h3>
+      <div class="ns-r4">${fld('nsePCod', 'Código do serviço', p.codigo, 'inputmode="numeric" maxlength="6" placeholder="6 dígitos"')}${fld('nsePAliq', 'Alíquota ISS (%)', al, 'inputmode="decimal" placeholder="ex.: 2"')}${sp2(fld('nsePDesc', 'Descrição padrão do serviço', p.descricao))}</div>
+      <h3>IBS/CBS <span class="small" style="font-weight:400">· vão em todas as notas desta empresa</span></h3>
+      <div class="ns-r4">${fld('nsePCst', 'CST IBS/CBS', p.cst_ibscbs || '000', 'inputmode="numeric" maxlength="3"')}${fld('nsePClass', 'cClassTrib', p.cclasstrib || '000001', 'inputmode="numeric" maxlength="6"')}${fld('nsePIndOp', 'cIndOp', p.indop, 'inputmode="numeric" maxlength="6" placeholder="6 dígitos"')}${fld('nsePNbs', 'NBS', p.nbs, 'inputmode="numeric" maxlength="9" placeholder="9 dígitos"')}</div>
       <div id="errM"></div>
-      <div class="actions"><button class="btn pri" data-act="nsEmpSalvar" data-id="${esc(c.id || '')}">${novo ? 'Cadastrar empresa' : 'Salvar'}</button></div>`);
+      <div class="actions"><button class="btn pri" data-act="nsEmpSalvar" data-id="${esc(c.id || '')}">${novo ? 'Cadastrar empresa' : 'Salvar'}</button></div></div>`);
+    $('#mbox').classList.add('compacto');
   }
+  const sp2 = h => h.replace(/^<div>/, '<div style="grid-column:span 2">'); // campo que ocupa duas colunas
   async function salvarEmpresa(id, t){
     const antigo = id ? cliDe(id) : null;
     const c = { doc:antigo ? antigo.doc : dig(val('nseDoc')), im:val('nseIm'), razao:val('nseRazao'), fantasia:val('nseFant'), regime:val('nseReg'), email:val('nseEmail'),
@@ -362,15 +362,14 @@
   }
   function formTomador(x){
     const novo = !x; x = x || {}; const e = x.endereco || {};
-    openModal(`${mhead(novo ? 'Novo tomador' : 'Editar tomador')}
-      <div class="row">${fld('ntDoc', 'CPF ou CNPJ *', x.doc ? fmtDoc(x.doc) : '', `inputmode="numeric" ${novo ? '' : 'disabled'}`)}${fld('ntNome', 'Nome / razão social *', x.nome)}</div>
-      <div class="row">${fld('ntEmail', 'E-mail', x.email, 'type="email"')}${fld('ntFone', 'WhatsApp', x.telefone, 'inputmode="tel"')}</div>
-      <div class="row">${fld('ntIm', 'Inscrição municipal (se tiver)', x.im)}${fld('ntCep', 'CEP', e.cep, 'inputmode="numeric"')}</div>
-      <div class="row">${fld('ntLog', 'Rua', e.logradouro)}${fld('ntNum', 'Número', e.numero)}</div>
-      <div class="row">${fld('ntBai', 'Bairro', e.bairro)}${fld('ntCid', 'Cidade', e.cidade)}</div>
-      <div class="row">${fld('ntUf', 'UF', e.uf, 'maxlength="2"')}<div></div></div>
+    openModal(`${mhead(novo ? 'Novo tomador' : 'Editar tomador')}<div class="ns-form">
+      <div class="ns-r3 ns-rtom">${fld('ntDoc', 'CPF ou CNPJ *', x.doc ? fmtDoc(x.doc) : '', `inputmode="numeric" ${novo ? '' : 'disabled'}`)}${fld('ntNome', 'Nome / razão social *', x.nome)}${fld('ntIm', 'Inscrição municipal', x.im)}</div>
+      <div class="ns-r4">${sp2(fld('ntEmail', 'E-mail', x.email, 'type="email"'))}${fld('ntFone', 'WhatsApp', x.telefone, 'inputmode="tel"')}${fld('ntCep', 'CEP', e.cep, 'inputmode="numeric"')}</div>
+      <div class="ns-r4">${sp2(fld('ntLog', 'Rua', e.logradouro))}${fld('ntNum', 'Número', e.numero)}${fld('ntBai', 'Bairro', e.bairro)}</div>
+      <div class="ns-r4">${sp2(fld('ntCid', 'Cidade', e.cidade))}${fld('ntUf', 'UF', e.uf, 'maxlength="2"')}<div></div></div>
       <div id="errM"></div>
-      <div class="actions">${!novo && pode('empresa') ? `<button class="btn bad" data-act="nsTomExcluir" data-id="${esc(x.id)}">Excluir</button>` : ''}<button class="btn pri" data-act="nsTomSalvar" data-id="${esc(x.id || '')}">Salvar</button></div>`);
+      <div class="actions">${!novo && pode('empresa') ? `<button class="btn bad" data-act="nsTomExcluir" data-id="${esc(x.id)}">Excluir</button>` : ''}<button class="btn pri" data-act="nsTomSalvar" data-id="${esc(x.id || '')}">Salvar</button></div></div>`);
+    $('#mbox').classList.add('compacto');
   }
   async function salvarTomador(id, t){
     const antigo = id ? tomadores().find(x => x.id === id) : null, d = antigo ? antigo.doc : dig(val('ntDoc'));
@@ -503,7 +502,7 @@
       .ns-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:10px}.ns-stats>div{background:#f4f6fa;border-radius:12px;padding:10px;cursor:pointer;min-width:0}
       .ns-stats b{display:block;font-family:'Space Grotesk',Inter,sans-serif;font-size:24px;white-space:nowrap}.ns-stats span{font-size:12px;color:#5a6478}.ns-stats .bad b{color:var(--bad,#c2362f)}
       .ns-det{margin:6px 0}.ns-form h3{margin:12px 0 2px;font-size:15px}.ns-form .msg{margin:6px 0}.ns-form label.chk{margin:9px 0 0;white-space:nowrap}.ns-form textarea{min-height:0}.ns-form .ns-resumo>div{padding:6px 10px}.ns-form .ns-resumo b{font-size:15px}
-      .ns-r3,.ns-r4{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 10px}.ns-r4{grid-template-columns:repeat(4,minmax(0,1fr))}#mbox.compacto .ns-form .ns-det summary{margin:6px 0 2px}.ns-det summary{cursor:pointer;font-size:13px;color:#257de0;margin-bottom:6px}
+      .ns-r3,.ns-r4{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 10px}.ns-r4{grid-template-columns:repeat(4,minmax(0,1fr))}.ns-rdoc{grid-template-columns:1.3fr 1fr 1.7fr}.ns-rtom{grid-template-columns:1.3fr 2.2fr 1fr}#mbox.compacto .ns-form .ns-det summary{margin:6px 0 2px}.ns-det summary{cursor:pointer;font-size:13px;color:#257de0;margin-bottom:6px}
       .ns-off{opacity:.55}.ns-acoes .btn{flex:0 0 auto;padding:9px 14px}
       .ns-tab>div{display:grid;grid-template-columns:2.2fr .7fr 1fr 1fr 1fr;gap:8px;padding:8px 2px;border-bottom:1px solid #eef1f6;font-size:14px;align-items:center}.ns-tab small{display:block;font-size:11px;color:#5a6478}
       .ns-tab .h{font-size:11px;color:#5a6478;text-transform:uppercase}.ns-tab .t{font-weight:700;border-bottom:0;background:#f4f6fa;border-radius:10px;padding:8px 6px}
