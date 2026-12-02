@@ -2879,14 +2879,16 @@ async function admCarregar(forcar){
   S.admCarregando = true; S.admErro = '';
   try { const { data, error } = await SB.rpc('admin_painel'); if (error) throw error; S.adm = { lista:data || [], em:Date.now() }; }
   catch(err){ S.admErro = /admin_painel/.test(err.message || '') ? 'Rode de novo o supabase/schema.sql no Supabase para ligar o painel.' : (err.message || 'Erro ao carregar.'); }
-  try { const { data, error } = await SB.rpc('admin_cadastros'); if (error) throw error; S.admCad = data || []; } catch(_){ S.admCad = S.admCad || null; } // cadastros incompletos
+  try { const { data, error } = await SB.rpc('admin_cadastros'); if (error) throw error; S.admCad = data || []; S.admCadErro = ''; } // cadastros incompletos
+  catch(err){ S.admCadErro = /admin_cadastros|function|schema cache/i.test(err.message || '') ? 'Para ver esta lista, rode de novo o supabase/schema.sql no Supabase (SQL Editor → colar o arquivo → Run).' : (err.message || 'Não foi possível carregar.'); }
   try { const u = await db.doc('estatisticas/site').get(); S.admUso = u.exists ? u.data() : {}; } catch(_){ S.admUso = S.admUso || null; } // DANFEs gerados no site dos contadores
   S.admCarregando = false; if (S.tab === 'admin') render();
 }
 // CADASTROS INCOMPLETOS (pedido do Lucas, 02/12/2026): contas criadas que não confirmaram o e-mail ou ainda não cadastraram a empresa.
 // Dados pela função do banco admin_cadastros (só admin); "Confirmar e-mail" chama admin_confirmar_email; "Reenviar" pede ao Supabase um novo e-mail.
 function cardCadastros(){
-  const C = S.admCad; if (!C) return '';
+  const C = S.admCad;
+  if (!C) return S.admCadErro ? `<div class="dsh-card" style="margin-bottom:12px"><h3>📬 Cadastros incompletos</h3><div class="msg warn" style="margin:8px 0 0">${esc(S.admCadErro)}</div></div>` : '';
   const naoConf = C.filter(c => !c.confirmado_em), semEmp = C.filter(c => c.confirmado_em);
   if (!C.length) return `<div class="dsh-card" style="margin-bottom:12px"><h3>📬 Cadastros incompletos</h3><div class="sub">Ninguém parado no meio do cadastro: todas as contas confirmaram o e-mail e cadastraram a empresa.</div></div>`;
   const f = S.admCadF || (naoConf.length ? 'naoconf' : 'sememp'), L = f === 'naoconf' ? naoConf : semEmp, lim = S.admCadLim || 10;
