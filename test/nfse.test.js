@@ -66,7 +66,7 @@ test('nfse: cadastrar empresa cliente cria o projeto, a chave (guardada em segre
   const r = await tela('t1', { acao:'empresa_salvar', cliente:{ doc:'11.444.777/0001-61', razao:'Mercado Central', fantasia:'Mercado', regime:'3', ibge:'3304557', municipio:'Rio de Janeiro', uf:'rj', padrao:{ codigo:'171901', aliquota:'5' } } });
   assert.equal(r.code, 200, JSON.stringify(r.body));
   const proj = notaasCalls.find(c => c.path === '/org/projects');
-  assert.equal(proj.body.cnpj, '11444777000161'); assert.equal(proj.body.razaoSocial, 'MERCADO CENTRAL'); assert.equal(proj.body.codigoMunicipio, '3304557'); assert.equal(proj.body.ambiente, 2, 'nasce em homologação');
+  assert.equal(proj.body.cnpj, '11444777000161'); assert.equal(proj.body.razaoSocial, 'MERCADO CENTRAL'); assert.equal(proj.body.codigoMunicipio, '3304557'); assert.equal(proj.body.ambiente, 1, 'nasce em produção (padrão)');
   assert.equal(proj.headers['x-api-key'], 'ntaas_org_teste');
   assert.equal(docs['empresas/E1/segredos/notaas_11444777000161'].key, 'ntaas_proj9', 'chave guardada só no servidor');
   assert.ok(!JSON.stringify(r.body).includes('ntaas_proj9'), 'a chave não volta para a tela');
@@ -74,6 +74,12 @@ test('nfse: cadastrar empresa cliente cria o projeto, a chave (guardada em segre
   assert.equal(wh.body.url, 'https://app.notaoneapp.com.br/api/evento'); assert.equal(wh.headers['x-api-key'], 'ntaas_proj9');
   const c = docs['empresas/E1/ns_empresas/11444777000161'];
   assert.equal(c.razao, 'MERCADO CENTRAL'); assert.equal(c.uf, 'RJ'); assert.equal(c.notaas.project_id, 'P9'); assert.equal(c.padrao.aliquota, 5);
+});
+test('nfse: escritório que escolheu homologação cadastra a empresa em homologação', async () => {
+  docs['empresas/E1'].nfse_ambiente = 'homologacao';
+  await tela('t1', { acao:'empresa_salvar', cliente:{ doc:'11444777000161', razao:'Mercado', regime:'1', ibge:'3304557' } });
+  assert.equal(notaasCalls.find(c => c.path === '/org/projects').body.ambiente, 2);
+  assert.equal(docs['empresas/E1/ns_empresas/11444777000161'].notaas.ambiente, 'homologacao');
 });
 test('nfse: dados errados, funcionário e limite do plano', async () => {
   assert.equal((await tela('t1', { acao:'empresa_salvar', cliente:{ doc:'11111111111111', razao:'X', regime:'1' } })).code, 400);

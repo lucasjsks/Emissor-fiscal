@@ -158,7 +158,8 @@ function conferirCliente(c){
   return e;
 }
 const segredo = (esc, cli) => `empresas/${esc}/segredos/notaas_${cli}`;
-const ambEsc = e => (e && e.nfse_ambiente === 'producao') ? 'producao' : 'homologacao';
+// produção por padrão (pedido do Lucas, 02/12/2026): o escritório já nasce emitindo de verdade; homologação só se o dono escolher
+const ambEsc = e => (e && e.nfse_ambiente === 'homologacao') ? 'homologacao' : 'producao';
 async function clientesDe(escId){
   const rows = await sb('/rest/v1/docs?select=data&col=eq.' + encodeURIComponent(`empresas/${escId}/ns_empresas`));
   return (rows || []).map(r => r.data).filter(Boolean);
