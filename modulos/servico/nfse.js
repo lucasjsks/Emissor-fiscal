@@ -275,12 +275,14 @@
       <div class="ns-r4">${fld('nseBai', 'Bairro', c.bairro)}${fld('nseMun', 'Município', c.municipio)}${fld('nseUf', 'UF', c.uf, 'maxlength="2"')}${fld('nseIbge', 'Código IBGE *', c.ibge, 'inputmode="numeric" maxlength="7" placeholder="vem pelo CEP"')}</div>
       <div class="ns-r4">${sp2(fld('nseEmail', 'E-mail', c.email, 'type="email"'))}${fld('nseFone', 'Telefone', c.telefone)}<div></div></div>
       <h3>Padrão das notas desta empresa <span class="small" style="font-weight:400">· já vem em cada nota nova</span></h3>
-      <div class="ns-r4">${fld('nsePCod', 'Código do serviço', p.codigo, 'inputmode="numeric" maxlength="6" placeholder="6 dígitos"')}${fld('nsePAliq', 'Alíquota ISS (%)', al, 'inputmode="decimal" placeholder="ex.: 2"')}${sp2(fld('nsePDesc', 'Descrição padrão do serviço', p.descricao))}</div>
+      <div class="ns-r4">${fld('nsePCod', 'Código do serviço', p.codigo, 'autocomplete="off" placeholder="código ou nome do serviço"')}${fld('nsePAliq', 'Alíquota ISS (%)', al, 'inputmode="decimal" placeholder="ex.: 2"')}${sp2(fld('nsePDesc', 'Descrição padrão do serviço', p.descricao))}</div>
       <h3>IBS/CBS <span class="small" style="font-weight:400">· vão em todas as notas desta empresa</span></h3>
-      <div class="ns-r4">${fld('nsePCst', 'CST IBS/CBS', p.cst_ibscbs || '000', 'inputmode="numeric" maxlength="3"')}${fld('nsePClass', 'cClassTrib', p.cclasstrib || '000001', 'inputmode="numeric" maxlength="6"')}${fld('nsePIndOp', 'cIndOp', p.indop, 'inputmode="numeric" maxlength="6" placeholder="6 dígitos"')}${fld('nsePNbs', 'NBS', p.nbs, 'inputmode="numeric" maxlength="9" placeholder="9 dígitos"')}</div>
+      <div class="ns-r4">${fld('nsePCst', 'CST IBS/CBS', p.cst_ibscbs || '000', 'inputmode="numeric" maxlength="3"')}${fld('nsePClass', 'cClassTrib', p.cclasstrib || '000001', 'autocomplete="off" placeholder="código ou nome"')}${fld('nsePIndOp', 'cIndOp', p.indop, 'autocomplete="off" placeholder="código ou nome"')}${fld('nsePNbs', 'NBS', p.nbs ? fmtNbs(p.nbs) : '', 'autocomplete="off" placeholder="código ou nome"')}</div>
+      <p class="small" style="margin:4px 0 0">💡 Comece a digitar o código ou o nome: o sistema mostra as opções da tabela oficial (Anexo VIII). Escolhendo o código do serviço e a NBS, o cIndOp e o cClassTrib vêm sozinhos.</p>
       <div id="errM"></div>
       <div class="actions"><button class="btn pri" data-act="nsEmpSalvar" data-id="${esc(c.id || '')}">${novo ? 'Cadastrar empresa' : 'Salvar'}</button></div></div>`);
     $('#mbox').classList.add('compacto');
+    tabelas(); // já carrega as tabelas das sugestões
   }
   const sp2 = h => h.replace(/^<div>/, '<div style="grid-column:span 2">'); // campo que ocupa duas colunas
   async function salvarEmpresa(id, t){
@@ -325,6 +327,68 @@
   async function cepEmpresa(cep){
     try { const j = await buscarCep(cep), set = (id, v) => { const el = $('#' + id); if (el && v) el.value = v; };
       set('nseLog', j.logradouro); set('nseBai', j.bairro); set('nseMun', j.localidade); set('nseUf', j.uf); set('nseIbge', j.ibge); } catch(_){}
+  }
+
+  /* ---------------- Sugestões das tabelas oficiais (pedido do Lucas, 02/12/2026) ----------------
+     Código do serviço (cTribNac), NBS, cIndOp e cClassTrib mostram opções enquanto o escritório digita
+     (a descrição padrão do serviço não — pedido do Lucas). As tabelas ficam em nfse-tabelas.js, carregado só quando precisa.
+     Escolhendo código + NBS, o cIndOp e o cClassTrib (e o CST, que são os 3 primeiros dígitos do cClassTrib) vêm sozinhos. */
+  let TAB = null, carregando = null;
+  function tabelas(){
+    if (TAB || typeof window === 'undefined') return Promise.resolve(TAB);
+    if (window.NFSE_TABELAS){ TAB = window.NFSE_TABELAS; return Promise.resolve(TAB); }
+    if (!carregando && typeof document !== 'undefined') carregando = new Promise(ok => { const sc = document.createElement('script'); sc.src = 'modulos/servico/nfse-tabelas.js';
+      sc.onload = () => { TAB = window.NFSE_TABELAS || null; ok(TAB); }; sc.onerror = () => { carregando = null; ok(null); }; document.head.appendChild(sc); });
+    return carregando || Promise.resolve(null);
+  }
+  const semAcento = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const fmtNbs = n => { n = dig(n); return n.length === 9 ? `${n[0]}.${n.slice(1, 5)}.${n.slice(5, 7)}.${n.slice(7)}` : n; };
+  const itemDe = cod => { cod = dig(cod); return cod.length >= 4 ? cod.slice(0, 2) + '.' + cod.slice(2, 4) : ''; };
+  // filtra uma lista [código, descrição] pelo que foi digitado (código ou palavras do nome)
+  function filtrar(lista, q, max = 12){
+    const d = dig(q), pal = semAcento(q).split(/\s+/).filter(w => w.length > 1 && !/^\d+$/.test(w));
+    if (!d && !pal.length) return lista.slice(0, max);
+    return lista.filter(([c, t]) => (d && dig(c).startsWith(d)) || (pal.length && pal.every(w => semAcento(t).includes(w)))).slice(0, max);
+  }
+  // opções de cada campo, levando em conta o que já foi escolhido nos outros
+  function opcoes(id, q){
+    if (!TAB) return [];
+    // linhas do Anexo VIII: [item LC 116 (ex.: 01.01 ou 99.02.01), NBS, cIndOp, cClassTrib]; o item é o começo do código do serviço
+    const cod = dig(val('nsePCod')), item = cod.length === 6 ? cod : '', nbs = fmtNbs(val('nsePNbs'));
+    const a8 = TAB.a8.filter(r => (!item || item.startsWith(dig(r[0]))) && (!(id !== 'nsePNbs' && dig(nbs).length === 9) || r[1] === nbs));
+    const uniq = (arr, nome) => [...new Set(arr)].map(c => [c, nome(c)]);
+    const nomeInd = c => ((TAB.indop.find(x => x[0] === c) || [])[1]) || '', nomeCl = c => ((TAB.cclass.find(x => x[0] === c) || [])[1]) || '';
+    if (id === 'nsePCod') return filtrar(TAB.ctn, q);
+    if (id === 'nsePNbs') return filtrar(item ? uniq(a8.map(r => r[1]), n => TAB.nbs[n] || '') : Object.entries(TAB.nbs), q);
+    if (id === 'nsePIndOp') return filtrar(item || dig(nbs).length === 9 ? uniq(a8.map(r => r[2]), nomeInd) : TAB.indop, q);
+    if (id === 'nsePClass') return filtrar(item || dig(nbs).length === 9 ? uniq(a8.map(r => r[3]), nomeCl) : TAB.cclass, q);
+    return [];
+  }
+  const CAMPOS_SUG = ['nsePCod', 'nsePNbs', 'nsePIndOp', 'nsePClass'];
+  async function mostrarSug(t){
+    await tabelas(); if (document.activeElement !== t) return;
+    const L = opcoes(t.id, t.value); let box = document.getElementById('nsSug');
+    if (!box){ box = document.createElement('div'); box.id = 'nsSug'; document.body.appendChild(box); }
+    if (!L.length){ box.style.display = 'none'; return; }
+    const r = t.getBoundingClientRect(), larg = Math.max(r.width, 340);
+    Object.assign(box.style, { display:'block', left:Math.min(r.left, innerWidth - larg - 8) + 'px', top:(r.bottom + 2) + 'px', width:larg + 'px' });
+    box.dataset.campo = t.id;
+    box.innerHTML = L.map(([c, d]) => `<div class="o" data-c="${esc(c)}"><b>${esc(t.id === 'nsePCod' ? c.replace(/(\d{2})(\d{2})(\d{2})/, '$1.$2.$3') : c)}</b><span>${esc(d)}</span></div>`).join('')
+      + (TAB ? `<div class="f">Tabela oficial · ${esc(TAB.versao)}</div>` : '');
+  }
+  function esconderSug(fora){ const b = document.getElementById('nsSug'); if (!b) return; if (fora && CAMPOS_SUG.includes((document.activeElement || {}).id)) return; b.style.display = 'none'; }
+  function escolherSug(campo, codigo){
+    const el = $('#' + campo); if (!el) return;
+    el.value = campo === 'nsePNbs' ? fmtNbs(codigo) : codigo;
+    // preenche sozinho o que só tem uma opção possível
+    const unica = id => { const L = opcoes(id, ''); return L.length === 1 ? L[0][0] : ''; };
+    if (campo === 'nsePCod' || campo === 'nsePNbs'){
+      if (campo === 'nsePCod'){ const n = $('#nsePNbs'); if (n && n.value && !opcoes('nsePNbs', '').some(x => x[0] === fmtNbs(n.value))) n.value = ''; const u = unica('nsePNbs'); if (u && n && !n.value) n.value = u; }
+      const i = unica('nsePIndOp'); if (i) $('#nsePIndOp').value = i;
+      const c = unica('nsePClass'); if (c){ $('#nsePClass').value = c; $('#nsePCst').value = c.slice(0, 3); }
+    }
+    if (campo === 'nsePClass') $('#nsePCst').value = codigo.slice(0, 3);
+    esconderSug();
   }
 
   /* ---------------- Certificados ---------------- */
@@ -503,7 +567,9 @@
       .ns-stats b{display:block;font-family:'Space Grotesk',Inter,sans-serif;font-size:24px;white-space:nowrap}.ns-stats span{font-size:12px;color:#5a6478}.ns-stats .bad b{color:var(--bad,#c2362f)}
       .ns-det{margin:6px 0}.ns-form h3{margin:12px 0 2px;font-size:15px}.ns-form .msg{margin:6px 0}.ns-form label.chk{margin:9px 0 0;white-space:nowrap}.ns-form textarea{min-height:0}.ns-form .ns-resumo>div{padding:6px 10px}.ns-form .ns-resumo b{font-size:15px}
       .ns-r3,.ns-r4{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 10px}.ns-r4{grid-template-columns:repeat(4,minmax(0,1fr))}.ns-rdoc{grid-template-columns:1.3fr 1fr 1.7fr}.ns-rtom{grid-template-columns:1.3fr 2.2fr 1fr}#mbox.compacto .ns-form .ns-det summary{margin:6px 0 2px}.ns-det summary{cursor:pointer;font-size:13px;color:#257de0;margin-bottom:6px}
-      .ns-off{opacity:.55}.ns-acoes .btn{flex:0 0 auto;padding:9px 14px}
+      .ns-off{opacity:.55}#nsSug{position:fixed;z-index:9999;max-height:320px;overflow:auto;background:#fff;border:1px solid #d9dfea;border-radius:12px;box-shadow:0 14px 34px rgba(10,22,48,.18);display:none}
+      #nsSug .o{display:flex;gap:10px;padding:7px 11px;cursor:pointer;font-size:13px;border-bottom:1px solid #f0f2f6}#nsSug .o:hover{background:#f4f6fa}#nsSug .o b{flex:0 0 auto;font-family:'Space Grotesk',Inter,sans-serif;color:#0A1630}#nsSug .o span{color:#37425a}
+      #nsSug .f{padding:6px 11px;font-size:11px;color:#8a93a6}.ns-acoes .btn{flex:0 0 auto;padding:9px 14px}
       .ns-tab>div{display:grid;grid-template-columns:2.2fr .7fr 1fr 1fr 1fr;gap:8px;padding:8px 2px;border-bottom:1px solid #eef1f6;font-size:14px;align-items:center}.ns-tab small{display:block;font-size:11px;color:#5a6478}
       .ns-tab .h{font-size:11px;color:#5a6478;text-transform:uppercase}.ns-tab .t{font-weight:700;border-bottom:0;background:#f4f6fa;border-radius:10px;padding:8px 6px}
       @media(max-width:760px){.ns-r3,.ns-r4{grid-template-columns:repeat(2,minmax(0,1fr))}.ns-stats{grid-template-columns:repeat(2,1fr)}.ns-g{grid-template-columns:1fr}.ns-tab>div{grid-template-columns:2fr .6fr 1.2fr;font-size:13px}.ns-tab>div>span:nth-child(n+4){display:none}}`;
@@ -519,7 +585,12 @@
       else if (t.id === 'nsTomBusca'){ S.nsTomBusca = t.value; render(); const c = $('#nsTomBusca'); if (c){ c.focus(); c.setSelectionRange(c.value.length, c.value.length); } }
       else if (['nsfValor', 'nsfDescNt', 'nsfAliq'].includes(t.id)) resumoForm();
       else if (t.id === 'nseDoc' || t.id === 'nseCep') autoEmpresa(t);
+      else if (CAMPOS_SUG.includes(t.id)) mostrarSug(t);
     });
+    document.addEventListener('focusin', ev => { if (meu() && CAMPOS_SUG.includes(ev.target.id)) mostrarSug(ev.target); });
+    document.addEventListener('focusout', ev => { if (CAMPOS_SUG.includes(ev.target.id)) setTimeout(() => esconderSug(true), 150); });
+    // mousedown (e não click) para escolher antes do campo perder o foco
+    document.addEventListener('mousedown', ev => { const o = ev.target.closest && ev.target.closest('#nsSug .o'); if (!o) return; ev.preventDefault(); escolherSug(document.getElementById('nsSug').dataset.campo, o.dataset.c); });
     document.addEventListener('change', ev => {
       const t = ev.target; if (!meu()) return;
       if (t.id === 'nsMes'){ S.nsMes = t.value; S.nsLim = 30; render(); }
@@ -587,6 +658,6 @@
       nsEmpNova:'empresa', nsEmpEditar:'empresa', nsEmpSalvar:'empresa', nsEmpAtivar:'empresa', nsCertEsc:'empresa', nsCertProprio:'empresa', nsCertEnviar:'empresa', nsAmbiente:'empresa',
       nsTomNovo:'cliente', nsTomEditar:'cliente', nsTomSalvar:'cliente', nsTomExcluir:'empresa', nsRelPlanilha:'relatorio' },
     acoes, inicioHtml, empresaHtml, demoDados,
-    _teste:{ certTxt, msgNota, rs, SIT } // usado pelos testes automáticos
+    _teste:{ certTxt, msgNota, rs, SIT, filtrar, fmtNbs, itemDe, opcoes, usarTabelas:t => { TAB = t; } } // usado pelos testes automáticos
   };
 });
