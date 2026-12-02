@@ -456,6 +456,11 @@ details.dsh-det summary{cursor:pointer;font-weight:600;color:#0A1630;padding:6px
 .mf-g{display:flex;align-items:flex-end;gap:6px;height:220px;padding-top:6px}.mf-g .c{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;height:100%}.mf-g .b{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:3px}.mf-g .b i{display:block;width:42%;max-width:18px;border-radius:5px 5px 0 0}.mf-g span{font-size:11px;color:#5a6478;margin-top:4px}.mf-g em{font-style:normal;font-size:10px;font-weight:700;white-space:nowrap}.mf-g em.p{color:#13804a}.mf-g em.n{color:#c2362f}
 .mf-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.mf-2>.card{margin:0 0 12px;min-width:0}@media(max-width:760px){.mf-2{grid-template-columns:1fr}.mf-g em{display:none}}
 .mf-metas{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}.mf-meta{border:1px solid #e3e7ef;border-radius:14px;padding:12px 14px}.mf-meta .t{display:flex;justify-content:space-between;gap:8px;align-items:center}.mf-meta .t b{font-family:'Space Grotesk',sans-serif;font-size:16px}.mf-meta .v{display:flex;align-items:baseline;gap:6px;margin:6px 0}.mf-meta .v b{font-family:'Space Grotesk',sans-serif;font-size:22px}.mf-meta .v em{margin-left:auto;font-style:normal;font-weight:700}.mf-meta .bar{position:relative;height:10px;border-radius:6px;background:#edf0f5}.mf-meta .bar i{display:block;height:100%;border-radius:6px}.mf-meta .bar s{position:absolute;top:-3px;width:2px;height:16px;background:#0A1630;opacity:.55}.mf-meta p{margin:8px 0}.mf-bts{display:flex;gap:6px;flex-wrap:wrap}.mf-bts .btn{flex:1 1 auto;width:auto;margin:0}
+/* Escritório de NF-e: aba "Minhas empresas" */
+.esc-k{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}.esc-k .card{margin:0;padding:14px 16px}.esc-k b{display:block;font:700 26px 'Space Grotesk',Inter,sans-serif;margin-top:4px}.esc-k small{font-size:14px;color:var(--muted);font-weight:500}
+.esc-l{align-items:center;gap:12px;cursor:default}.esc-st{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#fff4e0;color:#b45309;font-weight:800;flex:0 0 auto}.esc-st.ok{background:#e6f9ee;color:#15803d}
+.esc-bt{display:flex;gap:6px;flex:0 0 auto}
+@media(max-width:700px){.esc-k{grid-template-columns:1fr 1fr}.esc-l{flex-wrap:wrap}.esc-bt{width:100%}.esc-bt .btn{flex:1}}
 </style>
 </head>
 <body>
@@ -952,11 +957,12 @@ const ICON = {
   financeiro:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/>',
   relatorios:'<path d="M4 20h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/>',
   admin:'<path d="M12 3l8 4v5c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V7z"/><path d="M9 12l2 2 4-4"/>',
+  escritorio:'<rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="9" width="8" height="11" rx="1.5"/><path d="M6 8h2M6 12h2M6 16h2M16 13h2M16 17h2"/>',
   minhasfin:'<path d="M3 7h15a3 3 0 0 1 3 3v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/><path d="M3 7l12-4v4"/><path d="M16 13h2"/>',
   compras:'<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 12.2h11.8L22 7H6.2"/>'
 };
 const TABS = [['inicio','Início'],['venda','Cupom'],['nfe','NF-e'],['notas','Notas'],['caixa','Caixa'],['compras','Compras'],['produtos','Produtos'],['clientes','Clientes'],['financeiro','Financeiro'],['relatorios','Relatórios'],['empresa','Empresa']];
-const NAV_SEC = { venda:'Vendas', compras:'Gestão', empresa:'Configuração', admin:'NotaOne' };
+const NAV_SEC = { escritorio:'Escritório', venda:'Vendas', compras:'Gestão', empresa:'Configuração', admin:'NotaOne' };
 const navSec = () => { const m = modServ(); if (!m || !(m.abas || []).length) return NAV_SEC; const sec = { ...NAV_SEC }; sec[abas().find(([k]) => (m.abas || []).some(a => a[0] === k))?.[0]] = m.nome; return sec; };
 // empresa cadastrada com CPF: não emite nota fiscal (vende com comprovante não fiscal, modelo '99')
 const semNota = (e = emp()) => !!e && e.doc_tipo === 'cpf';
@@ -971,7 +977,9 @@ function abas(){
   const base = TABS.filter(([k]) => !(sn && k === 'nfe') && !esc_.includes(k) && (!op || ABAS_OPERADOR.includes(k)) && !(op && k === 'nfe' && !pode('emitir')))
     .map(([k, l]) => [k, ren[k] || (sn && k === 'venda' ? 'Vender' : sn && k === 'notas' ? 'Vendas' : l)]);
   const i = base[0] && base[0][0] === 'inicio' ? 1 : 0; // funcionário não tem Início: as abas do módulo vêm primeiro
-  return [...base.slice(0, i), ...extra, ...base.slice(i), ...(S.adminPlat ? [['admin','Painel NotaOne'], ['minhasfin','Minhas finanças']] : [])]; // painel do administrador da plataforma
+  // conta de escritório (várias empresas clientes emitindo NF-e): aba "Minhas empresas" logo depois do Início (dono/gerente)
+  const escT = S.escritorio && !op && !S.suporte ? [['escritorio','Minhas empresas']] : [];
+  return [...base.slice(0, i), ...escT, ...extra, ...base.slice(i), ...(S.adminPlat ? [['admin','Painel NotaOne'], ['minhasfin','Minhas finanças']] : [])]; // painel do administrador da plataforma
 }
 const temAba = k => abas().some(([x]) => x === k);
 const nomeModelo = n => n.op === 'dev_venda' ? 'Devolução' : n.op === 'dev_compra' ? 'Dev. compra' : n.modelo === '99' ? 'Venda' : n.modelo === '65' ? 'Cupom' : 'NF-e';
@@ -985,9 +993,9 @@ function renderHeader(){
   if (emp()) S.ambiente = ambAtual();
   $('#hTitle').textContent = S.logado && tb ? tb[1] : 'NotaOne';
   // cada conta tem uma única empresa: sem opção de "nova empresa" depois que ela existe
-  sel.innerHTML = S.empresas.length ? S.empresas.map(e => `<option value="${esc(e.id)}" ${e.id === S.empId ? 'selected' : ''}>${esc(e.fantasia || e.razao)}</option>`).join('')
-    : '<option value="">Sem empresa</option>';
-  sel.disabled = S.empresas.length <= 1;
+  sel.innerHTML = (S.empresas.length ? S.empresas.map(e => `<option value="${esc(e.id)}" ${e.id === S.empId ? 'selected' : ''}>${esc(e.fantasia || e.razao)}</option>`).join('')
+    : '<option value="">Sem empresa</option>') + (escVaga() ? '<option value="__nova">+ Nova empresa cliente</option>' : ''); // escritório: cadastra mais empresas
+  sel.disabled = S.empresas.length <= 1 && !escVaga();
 }
 
 /* ================== render principal ================== */
@@ -1014,6 +1022,7 @@ function render(){
   else if (perf){ m.innerHTML = vQuemUsa(); }
   else if (S.tab === 'admin' && S.adminPlat) m.innerHTML = vAdmin();
   else if (S.tab === 'minhasfin' && S.adminPlat) m.innerHTML = vMinhasFin();
+  else if (S.tab === 'escritorio' && S.escritorio) m.innerHTML = vEscritorio();
   else if (!e && S.tab !== 'empresa'){
     m.innerHTML = `<div class="card empty"><h2>Bem-vindo 👋</h2><p>${pode('empresa') ? 'Comece cadastrando a empresa emitente. Depois vêm os produtos e os clientes, e aí já dá para emitir.' : 'O gerente ainda não cadastrou a empresa emitente.'}</p>${pode('empresa') ? '<button class="btn pri" data-act="novaEmp">Cadastrar empresa</button>' : ''}</div>`;
   } else if (S.pdv && S.tab === 'venda') m.innerHTML = vPdv();
@@ -1470,22 +1479,25 @@ const mhead = t => `<div class="mhead"><h2>${t}</h2><button class="x" data-act="
 
 // cadastro da empresa: CNPJ (emite nota fiscal) ou CPF (loja sem CNPJ: vende sem nota, com estoque, financeiro e relatórios)
 function formEmpresa(e, tipo){
-  const meta = S.meuMeta || {}, doSite = !e && !tipo && dig(meta.cnpj).length === 14;
+  // escritório cadastrando mais uma empresa cliente: só comércio com CNPJ, sem plano (a mensalidade é do escritório)
+  const cliEsc = !(e && e.id) && escCliente();
+  const meta = cliEsc ? {} : S.meuMeta || {}, doSite = !e && !tipo && dig(meta.cnpj).length === 14;
+  if (cliEsc) tipo = 'cnpj';
   e = e || { uf:'PI', regime:'1', ambiente:'homologacao', serie_nfce:'1', prox_nfce:'1', serie_nfe:'1', prox_nfe:'1',
     cnpj:dig(meta.cnpj), cpf:dig(meta.cpf), razao:meta.tipo === 'cpf' ? (meta.nome || '') : '', fantasia:meta.empresa || '', telefone:meta.telefone || '',
     ...((meta.modulo === 'servico' || meta.modulo === 'industria') && meta.servico ? { modulo:meta.modulo, servico:meta.servico } : {}) }; // ramo escolhido no cadastro do site
   tipo = tipo || (e.id ? (e.doc_tipo === 'cpf' ? 'cpf' : 'cnpj') : meta.tipo === 'cpf' ? 'cpf' : 'cnpj');
-  S.empForm = { e, tipo, plano:(S.empForm || {}).plano };
-  const blocoPlano = `<div id="empPlanoBox">${blocoPlanoEmp(grupoPlano(e.modulo, e.servico, tipo))}</div>`;
+  S.empForm = { e, tipo, plano:cliEsc ? null : (S.empForm || {}).plano, cliEsc };
+  const blocoPlano = cliEsc || e.escritorio_de ? '' : `<div id="empPlanoBox">${blocoPlanoEmp(grupoPlano(e.modulo, e.servico, tipo))}</div>`;
   const ramoAtual = e.modulo === 'servico' ? 'servico:' + (e.servico || SERVICOS[0][0]) : e.modulo === 'industria' ? 'industria:' + (e.servico || INDUSTRIAS[0][0]) : 'comercio';
   // o ramo é escolhido no cadastro e depois não muda mais pela tela (pedido do Lucas, 26/11/2026; o banco também trava — gatilho proteger_ramo)
   const ramoFixo = !!(e.id && S.empresas.some(x => x.id === e.id));
-  const ramo = sel('eRamo', 'Ramo de atividade', ramoAtual, [['comercio','Comércio (loja, mercado, distribuidora…)'], ...INDUSTRIAS.map(([k, l]) => ['industria:' + k, l]), ...SERVICOS.map(([k, l]) => ['servico:' + k, 'Serviço — ' + l])]).replace('<select id="eRamo"', ramoFixo ? '<select id="eRamo" disabled' : '<select id="eRamo"')
+  const ramo = cliEsc || e.escritorio_de ? '' : sel('eRamo', 'Ramo de atividade', ramoAtual, [['comercio','Comércio (loja, mercado, distribuidora…)'], ...INDUSTRIAS.map(([k, l]) => ['industria:' + k, l]), ...SERVICOS.map(([k, l]) => ['servico:' + k, 'Serviço — ' + l])]).replace('<select id="eRamo"', ramoFixo ? '<select id="eRamo" disabled' : '<select id="eRamo"')
     + (ramoFixo ? `<p class="small" style="margin-top:2px">O ramo de atividade é definido no cadastro e não pode ser mudado. Precisa mudar? <a href="${esc(linkSuporte('Preciso mudar o ramo de atividade da empresa.'))}" target="_blank" rel="noopener">Fale com o suporte</a>.</p>` : '');
   // depois do cadastro o tipo (CNPJ/CPF) fica fixo e só a opção escolhida aparece (pedido do Lucas, 26/11/2026);
   // o suporte libera a troca com: select public.liberar_troca_cadastro('CNPJ ou CPF', true);
   const orig = e.id ? S.empresas.find(x => x.id === e.id) : null, tipoFixo = !!(orig && !orig.liberar_tipo);
-  const seg = `<label>Tipo de cadastro</label><div class="seg" style="margin-bottom:6px">${(ramoAtual.startsWith('servico:') ? [['cnpj','CNPJ'],['cpf','CPF']] : [['cnpj','CNPJ — emite nota fiscal'],['cpf','CPF — sem nota fiscal']]).filter(([k]) => !tipoFixo || k === tipo).map(([k, l]) => `<button data-act="empTipo" data-t="${k}" class="${tipo === k ? 'on' : ''}"${tipoFixo ? ' disabled style="cursor:default;opacity:1"' : ''}>${l}</button>`).join('')}</div>`;
+  const seg = cliEsc || e.escritorio_de ? '' : `<label>Tipo de cadastro</label><div class="seg" style="margin-bottom:6px">${(ramoAtual.startsWith('servico:') ? [['cnpj','CNPJ'],['cpf','CPF']] : [['cnpj','CNPJ — emite nota fiscal'],['cpf','CPF — sem nota fiscal']]).filter(([k]) => !tipoFixo || k === tipo).map(([k, l]) => `<button data-act="empTipo" data-t="${k}" class="${tipo === k ? 'on' : ''}"${tipoFixo ? ' disabled style="cursor:default;opacity:1"' : ''}>${l}</button>`).join('')}</div>`;
   if (tipo === 'cpf'){
     openModal(`${mhead(e.id ? 'Editar empresa' : 'Nova empresa')}${seg}
     ${ramo}
@@ -1502,8 +1514,9 @@ function formEmpresa(e, tipo){
   }
   // empresa de serviço não emite NF-e/NFC-e: some tudo o que é de nota fiscal (pedido do Lucas, 01/12/2026); trocar o ramo no cadastro mostra/esconde na hora
   const serv = ramoAtual.startsWith('servico:'), fisc = h => `<div class="fisc"${serv ? ' style="display:none"' : ''}>${h}</div>`;
-  openModal(`${mhead(e.id ? 'Editar empresa' : 'Nova empresa')}${seg}
+  openModal(`${mhead(e.id ? 'Editar empresa' : cliEsc ? 'Nova empresa cliente' : 'Nova empresa')}${seg}
   ${ramo}
+  ${cliEsc ? `<div class="msg info">Empresa cliente do escritório (${S.empresas.length + 1} de ${S.escritorio.limite}). As notas saem em nome dela; depois de salvar, envie o <b>certificado A1 da empresa</b> em Empresa → Editar.</div>` : ''}
   ${e.doc_tipo === 'cpf' && !serv ? '<div class="msg info">Abriu o CNPJ? Preencha os dados abaixo e salve: a loja passa a emitir nota fiscal. As vendas, o estoque e o financeiro continuam.</div>' : ''}
   <div class="row">${fld('eRazao','Razão social *',e.razao)}${fld('eFant','Nome fantasia',e.fantasia)}</div>
   <div class="row">${fld('eCnpj','CNPJ * (preenche o resto sozinho)',fmtDoc(e.cnpj),'inputmode="numeric" autocomplete="off"')}${fisc(fld('eIe','Inscrição estadual *',e.ie,'inputmode="numeric"'))}</div>
@@ -1559,6 +1572,7 @@ async function salvarEmp(id){
   if (o.cod_municipio.length !== 7 && !serv) errs.push('Código IBGE do município deve ter 7 dígitos (Teresina = 2211001).');
   if (errs.length) return $('#errM').innerHTML = `<div class="msg err">${errs.join('<br>')}</div>`;
   if (!o.id) delete o.id;
+  if ((S.empForm || {}).cliEsc && !db) Object.assign(o, { escritorio_de:S.meuId || 'demo', sem_mensalidade:true }); // modo de teste (no banco, quem marca é criar_empresa)
   o.doc_tipo = 'cnpj'; // empresa com CNPJ emite nota fiscal (quem era CPF e abriu o CNPJ passa a emitir)
   const novo = !o.id, plano = (S.empForm || {}).plano; let salvo;
   if (await safe(async () => { salvo = await put('empresas', o); }, 'Empresa salva.')){ closeModal(); if (novo) setEmp(salvo.id); else render(); posSalvarPlano(salvo.id, plano); }
@@ -2026,7 +2040,7 @@ function pode(acao){
   if (S.papel === 'gerente') return true;
   return S.papel === 'operador' && PERM_OPERADOR.includes(acao);
 }
-const ACT_PERM = { sgSalvar:'empresa', sgForm:'empresa', sgTrocar:'empresa', empTipo:'empresa', msBoleto:'empresa', msAssinar:'empresa', msAtualizar:'empresa', msPix:'empresa', salvarContador:'empresa', ctEnviarAgora:'empresa', ctConfEnviar:'empresa', confRemMembro:'usuarios', novaEmp:'empresa', editEmp:'empresa', salvarEmp:'empresa', salvarBalanca:'empresa', salvarImpressao:'empresa', salvarCiencia:'empresa', trocarPlano:'empresa', delEmp:'empresa', confDelEmp:'empresa',
+const ACT_PERM = { escNova:'empresa', sgSalvar:'empresa', sgForm:'empresa', sgTrocar:'empresa', empTipo:'empresa', msBoleto:'empresa', msAssinar:'empresa', msAtualizar:'empresa', msPix:'empresa', salvarContador:'empresa', ctEnviarAgora:'empresa', ctConfEnviar:'empresa', confRemMembro:'usuarios', novaEmp:'empresa', editEmp:'empresa', salvarEmp:'empresa', salvarBalanca:'empresa', salvarImpressao:'empresa', salvarCiencia:'empresa', trocarPlano:'empresa', delEmp:'empresa', confDelEmp:'empresa',
   novoProd:'cadProduto', editProd:'cadProduto', salvarProd:'cadProduto', delProd:'produto', confDelProd:'produto', verEstoque:'produto', abrirFuncionarios:'empresa', fnNovo:'empresa', fnCriar:'empresa', fnSenha:'empresa', fnSalvarSenha:'empresa', fnRemover:'empresa', fnConfRemover:'empresa',
   novoCli:'cliente', editCli:'cliente', salvarCli:'cliente', delCli:'clienteDel', confDelCli:'clienteDel',
   emitirNfce:'emitir', emitirNfe:'emitir', cancelarNota:'cancelar', confCancelar:'cancelar', importarNcm:'ncm', salvarNcm:'ncm',
@@ -2369,6 +2383,7 @@ async function aplicarPlano(empresa_id, plano){
 }
 function cardPlano(){
   const e = emp(); if (!e || !pode('empresa')) return '';
+  if (e.escritorio_de) return `<div class="card" id="cardPlano"><h3 style="margin-top:0">Plano <span class="tag g">empresa do escritório</span></h3><p class="small">Esta empresa faz parte do plano do escritório: não tem mensalidade própria.</p></div>`;
   const p = planoAtual(e), dono = S.papelEmp === 'dono', doc = docEmp(e), op = planosDoc(doc);
   const esp = p && !e.sem_mensalidade ? mensEsp(e) : 0;
   return `<div class="card" id="cardPlano"><h3 style="margin-top:0">Plano ${p ? `<span class="tag g">${esc(p.nome)} · ${brl(esp || p.valor)}/mês</span>` : '<span class="tag w">não escolhido</span>'}</h3>
@@ -2851,6 +2866,7 @@ function precisaGerarAsaas(e){
 }
 function linkCobranca(e){ const a = e.assinatura || {}; return sitNotaone(e).asaas && a.aberta && a.aberta.link ? a.aberta.link : ''; }
 function sitNotaone(e){
+  if (e.escritorio_de) return { k:'cortesia', txt:'no escritório', cls:'' };
   if (e.sem_mensalidade) return { k:'cortesia', txt:'cortesia', cls:'' };
   if (!(e.plano && e.plano.id)) return { k:'semplano', txt:'sem plano', cls:'w' };
   const a = e.assinatura || {}, hoje = isoNow().slice(0, 10);
@@ -2908,7 +2924,7 @@ function vAdmin(){
   const ativos = L.filter(e => e.ultima_atividade && d(e.ultima_atividade, hoje) <= 7), prod = L.filter(e => e.ambiente === 'producao');
   const notasProd = L.reduce((a, e) => a + num(e.notas_prod_mes), 0);
   const certAlerta = L.filter(e => e.certificado && e.certificado.valido_ate && d(hoje, e.certificado.valido_ate) <= 30);
-  const semPlano = L.filter(e => !(e.plano && e.plano.id)), parados = L.filter(e => !e.ultima_atividade || d(e.ultima_atividade, hoje) > 15), probl = L.filter(e => num(e.problemas_7d) > 0);
+  const semPlano = L.filter(e => !(e.plano && e.plano.id) && !e.escritorio_de), parados = L.filter(e => !e.ultima_atividade || d(e.ultima_atividade, hoje) > 15), probl = L.filter(e => num(e.problemas_7d) > 0);
   const ramos = ['Comércio','Comércio PF','Indústria','Academia','Protocolos','NFS-e'].map((r, i) => ({ rot:r, v:L.filter(e => RAMO_NOME(e) === r).length, cor:['#0A1630','#257de0','#b07800','#13804a','#6a4ce2','#0ea5a4'][i] }));
   const pl = {}; comPlano.forEach(e => { const k = e.plano.nome || e.plano.id; pl[k] = pl[k] || { n:0, v:0 }; pl[k].n++; pl[k].v = r2(pl[k].v + valorMensEmp(e)); });
   const meses = dUltMeses(m => L.filter(e => String(e.criado_em || '').slice(0, 7) === m).length);
@@ -2923,7 +2939,7 @@ function vAdmin(){
     .sort((a, b) => String(b.ultima_atividade || '').localeCompare(String(a.ultima_atividade || '')));
   const zap = e => { const t = dig(e.telefone); return t.length >= 10 ? `<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/${t.startsWith('55') ? t : '55' + t}">WhatsApp</a>` : ''; };
   const zapCob = e => { const t = dig(e.telefone), ab = (e.assinatura || {}).aberta || {}; return t.length >= 10 ? `<a class="btn sm" target="_blank" rel="noopener" title="Mandar o link do boleto pelo WhatsApp" href="https://wa.me/${t.startsWith('55') ? t : '55' + t}?text=${encodeURIComponent(`Olá! Segue a mensalidade do NotaOne de ${nomeEmp(e)}: ${brl(ab.valor || valorMensEmp(e))}, vencimento ${dataBR(ab.venc)}.\nPague por boleto, PIX ou cartão neste link: ${ab.link}\nQualquer dúvida, estou à disposição.`)}">Mandar boleto</a>` : ''; };
-  const valMens = e => e.sem_mensalidade ? 'cortesia' : e.plano && e.plano.id ? brl(valorMensEmp(e)) + '<small style="font-weight:400;font-size:11px">/mês</small>' + (mensEsp(e) ? '<div><span class="tag" style="font-size:10px;background:#efe9ff;color:#5a3fc0">valor especial</span></div>' : '') : '<span class="small">sem plano</span>';
+  const valMens = e => e.escritorio_de ? '<span class="small">no escritório</span>' : e.sem_mensalidade ? 'cortesia' : e.plano && e.plano.id ? brl(valorMensEmp(e)) + '<small style="font-weight:400;font-size:11px">/mês</small>' + (mensEsp(e) ? '<div><span class="tag" style="font-size:10px;background:#efe9ff;color:#5a3fc0">valor especial</span></div>' : '') : '<span class="small">sem plano</span>';
   const sitMens = e => { const x = sitNotaone(e); return `<span class="tag ${x.cls}">${esc(x.txt)}</span>`; };
   return `<div class="card" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1"><h2 style="margin:0">Painel NotaOne</h2><div class="small">Todas as empresas do sistema · atualizado ${new Date(S.adm.em).toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' })}</div></div><button class="btn" data-act="admAtualizar">Atualizar</button></div>
   ${cardDemo()}
@@ -3021,7 +3037,7 @@ async function salvarValorNotaone(id, t, voltar){
    O administrador abre o sistema de qualquer ramo com uma empresa de exemplo e usa tudo como um cliente.
    Os dados ficam só na memória desta aba (db = null, local = exemplo): nada vai para o banco, a SEFAZ,
    o Storage ou o Asaas (api() recusa; a emissão é simulada como autorizada). Ao sair, volta tudo como estava. */
-const DEMO_RAMOS = [['comercio','Comércio (emite nota)'],['comercio_pf','Comércio PF (sem nota)'],['redes','Indústria'],['academia','Academia'],['protocolos','Protocolos de serviços'],['nfse','Emissor de NFS-e']];
+const DEMO_RAMOS = [['comercio','Comércio (emite nota)'],['comercio_pf','Comércio PF (sem nota)'],['redes','Indústria'],['academia','Academia'],['protocolos','Protocolos de serviços'],['nfse','Emissor de NFS-e'],['escritorio_nfe','Escritório de NF-e']];
 function demoDados(r){
   const hoje = isoNow().slice(0, 10), dh = (d, h = '10:00') => diaMais(hoje, d) + 'T' + h + ':00-03:00', L = {}, E = 'DEMO';
   const add = (col, o) => { const c = col === 'empresas' ? 'empresas' : `empresas/${E}/${col}`; (L[c] = L[c] || {})[o.id] = o; };
@@ -3065,6 +3081,21 @@ function demoDados(r){
     pr('t4', 4, '', 'Francisca das Chagas', '11144477735', 'Regularizar CPF', 'nova', dh(0, '08:00'), diaMais(hoje, 15), [H('nova', 'Demanda criada e enviada para Joana Lima.', dh(0, '08:00'))], J);
     pr('t5', 5, '', 'Raimundo Nonato Silva', '52998224725', 'Abertura de MEI', 'nova', dh(0, '09:30'), diaMais(hoje, 5), [H('nova', 'Demanda criada.', dh(0, '09:30'))]);
   }
+  if (r === 'escritorio_nfe'){ // escritório de contabilidade com várias empresas clientes, cada uma emitindo a NF-e do mês
+    const C = [['DEMO','11444777000161','DISTRIBUIDORA SÃO JOSÉ LTDA','Distribuidora São José',2380,15],['E2','22333444000172','MATERIAIS DE CONSTRUÇÃO PEREIRA LTDA','Pereira Materiais',5640,8],
+      ['E3','33444555000163','AGROPECUÁRIA BOA SAFRA LTDA','Agro Boa Safra',null],['E4','44555666000154','PAPELARIA E INFORMÁTICA CENTRAL LTDA','Papelaria Central',890,3],
+      ['E5','55666777000145','MÓVEIS ARTE RÚSTICA LTDA','Arte Rústica Móveis',null],['E6','66777888000136','CONFECÇÕES MARIA BONITA LTDA','Maria Bonita Confecções',1460,1],['E7','77888999000127','AUTO PEÇAS RIO LONGÁ LTDA','Rio Longá Auto Peças',null]];
+    L.empresas = {};
+    C.forEach(([id, cnpj, razao, fantasia, valor, dia], i) => {
+      L.empresas[id] = { ...base, id, cnpj, ie:'19' + String(4567890 + i * 1111), razao, fantasia, regime:'1', modulo:'comercio', serie_nfce:'1', prox_nfce:1, serie_nfe:'1', prox_nfe:valor ? 47 + i : 46 + i,
+        certificado:{ valido_ate:i === 4 ? diaMais(hoje, 18) + 'T23:59:59Z' : '2027-08-30T23:59:59Z' }, ...(id === 'DEMO' ? { plano:{ id:'1caixa', nome:'1 Caixa', valor:89.99, caixas:1 } } : { escritorio_de:'demo', sem_mensalidade:true }) };
+      const cc = `empresas/${id}/clientes`, pc = `empresas/${id}/produtos`, nc = `empresas/${id}/notas`;
+      L[pc] = { p1:{ id:'p1', descricao:'MERCADORIA DIVERSA', codigo:'001', unidade:'UN', preco:100, estoque:50, ncm:'84713012', origem:'0', cst_csosn:'102' } };
+      L[cc] = { c1:{ id:'c1', nome:'PREFEITURA MUNICIPAL DE CAMPO MAIOR', doc:'06554174000182', municipio:'Campo Maior', uf:'PI' } };
+      if (valor) L[nc] = { n1:{ id:'n1', ref:'n1', modelo:'55', serie:'1', numero:46 + i, data:hoje.slice(0, 8) + String(Math.min(dia, +hoje.slice(8, 10))).padStart(2, '0') + 'T10:30:00-03:00', total:valor, status:'autorizada', ambiente:'homologacao', op:'venda',
+        cliente:{ nome:'PREFEITURA MUNICIPAL DE CAMPO MAIOR' }, pags:[{ forma:'15', valor }], itens:[{ pid:'p1', d:'MERCADORIA DIVERSA', q:valor / 100, u:'UN', v:100, t:valor, desc:0 }], demo:true } };
+    });
+  }
   L.config = { empresaAtual:E };
   if (r === 'nfse' && MODULOS.nfse && MODULOS.nfse.demoDados) MODULOS.nfse.demoDados(add, dh); // exemplo do Emissor de NFS-e vem do arquivo do módulo
   if (r === 'redes' && MODULOS.redes && MODULOS.redes.demoDados) MODULOS.redes.demoDados(add, dh); // exemplo da indústria vem do arquivo do módulo
@@ -3087,13 +3118,16 @@ function demoEntrar(r){
   S.demoComo = null;
   S.demoMem = S.demoMem || {};
   unsubs.forEach(u => u()); unsubs = [];
+  if (!('escBk' in S)) S.escBk = S.escritorio || null;
   db = null; local = S.demoMem[r] || demoDados(r); S.demo = r; S.mode = 'local'; S.suporte = null;
-  S.empresas = Object.values(local.empresas || {}); S.tab = 'inicio'; S.pdv = false;
+  S.escritorio = r === 'escritorio_nfe' ? { limite:15 } : null; S.escNotas = null; // escritório de exemplo: aba Minhas empresas
+  S.empresas = Object.values(local.empresas || {}); S.tab = r === 'escritorio_nfe' ? 'escritorio' : 'inicio'; S.pdv = false;
   setEmp('DEMO', false); window.scrollTo(0, 0);
 }
 function demoSair(){
   const b = S.demoBk; if (!S.demo || !b) return;
   (S.demoMem = S.demoMem || {})[S.demo] = local; // volta no mesmo ponto se entrar de novo nesta aba
+  S.escritorio = S.escBk || null; delete S.escBk; S.escNotas = null;
   S.demo = null; S.demoComo = null; S.meuId = S.demoMeuId; db = b.db; local = b.local; S.mode = b.mode; S.suporte = null; S.demoBk = null; S.pdv = false;
   S.empresas = filtrarEmpresas(); S.tab = 'admin';
   setEmp(b.empId && S.empresas.some(e => e.id === b.empId) ? b.empId : (S.empresas[0] || {}).id || null, false);
@@ -3794,6 +3828,7 @@ async function aoMudarSessao(session){
   db = criarShim(SB); S.mode = 'db'; S.papel = 'gerente'; S.isAdmin = true; S.loadingDb = true; // até a lista de empresas chegar
   await SB.rpc('aceitar_convites');
   const { data:adm } = await SB.rpc('eh_admin'); S.adminPlat = !!adm; S.suporte = null; S.minhas = null;
+  S.escritorio = null; S.escNotas = null; try { const { data:es } = await SB.rpc('meu_escritorio'); S.escritorio = es && es.limite ? es : null; } catch(_){} // conta de escritório de NF-e
   // administrador da plataforma lê todas as empresas (Painel NotaOne), mas o sistema dele continua mostrando só as suas
   if (S.adminPlat){ const { data:ms } = await SB.from('membros').select('empresa_id').eq('user_id', uidAtual); S.minhas = new Set((ms || []).map(x => x.empresa_id)); }
   startDb(); carregarNcm(); render(); renderBadge();
@@ -5440,7 +5475,7 @@ function bannerAssinatura(){
   return `<div class="cert-ban ok"><span class="cert-ico">$</span><div class="cert-txt">Mensalidade do NotaOne: próxima vence em <b>${dataBR(ab.venc)}</b> (faltam ${d} dias) · <b>${brl(ab.valor)}</b>.</div><button class="btn" data-act="msPix" data-id="${esc(ab.id)}">Pagar antecipado</button></div>`;
 }
 function cardAssinatura(){
-  if (!S.mensal || !pode('empresa')) return '';
+  if (!S.mensal || !pode('empresa') || (emp() || {}).escritorio_de) return '';
   const a = msAss(), teste = S.mensal.teste ? ' <span class="tag w">modo de teste</span>' : '';
   const ep = emp() || {};
   // já escolheu o plano (cliente que já usa o sistema): não pede "Assinar" — a cobrança é gerada sozinha, no vencimento que já tinha
@@ -5554,6 +5589,54 @@ async function acoesMensal(a, t, id){
   }
   return false;
 }
+/* ---------- Escritório de NF-e (pedido do Lucas, 02/12/2026) ----------
+   Conta de escritório de contabilidade (tabela escritorios, liberada pelo suporte com definir_escritorio) que cadastra várias
+   empresas clientes e emite a NF-e de cada uma (normalmente uma por mês). Cada empresa é uma empresa comum do sistema
+   (certificado, numeração, produtos e clientes próprios); a aba "Minhas empresas" mostra quem já emitiu a nota do mês. */
+const escVaga = () => !!(S.escritorio && S.papelEmp !== 'operador' && S.empresas.length < num(S.escritorio.limite));
+const escCliente = () => !!(S.escritorio && S.empresas.length >= 1);
+async function escCarregar(){
+  if (S.escCarregando) return; S.escCarregando = true;
+  const ini = isoNow().slice(0, 8) + '01', ids = S.empresas.map(e => e.id), L = [];
+  try {
+    if (SB && db && !S.demo && ids.length){
+      const { data, error } = await SB.from('docs').select('empresa_id,d:data->>data,st:data->>status,mod:data->>modelo,tot:data->>total,num:data->>numero,amb:data->>ambiente,op:data->>op')
+        .in('empresa_id', ids).like('col', 'empresas/%/notas').gte('data->>data', ini);
+      if (error) throw error;
+      (data || []).forEach(r => L.push(r));
+    } else ids.forEach(id => Object.values(local['empresas/' + id + '/notas'] || {}).filter(n => String(n.data || '') >= ini)
+      .forEach(n => L.push({ empresa_id:id, d:n.data, st:n.status, mod:n.modelo, tot:n.total, num:n.numero, amb:n.ambiente, op:n.op })));
+    S.escNotas = L; S.escErro = null;
+  } catch(err){ S.escErro = err.message || 'Não foi possível carregar as notas.'; }
+  S.escCarregando = false; if (S.tab === 'escritorio') render();
+}
+function vEscritorio(){
+  if (!S.escNotas && !S.escErro) setTimeout(escCarregar, 0);
+  const ini = isoNow().slice(0, 8) + '01', mesNome = new Date(ini + 'T12:00:00').toLocaleDateString('pt-BR', { month:'long', year:'numeric' });
+  const notasDe = e => (S.escNotas || []).filter(n => n.empresa_id === e.id && n.mod === '55' && n.st === 'autorizada' && (n.op || 'venda') === 'venda' && (n.amb === 'producao' ? 'producao' : 'homologacao') === (e.ambiente === 'producao' ? 'producao' : 'homologacao'))
+    .sort((a, b) => String(b.d).localeCompare(String(a.d)));
+  const E = S.empresas.map(e => ({ e, n:notasDe(e) })), feitas = E.filter(x => x.n.length), faltam = E.filter(x => !x.n.length), total = r2(E.reduce((a, x) => a + x.n.reduce((b, n) => b + num(n.tot), 0), 0));
+  const f = S.escFiltro || 'todas', L = f === 'faltam' ? faltam : f === 'feitas' ? feitas : E;
+  const cert = e => { const d = diasAte((e.certificado || {}).valido_ate); return d === null ? '<span class="tag w">sem certificado</span>' : d < 0 ? '<span class="tag b">certificado vencido</span>' : d <= 30 ? `<span class="tag w">certificado vence em ${d} dia(s)</span>` : ''; };
+  const linha = ({ e, n }) => `<div class="fin-l nt-l esc-l">
+    <span class="esc-st ${n.length ? 'ok' : ''}">${n.length ? '✓' : '•'}</span>
+    <span style="flex:1;min-width:0"><b>${esc(e.fantasia || e.razao)}</b><br><span class="small">${fmtDoc(e.cnpj)} · ${e.ambiente === 'producao' ? 'produção' : '<b style="color:var(--warn)">teste</b>'} ${cert(e)}</span></span>
+    <span style="text-align:right;min-width:150px">${n.length ? `<b>${brl(n.reduce((a, x) => a + num(x.tot), 0))}</b><br><span class="small">${n.length > 1 ? n.length + ' NF-e · ' : ''}nº ${esc(n[0].num || '')} em ${dataBR(n[0].d)}</span>` : '<span class="small" style="color:var(--warn)">nota do mês não emitida</span>'}</span>
+    <span class="esc-bt"><button class="btn sm ${n.length ? '' : 'pri'}" data-act="escEmitir" data-id="${esc(e.id)}">Emitir NF-e</button><button class="btn sm" data-act="escAbrir" data-id="${esc(e.id)}">Abrir</button></span></div>`;
+  return `<div class="row" style="align-items:center"><h2 style="flex:1">Minhas empresas</h2>${escVaga() ? '<button class="btn pri" data-act="escNova" style="flex:0 0 auto">+ Nova empresa cliente</button>' : ''}</div>
+  <div class="esc-k">
+    <div class="card"><span class="small">Empresas</span><b>${S.empresas.length}<small> de ${num(S.escritorio.limite)}</small></b></div>
+    <div class="card"><span class="small">Nota de ${esc(mesNome)} emitida</span><b style="color:var(--ok)">${feitas.length}</b></div>
+    <div class="card"><span class="small">Falta emitir</span><b style="color:${faltam.length ? 'var(--warn)' : 'var(--ok)'}">${faltam.length}</b></div>
+    <div class="card"><span class="small">Valor emitido no mês</span><b>${brl(total)}</b></div></div>
+  <div class="card">
+    <div class="row" style="align-items:center;gap:8px;margin-bottom:6px"><div class="seg" style="flex:1;margin:0">${[['todas','Todas'],['faltam','Falta emitir (' + faltam.length + ')'],['feitas','Já emitidas (' + feitas.length + ')']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-act="escFiltro" data-f="${k}">${l}</button>`).join('')}</div>
+      <button class="btn sm" data-act="escAtualizar" style="flex:0 0 auto">${S.escCarregando ? 'Atualizando…' : 'Atualizar'}</button></div>
+    ${S.escErro ? `<div class="msg err">${esc(S.escErro)}</div>` : !S.escNotas ? '<p class="small">Carregando as notas do mês…</p>' : ''}
+    ${L.length ? L.map(linha).join('') : '<p class="small" style="padding:10px 0">Nenhuma empresa neste filtro.</p>'}
+    <p class="small" style="margin-top:10px">Conta só NF-e de venda autorizadas em ${esc(mesNome)}, no ambiente atual de cada empresa. <b>Emitir NF-e</b> abre a nota já na empresa certa; <b>Abrir</b> mostra o sistema completo dela (produtos, clientes, notas).</p></div>`;
+}
+
 function vInicio(){
   const hoje = isoNow().slice(0, 10), ontem = diaMais(hoje, -1), mesIni = hoje.slice(0, 8) + '01';
   const H = vendasDe(hoje, hoje), O = vendasDe(ontem, ontem), M = vendasDe(mesIni, hoje);
@@ -5882,6 +5965,11 @@ document.addEventListener('click', async ev => {
   switch (a){
     case 'fechar': closeModal(); break;
     case 'novaEmp': formEmpresa(); break;
+    case 'escNova': formEmpresa(); break;
+    case 'escAbrir': setEmp(id); S.tab = 'inicio'; render(); window.scrollTo(0, 0); break;
+    case 'escEmitir': setEmp(id); S.tab = 'nfe'; S.nfe = nfeVazia(); S.nfeForm = true; render(); window.scrollTo(0, 0); break;
+    case 'escAtualizar': S.escNotas = null; escCarregar(); break;
+    case 'escFiltro': S.escFiltro = t.dataset.f; render(); break;
     case 'editEmp': formEmpresa(emp()); break;
     case 'salvarEmp': salvarEmp(id); break;
     case 'salvarBalanca': salvarBalanca(); break;
