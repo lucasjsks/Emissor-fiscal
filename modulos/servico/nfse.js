@@ -27,7 +27,7 @@
   const notas = () => (S.ns_notas || []).slice().sort((a, b) => String(b.criada_em || '').localeCompare(String(a.criada_em || '')));
   const tomadores = () => (S.ns_tomadores || []).slice().sort((a, b) => (a.nome || '').localeCompare(b.nome || ''));
   const limite = () => num((emp() || {}).limite_nfse) || 10;
-  const ambiente = () => (emp() || {}).nfse_ambiente === 'producao' ? 'producao' : 'homologacao';
+  const ambiente = () => (emp() || {}).nfse_ambiente === 'homologacao' ? 'homologacao' : 'producao'; // produção por padrão (pedido do Lucas, 02/12/2026)
   const nomeCli = c => (c && (c.fantasia || c.razao)) || '';
   const cliDe = id => (S.ns_empresas || []).find(c => c.id === id);
 
