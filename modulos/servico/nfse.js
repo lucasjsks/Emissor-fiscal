@@ -1,0 +1,585 @@
+/* =====================================================================
+   NotaOne — MÓDULO SERVIÇO › EMISSOR DE NFS-e (pedido do Lucas, 02/12/2026)
+   Para ESCRITÓRIO DE CONTABILIDADE: cadastra as empresas clientes (até 10 no plano de R$ 159,90)
+   e emite a NFS-e do Padrão Nacional de cada uma, num lugar só.
+   A emissão é feita pela API da Notaas (servidor: api/_nfse.js, rota /api/evento tipo 'nfse').
+   Certificado: o do escritório (procuração eletrônica da Receita, serviço NFS-e — código 00233)
+   vale para todas as empresas clientes; ou o certificado A1 da própria empresa cliente.
+   Tudo o que é só deste módulo fica neste arquivo.
+   Usa as funções do núcleo (index.html): S, put, del, esc, num, isoNow, dataBR, fld, sel, openModal,
+   closeModal, mhead, toast, safe, val, $, dig, fmtDoc, pode, render, emp, api, brl, dKpi, dBarrasH,
+   dBarrasV, dVazio, dUltMeses, cnpjOk, cpfOk, buscarCep, lerBase64, clone.
+   Coleções (empresas/<id>/...): ns_empresas e ns_notas (só o servidor grava), ns_tomadores (a equipe grava).
+   ===================================================================== */
+(window.NOTAONE_MODULOS = window.NOTAONE_MODULOS || []).push(() => {
+  const hojeISO = () => isoNow().slice(0, 10);
+  const mesAtual = () => hojeISO().slice(0, 7);
+  const r2 = v => Math.round((Number(v) || 0) * 100) / 100;
+  const pct = v => String(r2(v)).replace('.', ',') + '%';
+  const MES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  const mesNome = m => m ? MES[+m.slice(5, 7) - 1] + '/' + m.slice(0, 4) : '';
+  const fone = t => { const d = dig(t); return d.length >= 10 ? (d.startsWith('55') ? d : '55' + d) : ''; };
+  const docOk = d => { d = dig(d); return d.length === 14 ? cnpjOk(d) : d.length === 11 ? cpfOk(d) : false; };
+  const REGIME = { '1':'Simples Nacional / MEI', '2':'Simples — excesso de sublimite', '3':'Regime normal (Lucro Presumido/Real)' };
+
+  const clientes = () => (S.ns_empresas || []).slice().sort((a, b) => (a.fantasia || a.razao || '').localeCompare(b.fantasia || b.razao || ''));
+  const ativos = () => clientes().filter(c => c.ativo !== false);
+  const notas = () => (S.ns_notas || []).slice().sort((a, b) => String(b.criada_em || '').localeCompare(String(a.criada_em || '')));
+  const tomadores = () => (S.ns_tomadores || []).slice().sort((a, b) => (a.nome || '').localeCompare(b.nome || ''));
+  const limite = () => num((emp() || {}).limite_nfse) || 10;
+  const ambiente = () => (emp() || {}).nfse_ambiente === 'producao' ? 'producao' : 'homologacao';
+  const nomeCli = c => (c && (c.fantasia || c.razao)) || '';
+  const cliDe = id => (S.ns_empresas || []).find(c => c.id === id);
+
+  // situação da nota
+  const SIT = { processando:['Enviando…','w'], autorizada:['Autorizada','g'], rejeitada:['Recusada','b'], erro_envio:['Erro no envio','b'], cancelando:['Cancelando…','w'], cancelada:['Cancelada',''] };
+  const tagSit = n => { const s = SIT[n.status] || [n.status, '']; return `<span class="tag ${s[1]}">${s[0]}</span>`; };
+  const valida = n => n.status === 'autorizada';
+  const problema = n => ['rejeitada', 'erro_envio'].includes(n.status);
+  const certTxt = c => { const k = (c.cert || {}).modo; if (!k) return ['sem certificado', 'b']; const d = (c.cert || {}).valido_ate;
+    const dias = d ? Math.floor((Date.parse(d) - Date.now()) / 864e5) : null;
+    if (dias !== null && dias < 0) return ['certificado vencido', 'b'];
+    return [(k === 'procuracao' ? 'procuração' : 'certificado próprio') + (d ? ' até ' + dataBR(String(d).slice(0, 10)) : ''), dias !== null && dias <= 30 ? 'w' : 'g']; };
+
+  // chamada ao servidor (no modo de teste do Painel tudo é simulado aqui mesmo)
+  async function nfse(acao, dados = {}){
+    if (S.demo) return demo(acao, dados);
+    return api('evento', { tipo:'nfse', acao, empresa_id:S.empId, ...dados });
+  }
+
+  /* ---------------- Notas de serviço ---------------- */
+  function vNotas(){
+    estilo();
+    const q = (S.nsBusca || '').trim().toLowerCase(), m = S.nsMes === undefined ? mesAtual() : S.nsMes, fc = S.nsCli || '', fs = S.nsSit || '';
+    const L = notas();
+    const meses = [...new Set([mesAtual(), ...L.map(n => (n.criada_em || '').slice(0, 7))].filter(Boolean))].sort().reverse();
+    const doMes = L.filter(n => !m || (n.criada_em || '').slice(0, 7) === m);
+    const lista = (q ? L : doMes).filter(n => !fc || n.cliente_id === fc)
+      .filter(n => !fs || (fs === 'problema' ? problema(n) : n.status === fs))
+      .filter(n => !q || [n.numero, n.cliente_nome, n.tomador && n.tomador.nome, n.tomador && n.tomador.doc, n.servico && n.servico.descricao, n.chave].some(x => String(x || '').toLowerCase().includes(q)) || (dig(q) && dig((n.tomador || {}).doc).includes(dig(q))));
+    const aut = doMes.filter(valida), prob = L.filter(problema), lim = S.nsLim || 30;
+    const semEmp = !ativos().length;
+    return `<div class="row" style="align-items:center"><h2 style="flex:1">Notas de serviço</h2>${pode('emitir') && !semEmp ? '<button class="btn pri" data-act="nsNova" style="flex:0 0 auto">+ Nova NFS-e</button>' : ''}</div>
+    ${faixaAmbiente()}
+    ${semEmp ? `<div class="msg info">Comece cadastrando as <b>empresas clientes</b> do escritório (até ${limite()}). ${pode('empresa') ? '<button class="btn sm pri" data-act="nsEmpNova">+ Cadastrar empresa cliente</button>' : ''}</div>` : ''}
+    <div class="dsh-kpis">${dKpi('Notas autorizadas', aut.length, m ? 'em ' + mesNome(m) : 'em todos os meses', '#13804a')}${dKpi('Valor dos serviços', brl(aut.reduce((a, n) => a + num(n.valor), 0)), m ? mesNome(m) : 'total', '#257de0')}${dKpi('ISS das notas', brl(aut.reduce((a, n) => a + num(n.iss), 0)), 'retido ' + brl(aut.filter(n => n.iss_retido).reduce((a, n) => a + num(n.iss), 0)), '#6a4ce2')}${dKpi('Com problema', prob.length, prob.length ? 'toque para ver' : 'nenhuma 👏', prob.length ? '#c2362f' : '#0A1630')}</div>
+    <div class="card"><div class="row" style="margin:0;flex-wrap:wrap"><input id="nsBusca" placeholder="Buscar por nº, tomador, CPF/CNPJ ou serviço…" value="${esc(S.nsBusca || '')}" autocomplete="off" style="flex:3;min-width:200px">
+      <select id="nsMes" style="flex:1;min-width:120px"><option value="">Todos os meses</option>${meses.map(x => `<option value="${x}" ${m === x ? 'selected' : ''}>${mesNome(x)}</option>`).join('')}</select>
+      <select id="nsCli" style="flex:1;min-width:150px"><option value="">Todas as empresas</option>${clientes().map(c => `<option value="${esc(c.id)}" ${fc === c.id ? 'selected' : ''}>${esc(nomeCli(c))}</option>`).join('')}</select></div>
+      <div class="seg" style="margin-top:8px;flex-wrap:wrap">${[['', 'Todas'], ['autorizada', 'Autorizadas'], ['processando', 'Enviando'], ['problema', 'Com problema'], ['cancelada', 'Canceladas']].map(([k, l]) => `<button data-act="nsSit" data-s="${k}" class="${fs === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      ${q ? '<p class="small" style="margin:6px 0 0">Buscando em todos os meses.</p>' : ''}</div>
+    <div class="card">${lista.length ? `<div class="fin-lista">${lista.slice(0, lim).map(n => `
+      <div class="fin-l nt-l ${problema(n) ? 'vencido' : n.status === 'processando' ? 'hoje' : ''}" data-act="nsVer" data-id="${esc(n.id)}">
+        <div class="fin-v">${(n.criada_em || '').slice(8, 10)}/${(n.criada_em || '').slice(5, 7)}<small>${String(n.criada_em || '').slice(11, 16)}</small></div>
+        <div class="fin-d"><b>${n.numero ? 'NFS-e nº ' + esc(n.numero) + ' · ' : ''}${esc(n.cliente_nome)}</b><span>para ${esc((n.tomador || {}).nome || 'consumidor não identificado')} · ${esc(String((n.servico || {}).descricao || '').slice(0, 60))}</span></div>
+        <div class="fin-r"><b style="white-space:nowrap">${brl(n.valor)}</b> ${tagSit(n)}</div></div>`).join('')}</div>
+      ${lista.length > lim ? `<div class="actions"><button class="btn" data-act="nsMais">Mostrar mais (${lista.length - lim})</button></div>` : ''}`
+      : `<p class="empty">${L.length ? 'Nenhuma nota neste filtro.' : semEmp ? 'Depois de cadastrar as empresas, as notas aparecem aqui.' : 'Nenhuma nota ainda. Toque em <b>+ Nova NFS-e</b>.'}</p>`}</div>`;
+  }
+  const faixaAmbiente = () => ambiente() === 'producao' ? '' : `<div class="msg warn" style="margin-bottom:10px"><b>Ambiente de teste (homologação):</b> as notas não têm valor fiscal. ${pode('empresa') ? 'Para emitir de verdade, mude em <b>Empresa → Emissor de NFS-e</b>.' : ''}</div>`;
+
+  /* ---------------- Nova NFS-e ---------------- */
+  function formNota(base){
+    estilo();
+    const A = ativos(); if (!A.length) return toast('Cadastre primeiro uma empresa cliente.');
+    base = base || {};
+    const c = cliDe(base.cliente_id || S.nsCli) || A[0], p = c.padrao || {}, t = base.tomador || {};
+    S.nsForm = { cliente_id:c.id };
+    const E = t.endereco || {}, S_ = base.servico || {};
+    const aliq = base.aliquota !== undefined ? String(base.aliquota).replace('.', ',') : p.aliquota !== '' && p.aliquota !== undefined ? String(p.aliquota).replace('.', ',') : '';
+    // formulário compacto (pedido do Lucas, 02/12/2026): 3 ou 4 campos por linha no computador
+    openModal(`${mhead('Nova NFS-e')}<div class="ns-form">
+      ${ambiente() !== 'producao' ? '<div class="msg warn">Ambiente de teste: a nota não tem valor fiscal.</div>' : ''}
+      <h3>1. Quem presta o serviço</h3>
+      ${sel('nsfCli', 'Empresa (prestador) *', c.id, A.map(x => [x.id, nomeCli(x) + ' · ' + fmtDoc(x.doc)]))}
+      <div id="nsfCert">${avisoCert(c)}</div>
+      <h3>2. Tomador (quem contratou)</h3>
+      <div class="ns-r3"><div><label for="nsfTomBusca">Buscar tomador já usado</label><input id="nsfTomBusca" list="nsfTomLista" placeholder="nome ou CPF/CNPJ" autocomplete="off">
+        <datalist id="nsfTomLista">${tomadores().map(x => `<option value="${esc(x.nome)} · ${esc(fmtDoc(x.doc))}">`).join('')}</datalist></div>
+        ${fld('nsfTomDoc', 'CPF ou CNPJ', t.doc ? fmtDoc(t.doc) : '', 'inputmode="numeric" autocomplete="off" placeholder="vazio = não identificado"')}${fld('nsfTomNome', 'Nome / razão social', t.nome)}</div>
+      <div class="ns-r3">${fld('nsfTomEmail', 'E-mail (recebe a nota)', t.email, 'type="email"')}${fld('nsfTomFone', 'WhatsApp', t.telefone, 'inputmode="tel"')}<div><label>&nbsp;</label><label class="chk"><input type="checkbox" id="nsfGuardar" checked> Guardar tomador</label></div></div>
+      <details class="ns-det"><summary>Endereço do tomador (opcional)</summary>
+        <div class="ns-r3">${fld('nsfTomCep', 'CEP', E.cep, 'inputmode="numeric"')}${fld('nsfTomLog', 'Rua', E.logradouro)}${fld('nsfTomNum', 'Número', E.numero)}</div>
+        <div class="ns-r3">${fld('nsfTomBai', 'Bairro', E.bairro)}${fld('nsfTomCid', 'Cidade', E.cidade)}${fld('nsfTomUf', 'UF', E.uf, 'maxlength="2"')}</div></details>
+      <h3>3. Serviço</h3>
+      <div><label for="nsfDesc">Descrição do serviço *</label><textarea id="nsfDesc" rows="2" placeholder="ex.: Serviços de consultoria contábil referentes a novembro/2026">${esc(S_.descricao || p.descricao || '')}</textarea></div>
+      <div class="ns-r3">${fld('nsfCod', 'Código do serviço (nacional)', S_.codigo || p.codigo || '', 'inputmode="numeric" maxlength="6" placeholder="6 dígitos"')}${fld('nsfComp', 'Competência', base.competencia || mesAtual(), 'type="month"')}${fld('nsfInfo', 'Informações complementares', S_.info || '', 'placeholder="opcional"')}</div>
+      <h3>4. Valores</h3>
+      <div class="ns-r4">${fld('nsfValor', 'Valor do serviço *', base.valor ? fmtRS(base.valor) : '', 'data-rs inputmode="decimal"')}${fld('nsfDescNt', 'Desconto', base.desconto ? fmtRS(base.desconto) : '', 'data-rs inputmode="decimal"')}${fld('nsfAliq', 'Alíquota ISS (%)', aliq, 'inputmode="decimal" placeholder="ex.: 2"')}<div><label>&nbsp;</label><label class="chk"><input type="checkbox" id="nsfRetido" ${base.iss_retido ? 'checked' : ''}> ISS retido</label></div></div>
+      <div id="nsfResumo" class="ns-resumo"></div>
+      <div id="errM"></div>
+      <div class="actions"><button class="btn pri" data-act="nsEmitir">Emitir NFS-e</button></div></div>`);
+    $('#mbox').classList.add('compacto');
+    resumoForm();
+  }
+  function avisoCert(c){
+    if (!c) return '';
+    const [t, k] = certTxt(c);
+    if (k === 'b' && !S.demo) return `<div class="msg ${t === 'sem certificado' ? 'warn' : 'err'}">${esc(nomeCli(c))}: <b>${t}</b>. ${t === 'sem certificado' ? 'Sem certificado a prefeitura recusa a nota.' : ''} ${pode('empresa') ? 'Envie em <b>Empresa → Emissor de NFS-e</b> (certificado do escritório) ou na ficha da empresa (certificado próprio).' : 'Peça ao gerente para enviar o certificado.'}</div>`;
+    return `<p class="small" style="margin:2px 0 0">${esc(REGIME[c.regime] || '')} · ${esc(c.municipio || '')}/${esc(c.uf || '')} · <span class="tag ${k}">${t}</span></p>`;
+  }
+  function resumoForm(){
+    const el = $('#nsfResumo'); if (!el) return;
+    const v = rs(val('nsfValor')), d = rs(val('nsfDescNt')), a = num(val('nsfAliq')), base = Math.max(0, v - d), iss = r2(base * a / 100), ret = $('#nsfRetido') && $('#nsfRetido').checked;
+    el.innerHTML = v > 0 ? `<div><span>Base de cálculo</span><b>${brl(base)}</b></div><div><span>ISS (${pct(a)})</span><b>${brl(iss)}</b></div><div><span>${ret ? 'Tomador paga (com ISS retido)' : 'Valor líquido'}</span><b>${brl(ret ? base - iss : base)}</b></div>` : '';
+  }
+  // campos em reais (data-rs): o núcleo formata "R$ 1.250,00"; numRS do núcleo lê de volta (vazio = 0)
+  const rs = v => { const n = numRS(v); return isNaN(n) ? 0 : r2(n); };
+  function dadosForm(){
+    const c = cliDe(val('nsfCli'));
+    return { cliente_id:c ? c.id : '',
+      tomador:{ doc:dig(val('nsfTomDoc')), nome:val('nsfTomNome'), email:val('nsfTomEmail'), telefone:val('nsfTomFone'),
+        endereco:{ cep:dig(val('nsfTomCep')), logradouro:val('nsfTomLog'), numero:val('nsfTomNum'), bairro:val('nsfTomBai'), cidade:val('nsfTomCid'), uf:val('nsfTomUf').toUpperCase() } },
+      servico:{ descricao:val('nsfDesc'), codigo:dig(val('nsfCod')), info:val('nsfInfo') },
+      valores:{ total:rs(val('nsfValor')), desconto:rs(val('nsfDescNt')), aliquota:num(val('nsfAliq')), iss_retido:$('#nsfRetido').checked },
+      competencia:val('nsfComp') };
+  }
+  function conferir(d){
+    const e = [], c = cliDe(d.cliente_id);
+    if (!c) e.push('Escolha a empresa que presta o serviço.');
+    if (d.servico.descricao.length < 5) e.push('Descreva o serviço prestado.');
+    if (!(d.valores.total > 0)) e.push('Informe o valor do serviço.');
+    if (!(d.valores.aliquota >= 0 && d.valores.aliquota <= 5) || val('nsfAliq') === '') e.push('Informe a alíquota do ISS (de 0% a 5%).');
+    if (d.valores.desconto > 0 && d.valores.desconto >= d.valores.total) e.push('O desconto não pode ser maior que o valor.');
+    if (d.tomador.doc && !docOk(d.tomador.doc)) e.push('CPF/CNPJ do tomador inválido.');
+    if (d.tomador.doc.length === 14 && d.tomador.nome.length < 2) e.push('Informe a razão social do tomador.');
+    if (d.servico.codigo && d.servico.codigo.length !== 6) e.push('O código do serviço tem 6 dígitos.');
+    return e;
+  }
+  async function emitir(t){
+    const d = dadosForm(), e = conferir(d);
+    if (e.length) return $('#errM').innerHTML = `<div class="msg err">${e.join('<br>')}</div>`;
+    d.id = 'ns' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    t.disabled = true; $('#errM').innerHTML = '<div class="msg info">Enviando para a prefeitura…</div>';
+    try {
+      const r = await nfse('emitir', { nota:d, guardar_tomador:$('#nsfGuardar').checked });
+      verNota(r.nota.id, r.nota);
+      if (r.nota.status === 'processando') acompanhar(r.nota.id);
+    } catch(err){ t.disabled = false; $('#errM').innerHTML = `<div class="msg err">${esc(err.message || 'Não foi possível emitir.')}</div>`; }
+  }
+  // a emissão é assíncrona: consulta a cada 3 s por até 1 min (o webhook também atualiza)
+  async function acompanhar(id){
+    for (let i = 0; i < 20; i++){
+      await new Promise(ok => setTimeout(ok, 3000));
+      const n = notas().find(x => x.id === id);
+      if (n && n.status !== 'processando' && n.status !== 'cancelando') break;
+      try { const r = await nfse('status', { nota_id:id }); if (S.nsAberta === id && $('#modal').classList.contains('on')) verNota(id, r.nota);
+        if (!['processando', 'cancelando'].includes(r.nota.status)){ toast(r.nota.status === 'autorizada' ? '✅ NFS-e nº ' + (r.nota.numero || '') + ' autorizada.' : r.nota.status === 'cancelada' ? 'Nota cancelada.' : '⚠ A prefeitura recusou a nota. Veja o motivo.'); return; } }
+      catch(_){ /* tenta de novo */ }
+    }
+  }
+
+  /* ---------------- Ver nota ---------------- */
+  function verNota(id, nNova){
+    estilo();
+    const n = nNova || notas().find(x => x.id === id); if (!n) return;
+    S.nsAberta = n.id;
+    const tom = n.tomador || {}, tel = fone(tom.telefone), c = cliDe(n.cliente_id) || {};
+    const err = n.erro || {};
+    openModal(`${mhead(n.numero ? 'NFS-e nº ' + esc(n.numero) : 'NFS-e')}
+      <div class="ns-cab"><div><small>${esc(nomeCli(c) || n.cliente_nome)}</small><b>${brl(n.valor)}</b><span>${n.numero ? 'NFS-e nº ' + esc(n.numero) : 'aguardando número'} · competência ${mesNome(n.competencia)}</span></div><div style="text-align:right">${tagSit(n)}${n.ambiente !== 'producao' ? '<div><span class="tag w" style="margin-top:4px">teste</span></div>' : ''}</div></div>
+      ${n.status === 'processando' ? '<div class="msg info">A prefeitura está processando a nota. Isso leva alguns segundos — esta tela se atualiza sozinha.</div>' : ''}
+      ${n.status === 'cancelando' ? '<div class="msg info">Pedido de cancelamento enviado. Aguardando a resposta da prefeitura.</div>' : ''}
+      ${problema(n) ? `<div class="msg err"><b>${n.status === 'erro_envio' ? 'A nota não chegou à prefeitura.' : 'A prefeitura recusou a nota.'}</b><br>${esc(err.mensagem || '')}${(err.detalhes || []).length ? '<ul style="margin:6px 0 0 18px;padding:0">' + err.detalhes.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>' : ''}<br><span class="small">Corrija e emita de novo pelo botão <b>Corrigir e emitir de novo</b>.</span></div>` : ''}
+      ${(n.cancel || {}).recusado && n.status === 'autorizada' ? '<div class="msg warn">A prefeitura não aceitou o cancelamento (prazo ou análise). A nota continua válida.</div>' : ''}
+      <div class="ns-g"><div><small>Prestador</small><b>${esc(nomeCli(c) || n.cliente_nome)}</b><span>${fmtDoc(n.cliente_doc || c.doc || '')}</span></div>
+        <div><small>Tomador</small><b>${esc(tom.nome || 'Não identificado')}</b><span>${tom.doc ? fmtDoc(tom.doc) : ''}${tom.email ? ' · ' + esc(tom.email) : ''}</span></div></div>
+      <p><b>Serviço:</b> ${esc((n.servico || {}).descricao || '')}${(n.servico || {}).codigo ? `<br><span class="small">Código ${esc(n.servico.codigo)}</span>` : ''}</p>
+      <div class="ns-resumo"><div><span>Valor</span><b>${brl(n.valor)}</b></div>${num(n.desconto) ? `<div><span>Desconto</span><b>${brl(n.desconto)}</b></div>` : ''}<div><span>ISS (${pct(n.aliquota)})${n.iss_retido ? ' retido' : ''}</span><b>${brl(n.iss)}</b></div></div>
+      ${n.chave ? `<p class="small" style="word-break:break-all">Chave de acesso: ${esc(n.chave)}</p>` : ''}
+      <p class="small">Emitida em ${dataBR(n.criada_em)} às ${String(n.criada_em || '').slice(11, 16)}${n.cancelada_em ? ' · cancelada em ' + dataBR(String(n.cancelada_em).slice(0, 10)) : ''}${(n.cancel || {}).motivo ? ' · motivo: ' + esc(n.cancel.motivo) : ''}</p>
+      <div class="actions ns-acoes" style="justify-content:flex-start;flex-wrap:wrap">
+        ${valida(n) || n.status === 'cancelada' ? `<button class="btn pri" data-act="nsPdf" data-id="${esc(n.id)}">PDF da nota</button><button class="btn" data-act="nsXml" data-id="${esc(n.id)}">XML</button>` : ''}
+        ${valida(n) && tel ? `<button class="btn" data-act="nsZap" data-id="${esc(n.id)}">Enviar no WhatsApp</button>` : ''}
+        ${valida(n) && tom.email ? `<button class="btn" data-act="nsEmail" data-id="${esc(n.id)}">Enviar por e-mail</button>` : ''}
+        ${['processando', 'cancelando'].includes(n.status) ? `<button class="btn" data-act="nsAtualizar" data-id="${esc(n.id)}">Atualizar situação</button>` : ''}
+        ${problema(n) && pode('emitir') ? `<button class="btn pri" data-act="nsCorrigir" data-id="${esc(n.id)}">Corrigir e emitir de novo</button>` : ''}
+        ${valida(n) && pode('emitir') ? `<button class="btn" data-act="nsCopiar" data-id="${esc(n.id)}">Emitir outra igual</button>` : ''}
+        ${valida(n) && pode('empresa') ? `<button class="btn bad" data-act="nsCancelar" data-id="${esc(n.id)}">Cancelar nota</button>` : ''}</div>`);
+  }
+  async function abrirDoc(id, tipo){
+    const n = notas().find(x => x.id === id); if (!n) return;
+    const ja = tipo === 'pdf' ? n.pdf_url : n.xml_url;
+    // abre a janela antes (o navegador bloqueia janela aberta depois de esperar o servidor)
+    const w = ja ? null : window.open('', '_blank');
+    try {
+      const r = ja ? { url:ja } : await nfse(tipo, { nota_id:id });
+      if (r.url){ if (w) w.location = r.url; else window.open(r.url, '_blank'); return; }
+      if (r.xml){ const b = new Blob([r.xml], { type:'application/xml' }), u = URL.createObjectURL(b); if (w) w.location = u; else window.open(u, '_blank'); return; }
+      if (w) w.close();
+    } catch(err){ if (w) w.close(); toast(err.message || 'Documento indisponível agora.'); }
+  }
+  function msgNota(n){
+    const c = cliDe(n.cliente_id) || {}, nome = String((n.tomador || {}).nome || '').split(' ')[0];
+    return `Olá${nome ? ' ' + nome : ''}! Segue a nota fiscal de serviço${n.numero ? ' nº ' + n.numero : ''} de ${nomeCli(c) || n.cliente_nome}, no valor de ${brl(n.valor)}.${n.pdf_url ? '\n\nPDF da nota: ' + n.pdf_url : ''}${n.chave ? '\nChave de acesso: ' + n.chave : ''}`;
+  }
+  function formCancelar(id){
+    const n = notas().find(x => x.id === id); if (!n) return;
+    openModal(`${mhead('Cancelar NFS-e' + (n.numero ? ' nº ' + esc(n.numero) : ''))}
+      <p><b>${esc(n.cliente_nome)}</b> → ${esc((n.tomador || {}).nome || 'não identificado')} · ${brl(n.valor)}</p>
+      ${sel('nsCanCod', 'Motivo', '1', [['1', 'Erro na emissão'], ['2', 'Serviço não prestado'], ['9', 'Outros']])}
+      <div><label for="nsCanTxt">Explique (pelo menos 15 letras)</label><textarea id="nsCanTxt" rows="2" placeholder="ex.: valor do serviço informado errado"></textarea></div>
+      <p class="small">A prefeitura confere o prazo de cancelamento. Se passou do prazo, ela pode recusar ou analisar o pedido.</p>
+      <div id="errM"></div><div class="actions"><button class="btn bad" data-act="nsCancelarOk" data-id="${esc(n.id)}">Pedir cancelamento</button></div>`);
+  }
+  async function cancelar(id, t){
+    const motivo = val('nsCanTxt').trim();
+    if (motivo.length < 15) return $('#errM').innerHTML = '<div class="msg err">Escreva o motivo com pelo menos 15 letras.</div>';
+    t.disabled = true;
+    try { const r = await nfse('cancelar', { nota_id:id, motivo, codigo:val('nsCanCod') }); verNota(id, r.nota); toast('Pedido de cancelamento enviado.'); acompanhar(id); }
+    catch(err){ t.disabled = false; $('#errM').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
+  }
+
+  /* ---------------- Empresas clientes ---------------- */
+  function vEmpresas(){
+    estilo();
+    const C = clientes(), at = ativos().length, mes = mesAtual();
+    return `<div class="row" style="align-items:center"><h2 style="flex:1">Empresas clientes</h2>${pode('empresa') ? `<button class="btn pri" data-act="nsEmpNova" style="flex:0 0 auto" ${at >= limite() ? 'disabled title="Limite do plano atingido"' : ''}>+ Nova empresa</button>` : ''}</div>
+    <p class="small" style="margin:-4px 0 10px"><b>${at} de ${limite()}</b> empresas do plano. Cada empresa emite a própria NFS-e pelo Emissor Nacional.</p>
+    ${C.length ? `<div class="card"><div class="fin-lista">${C.map(c => { const [ct, ck] = certTxt(c), nm = notas().filter(n => n.cliente_id === c.id && valida(n) && (n.criada_em || '').slice(0, 7) === mes);
+      return `<div class="fin-l nt-l ${c.ativo === false ? 'ns-off' : ''}" data-act="nsEmpVer" data-id="${esc(c.id)}">
+        <div class="fin-d"><b>${esc(nomeCli(c))}${c.ativo === false ? ' <span class="tag">desativada</span>' : ''}</b><span>${fmtDoc(c.doc)} · ${esc(c.municipio || '')}/${esc(c.uf || '')} · ${esc(REGIME[c.regime] || '')}</span></div>
+        <div class="fin-r" style="text-align:right"><span class="tag ${ck}">${ct}</span><div class="small">${nm.length} nota(s) no mês · ${brl(nm.reduce((a, n) => a + num(n.valor), 0))}</div></div></div>`; }).join('')}</div></div>`
+      : `<div class="card empty">Nenhuma empresa cliente ainda.${pode('empresa') ? '<br><br><button class="btn pri" data-act="nsEmpNova">+ Cadastrar a primeira</button>' : ''}</div>`}
+    <div class="card"><h3 style="margin-top:0">Como autorizar o escritório a emitir (procuração)</h3>
+      <ol class="small" style="margin:0;padding-left:18px;line-height:1.6"><li>O cliente (ou o escritório, com o certificado do cliente) entra no <b>e-CAC / Portal de Serviços da Receita Federal</b>.</li>
+      <li>Abre <b>Procuração eletrônica</b> → cadastrar procuração para o CNPJ do escritório.</li>
+      <li>Marca o serviço <b>NFS-e (código 00233)</b> e a validade (até 5 anos).</li>
+      <li>Aqui no sistema, envie o <b>certificado A1 do escritório</b> em <b>Empresa → Emissor de NFS-e</b>. Ele vale para todas as empresas clientes.</li></ol>
+      <p class="small">Sem procuração, envie o <b>certificado A1 da própria empresa</b> na ficha dela.</p></div>`;
+  }
+  function verEmpresa(id){
+    const c = cliDe(id); if (!c) return;
+    const p = c.padrao || {}, [ct, ck] = certTxt(c), N = notas().filter(n => n.cliente_id === c.id);
+    openModal(`${mhead(esc(nomeCli(c)))}
+      <p><b>${esc(c.razao)}</b><br>${fmtDoc(c.doc)}${c.im ? ' · IM ' + esc(c.im) : ''} · ${esc(REGIME[c.regime] || '')}<br>${esc(c.logradouro || '')}${c.numero ? ', ' + esc(c.numero) : ''}${c.bairro ? ' — ' + esc(c.bairro) : ''} · ${esc(c.municipio || '')}/${esc(c.uf || '')}</p>
+      <p><span class="tag ${ck}">${ct}</span> ${c.ativo === false ? '<span class="tag">desativada</span>' : ''} <span class="tag ${(c.notaas || {}).ambiente === 'producao' ? 'g' : 'w'}">${(c.notaas || {}).ambiente === 'producao' ? 'produção' : 'teste'}</span></p>
+      <p class="small">Padrão das notas: ${p.codigo ? 'código ' + esc(p.codigo) : 'sem código'} · ISS ${p.aliquota !== '' && p.aliquota !== undefined ? pct(p.aliquota) : '—'}${p.descricao ? ' · "' + esc(p.descricao.slice(0, 80)) + '"' : ''}</p>
+      <p class="small">${N.filter(valida).length} nota(s) autorizada(s) · ${brl(N.filter(valida).reduce((a, n) => a + num(n.valor), 0))} no total</p>
+      <div class="actions ns-acoes" style="justify-content:flex-start;flex-wrap:wrap">
+        ${c.ativo !== false && pode('emitir') ? `<button class="btn pri" data-act="nsNovaDe" data-id="${esc(c.id)}">+ Nova NFS-e desta empresa</button>` : ''}
+        ${pode('empresa') ? `<button class="btn" data-act="nsEmpEditar" data-id="${esc(c.id)}">Editar dados</button>
+        <button class="btn" data-act="nsCertProprio" data-id="${esc(c.id)}">Enviar certificado próprio</button>
+        <button class="btn" data-act="nsEmpAtivar" data-id="${esc(c.id)}">${c.ativo === false ? 'Reativar' : 'Desativar'}</button>` : ''}
+        <button class="btn" data-act="nsVerNotasDe" data-id="${esc(c.id)}">Ver notas</button></div>`);
+  }
+  function formEmpresa(c){
+    const novo = !c; c = c || { regime:'1', padrao:{} }; const p = c.padrao || {};
+    openModal(`${mhead(novo ? 'Nova empresa cliente' : 'Editar · ' + esc(nomeCli(c)))}
+      <div class="row">${fld('nseDoc', 'CNPJ (ou CPF) *', c.doc ? fmtDoc(c.doc) : '', `inputmode="numeric" autocomplete="off" ${novo ? '' : 'disabled'}`)}${fld('nseIm', 'Inscrição municipal', c.im)}</div>
+      <div id="nseInfo" class="small"></div>
+      <div class="row">${fld('nseRazao', 'Razão social *', c.razao)}${fld('nseFant', 'Nome fantasia', c.fantasia)}</div>
+      <div class="row">${sel('nseReg', 'Regime tributário *', c.regime || '1', Object.entries(REGIME))}${fld('nseEmail', 'E-mail', c.email, 'type="email"')}</div>
+      <div class="row">${fld('nseCep', 'CEP', c.cep, 'inputmode="numeric"')}${fld('nseLog', 'Rua', c.logradouro)}</div>
+      <div class="row">${fld('nseNum', 'Número', c.numero)}${fld('nseBai', 'Bairro', c.bairro)}</div>
+      <div class="row">${fld('nseMun', 'Município', c.municipio)}${fld('nseUf', 'UF', c.uf, 'maxlength="2"')}</div>
+      <div class="row">${fld('nseIbge', 'Código IBGE do município *', c.ibge, 'inputmode="numeric" maxlength="7" placeholder="o CEP preenche sozinho"')}${fld('nseFone', 'Telefone', c.telefone)}</div>
+      <h3 style="margin:10px 0 4px">Padrão das notas desta empresa</h3><p class="small" style="margin:0 0 6px">Já vem preenchido em cada nota nova (dá para mudar na hora).</p>
+      <div class="row">${fld('nsePCod', 'Código do serviço (tributação nacional)', p.codigo, 'inputmode="numeric" maxlength="6" placeholder="6 dígitos, ex.: 171901"')}${fld('nsePAliq', 'Alíquota do ISS (%)', p.aliquota !== '' && p.aliquota !== undefined ? String(p.aliquota).replace('.', ',') : '', 'inputmode="decimal" placeholder="ex.: 2"')}</div>
+      <div><label for="nsePDesc">Descrição padrão do serviço</label><textarea id="nsePDesc" rows="2">${esc(p.descricao || '')}</textarea></div>
+      <div id="errM"></div>
+      <div class="actions"><button class="btn pri" data-act="nsEmpSalvar" data-id="${esc(c.id || '')}">${novo ? 'Cadastrar empresa' : 'Salvar'}</button></div>`);
+  }
+  async function salvarEmpresa(id, t){
+    const antigo = id ? cliDe(id) : null;
+    const c = { doc:antigo ? antigo.doc : dig(val('nseDoc')), im:val('nseIm'), razao:val('nseRazao'), fantasia:val('nseFant'), regime:val('nseReg'), email:val('nseEmail'),
+      cep:dig(val('nseCep')), logradouro:val('nseLog'), numero:val('nseNum'), bairro:val('nseBai'), municipio:val('nseMun'), uf:val('nseUf').toUpperCase(), ibge:dig(val('nseIbge')), telefone:val('nseFone'),
+      padrao:{ codigo:dig(val('nsePCod')), aliquota:val('nsePAliq') === '' ? '' : num(val('nsePAliq')), descricao:val('nsePDesc') } };
+    const e = [];
+    if (!docOk(c.doc)) e.push('CNPJ/CPF inválido.');
+    if (c.razao.length < 3) e.push('Informe a razão social.');
+    if (c.ibge.length !== 7) e.push('Informe o código IBGE do município (o CEP preenche sozinho).');
+    if (c.padrao.codigo && c.padrao.codigo.length !== 6) e.push('O código do serviço tem 6 dígitos.');
+    if (!antigo && clientes().some(x => x.id === c.doc)) e.push('Esta empresa já está cadastrada.');
+    if (e.length) return $('#errM').innerHTML = `<div class="msg err">${e.join('<br>')}</div>`;
+    t.disabled = true; $('#errM').innerHTML = '<div class="msg info">Salvando e ligando a empresa ao emissor…</div>';
+    try { const r = await nfse('empresa_salvar', { cliente:c }); toast(antigo ? 'Empresa salva.' : 'Empresa cadastrada.' + (r.cliente.cert ? '' : ' Agora envie o certificado.')); verEmpresa(r.cliente.id); }
+    catch(err){ t.disabled = false; $('#errM').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
+  }
+  // CNPJ → dados da Receita (BrasilAPI) e CEP → endereço com código IBGE (ViaCEP)
+  async function autoEmpresa(t){
+    const d = dig(t.value), info = $('#nseInfo');
+    if (t.id === 'nseDoc' && d.length === 14 && S.nsUltDoc !== d){
+      S.nsUltDoc = d;
+      if (!cnpjOk(d)){ info.innerHTML = '<span style="color:var(--bad)">✕ CNPJ inválido.</span>'; return; }
+      info.textContent = 'Buscando na Receita…';
+      try { const r = await fetch('https://brasilapi.com.br/api/cnpj/v1/' + d); if (!r.ok) throw new Error();
+        const j = await r.json(), set = (id, v) => { const el = $('#' + id); if (el && v && !el.value) el.value = v; };
+        set('nseRazao', (j.razao_social || '').toUpperCase()); set('nseFant', j.nome_fantasia); set('nseCep', dig(j.cep)); set('nseLog', [j.descricao_tipo_de_logradouro, j.logradouro].filter(Boolean).join(' '));
+        set('nseNum', j.numero); set('nseBai', j.bairro); set('nseMun', j.municipio); set('nseUf', j.uf); set('nseIbge', j.codigo_municipio_ibge ? String(j.codigo_municipio_ibge) : ''); set('nseEmail', (j.email || '').toLowerCase()); set('nseFone', j.ddd_telefone_1);
+        if (j.opcao_pelo_simples === true || j.opcao_pelo_mei === true) $('#nseReg').value = '1'; else if (j.opcao_pelo_simples === false) $('#nseReg').value = '3';
+        if (!val('nseIbge') && dig(j.cep).length === 8) await cepEmpresa(dig(j.cep));
+        info.innerHTML = '<span style="color:var(--ok)">✓ Dados da Receita preenchidos. Confira e informe a inscrição municipal.</span>';
+      } catch(_){ info.innerHTML = 'Não foi possível consultar agora: preencha à mão.'; }
+    }
+    if (t.id === 'nseCep' && d.length === 8) await cepEmpresa(d);
+  }
+  async function cepEmpresa(cep){
+    try { const j = await buscarCep(cep), set = (id, v) => { const el = $('#' + id); if (el && v) el.value = v; };
+      set('nseLog', j.logradouro); set('nseBai', j.bairro); set('nseMun', j.localidade); set('nseUf', j.uf); set('nseIbge', j.ibge); } catch(_){}
+  }
+
+  /* ---------------- Certificados ---------------- */
+  function formCert(clienteId){
+    const c = clienteId ? cliDe(clienteId) : null;
+    openModal(`${mhead(c ? 'Certificado próprio · ' + esc(nomeCli(c)) : 'Certificado do escritório (procuração)')}
+      ${c ? `<p class="small">Use o certificado A1 (.pfx) <b>da própria empresa ${esc(nomeCli(c))}</b>. Ele vale só para ela.</p>`
+        : `<p class="small">Envie o certificado A1 (.pfx) <b>do escritório</b>. Ele é enviado para todas as ${ativos().length} empresas clientes ativas. Cada cliente precisa ter dado a <b>procuração eletrônica da Receita (serviço NFS-e, código 00233)</b> para o CNPJ do escritório.</p>`}
+      <div><label for="nsCertArq">Arquivo do certificado (.pfx ou .p12)</label><input type="file" id="nsCertArq" accept=".pfx,.p12"></div>
+      ${fld('nsCertSenha', 'Senha do certificado', '', 'type="password" autocomplete="new-password"')}
+      <p class="small">🔒 O arquivo e a senha vão direto para o emissor e <b>não ficam guardados</b> no NotaOne.</p>
+      <div id="errM"></div><div class="actions"><button class="btn pri" data-act="nsCertEnviar" data-id="${esc(clienteId || '')}">Enviar certificado</button></div>`);
+  }
+  async function enviarCert(clienteId, t){
+    const f = ($('#nsCertArq').files || [])[0], senha = val('nsCertSenha');
+    if (!f) return $('#errM').innerHTML = '<div class="msg err">Escolha o arquivo do certificado.</div>';
+    if (!senha) return $('#errM').innerHTML = '<div class="msg err">Digite a senha do certificado.</div>';
+    t.disabled = true; $('#errM').innerHTML = '<div class="msg info">Enviando…</div>';
+    try {
+      const r = await nfse('certificado', { modo:clienteId ? 'proprio' : 'escritorio', cliente_id:clienteId || undefined, pfx:await lerBase64(f), senha });
+      const falhas = (r.resultado || []).filter(x => !x.ok);
+      if (falhas.length){ t.disabled = false; $('#errM').innerHTML = `<div class="msg warn">Enviado para ${(r.resultado || []).length - falhas.length} empresa(s). Não foi em:<br>${falhas.map(x => '• ' + esc(nomeCli(cliDe(x.id))) + ': ' + esc(x.erro)).join('<br>')}</div>`; return; }
+      closeModal(); toast('Certificado enviado' + (r.certificado && r.certificado.valido_ate ? ', válido até ' + dataBR(String(r.certificado.valido_ate).slice(0, 10)) : '') + '.');
+    } catch(err){ t.disabled = false; $('#errM').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
+  }
+
+  /* ---------------- Tomadores ---------------- */
+  function vTomadores(){
+    const q = (S.nsTomBusca || '').trim().toLowerCase();
+    const L = tomadores().filter(x => !q || [x.nome, x.doc, x.email].some(v => String(v || '').toLowerCase().includes(q)) || (dig(q) && dig(x.doc).includes(dig(q))));
+    return `<div class="row" style="align-items:center"><h2 style="flex:1">Tomadores</h2><button class="btn pri" data-act="nsTomNovo" style="flex:0 0 auto">+ Novo tomador</button></div>
+    <p class="small" style="margin:-4px 0 10px">Quem contrata os serviços das empresas clientes. O tomador também é guardado sozinho ao emitir a nota.</p>
+    <div class="card"><input id="nsTomBusca" placeholder="Buscar por nome, CPF/CNPJ ou e-mail…" value="${esc(S.nsTomBusca || '')}" autocomplete="off"></div>
+    <div class="card">${L.length ? `<div class="fin-lista">${L.slice(0, 100).map(x => `<div class="fin-l nt-l" data-act="nsTomEditar" data-id="${esc(x.id)}"><div class="fin-d"><b>${esc(x.nome || '(sem nome)')}</b><span>${fmtDoc(x.doc)}${x.email ? ' · ' + esc(x.email) : ''}${x.telefone ? ' · ' + esc(x.telefone) : ''}</span></div><div class="fin-r"><span class="small">${notas().filter(n => (n.tomador || {}).doc === x.doc && valida(n)).length} nota(s)</span></div></div>`).join('')}</div>` : '<p class="empty">Nenhum tomador ainda.</p>'}</div>`;
+  }
+  function formTomador(x){
+    const novo = !x; x = x || {}; const e = x.endereco || {};
+    openModal(`${mhead(novo ? 'Novo tomador' : 'Editar tomador')}
+      <div class="row">${fld('ntDoc', 'CPF ou CNPJ *', x.doc ? fmtDoc(x.doc) : '', `inputmode="numeric" ${novo ? '' : 'disabled'}`)}${fld('ntNome', 'Nome / razão social *', x.nome)}</div>
+      <div class="row">${fld('ntEmail', 'E-mail', x.email, 'type="email"')}${fld('ntFone', 'WhatsApp', x.telefone, 'inputmode="tel"')}</div>
+      <div class="row">${fld('ntIm', 'Inscrição municipal (se tiver)', x.im)}${fld('ntCep', 'CEP', e.cep, 'inputmode="numeric"')}</div>
+      <div class="row">${fld('ntLog', 'Rua', e.logradouro)}${fld('ntNum', 'Número', e.numero)}</div>
+      <div class="row">${fld('ntBai', 'Bairro', e.bairro)}${fld('ntCid', 'Cidade', e.cidade)}</div>
+      <div class="row">${fld('ntUf', 'UF', e.uf, 'maxlength="2"')}<div></div></div>
+      <div id="errM"></div>
+      <div class="actions">${!novo && pode('empresa') ? `<button class="btn bad" data-act="nsTomExcluir" data-id="${esc(x.id)}">Excluir</button>` : ''}<button class="btn pri" data-act="nsTomSalvar" data-id="${esc(x.id || '')}">Salvar</button></div>`);
+  }
+  async function salvarTomador(id, t){
+    const antigo = id ? tomadores().find(x => x.id === id) : null, d = antigo ? antigo.doc : dig(val('ntDoc'));
+    const e = [];
+    if (!docOk(d)) e.push('CPF/CNPJ inválido.');
+    if (val('ntNome').length < 2) e.push('Informe o nome.');
+    if (e.length) return $('#errM').innerHTML = `<div class="msg err">${e.join('<br>')}</div>`;
+    const x = { ...(antigo || {}), id:d, doc:d, nome:val('ntNome'), email:val('ntEmail'), telefone:val('ntFone'), im:val('ntIm'),
+      endereco:{ cep:dig(val('ntCep')), logradouro:val('ntLog'), numero:val('ntNum'), bairro:val('ntBai'), cidade:val('ntCid'), uf:val('ntUf').toUpperCase() }, atualizado_em:isoNow() };
+    t.disabled = true;
+    if (await safe(() => put('ns_tomadores', x), 'Tomador salvo.')) closeModal(); else t.disabled = false;
+  }
+  // tomador escolhido na busca do formulário da nota
+  function usarTomador(txtBusca){
+    const d = dig(String(txtBusca).split('·').pop()), x = tomadores().find(y => y.doc === d) || tomadores().find(y => (y.nome || '').toLowerCase() === String(txtBusca).toLowerCase());
+    if (!x) return;
+    const set = (id, v) => { const el = $('#' + id); if (el) el.value = v || ''; }, e = x.endereco || {};
+    set('nsfTomDoc', fmtDoc(x.doc)); set('nsfTomNome', x.nome); set('nsfTomEmail', x.email); set('nsfTomFone', x.telefone);
+    set('nsfTomCep', e.cep); set('nsfTomLog', e.logradouro); set('nsfTomNum', e.numero); set('nsfTomBai', e.bairro); set('nsfTomCid', e.cidade); set('nsfTomUf', e.uf);
+    set('nsfTomBusca', '');
+  }
+
+  /* ---------------- Início ---------------- */
+  function inicioHtml(){
+    estilo();
+    const mes = mesAtual(), hoje = hojeISO(), L = notas(), aut = L.filter(n => valida(n) && (n.criada_em || '').slice(0, 7) === mes), prob = L.filter(problema), proc = L.filter(n => n.status === 'processando');
+    const semCert = ativos().filter(c => certTxt(c)[1] === 'b'), venc = ativos().filter(c => certTxt(c)[1] === 'w');
+    const porEmp = ativos().map(c => ({ rot:nomeCli(c), v:aut.filter(n => n.cliente_id === c.id).reduce((a, n) => a + num(n.valor), 0) })).filter(x => x.v > 0).sort((a, b) => b.v - a.v);
+    return `<div class="card"><div class="row" style="align-items:center"><h3 style="margin:0;flex:1">Emissor de NFS-e</h3>${pode('emitir') && ativos().length ? '<button class="btn pri sm" data-act="nsNova" style="flex:0 0 auto">+ Nova NFS-e</button>' : ''}</div>
+      ${ambiente() !== 'producao' ? '<div class="msg warn" style="margin:8px 0 0">Ambiente de teste: as notas ainda não têm valor fiscal.</div>' : ''}
+      <div class="ns-stats">
+        <div data-act="nsIr" data-s="autorizada"><b>${L.filter(n => valida(n) && (n.criada_em || '').slice(0, 10) === hoje).length}</b><span>notas hoje</span></div>
+        <div data-act="nsIr" data-s="autorizada"><b>${aut.length}</b><span>notas no mês</span></div>
+        <div data-act="nsIr" data-s="autorizada"><b style="font-size:19px">${brl(aut.reduce((a, n) => a + num(n.valor), 0))}</b><span>em serviços no mês</span></div>
+        <div data-act="nsIr" data-s="problema" class="${prob.length ? 'bad' : ''}"><b>${prob.length}</b><span>com problema</span></div>
+        <div data-act="nsIrEmp"><b>${ativos().length}<small style="font-size:13px;color:#5a6478">/${limite()}</small></b><span>empresas clientes</span></div></div>
+      ${!ativos().length && pode('empresa') ? '<div class="msg info" style="margin-top:10px">Primeiro passo: cadastre as empresas clientes do escritório. <button class="btn sm pri" data-act="nsEmpNova">+ Cadastrar empresa</button></div>' : ''}
+      ${semCert.length ? `<div class="msg err" style="margin-top:10px"><b>${semCert.length} empresa(s) sem certificado válido:</b> ${semCert.map(c => esc(nomeCli(c))).join(', ')}. ${pode('empresa') ? 'Envie em <b>Empresa → Emissor de NFS-e</b>.' : ''}</div>` : ''}
+      ${venc.length ? `<div class="msg warn" style="margin-top:10px">Certificado vence em até 30 dias: ${venc.map(c => esc(nomeCli(c))).join(', ')}.</div>` : ''}
+      ${proc.length ? `<p class="small" style="margin:10px 0 0">⏳ ${proc.length} nota(s) sendo processada(s) pela prefeitura.</p>` : ''}
+      ${prob.length ? `<h3 style="margin:12px 0 4px;font-size:14px">Notas com problema</h3>${prob.slice(0, 6).map(n => `<div class="fin-l nt-l vencido" data-act="nsVer" data-id="${esc(n.id)}"><div class="fin-d"><b>${esc(n.cliente_nome)} → ${esc((n.tomador || {}).nome || 'não identificado')}</b><span>${esc(((n.erro || {}).mensagem || '').slice(0, 90))}</span></div><div class="fin-r"><b>${brl(n.valor)}</b> ${tagSit(n)}</div></div>`).join('')}` : ''}
+      ${porEmp.length ? `<h3 style="margin:14px 0 4px;font-size:14px">Valor emitido no mês por empresa</h3>${dBarrasH(porEmp.slice(0, 10))}` : ''}</div>`;
+  }
+
+  /* ---------------- Empresa (aba do escritório) ---------------- */
+  function empresaHtml(){
+    if (!pode('empresa')) return '';
+    const e = emp() || {}, ce = e.nfse_cert || {}, amb = ambiente(), dono = S.papelEmp === 'dono' || S.isAdmin;
+    return `<div class="card"><h3 style="margin-top:0">Emissor de NFS-e</h3>
+      <p class="small">Plano: até <b>${limite()} empresas clientes</b> (${ativos().length} ativas agora).</p>
+      <h3 style="font-size:15px;margin:12px 0 4px">Certificado do escritório (procuração)</h3>
+      ${ce.valido_ate ? `<p><span class="tag ${Date.parse(ce.valido_ate) < Date.now() ? 'b' : 'g'}">válido até ${dataBR(String(ce.valido_ate).slice(0, 10))}</span> <span class="small">${ce.titular ? fmtDoc(ce.titular) + ' · ' : ''}enviado em ${dataBR(String(ce.enviado_em || '').slice(0, 10))} para ${num(ce.empresas)} empresa(s)</span></p>` : '<p class="small">Nenhum certificado do escritório enviado ainda.</p>'}
+      <p class="small">O certificado A1 do escritório emite a nota de todos os clientes que deram a <b>procuração eletrônica</b> (Receita Federal, serviço NFS-e — código 00233). Ao cadastrar uma empresa nova, envie o certificado de novo para ela entrar também.</p>
+      <div class="actions ns-acoes" style="justify-content:flex-start"><button class="btn pri" data-act="nsCertEsc" ${ativos().length ? '' : 'disabled title="Cadastre primeiro as empresas clientes"'}>${ce.valido_ate ? 'Enviar de novo / trocar certificado' : 'Enviar certificado do escritório'}</button></div>
+      <h3 style="font-size:15px;margin:14px 0 4px">Ambiente de emissão</h3>
+      <p><span class="tag ${amb === 'producao' ? 'g' : 'w'}">${amb === 'producao' ? 'Produção — notas com valor fiscal' : 'Homologação — teste, sem valor fiscal'}</span></p>
+      ${dono ? `<div class="actions ns-acoes" style="justify-content:flex-start"><button class="btn" data-act="nsAmbiente" data-a="${amb === 'producao' ? 'homologacao' : 'producao'}">${amb === 'producao' ? 'Voltar para teste (homologação)' : 'Passar para produção'}</button></div>` : '<p class="small">Só o dono muda o ambiente.</p>'}</div>`;
+  }
+  async function trocarAmbiente(novo, t){
+    if (novo === 'producao' && !confirm('Passar para PRODUÇÃO? A partir daí as notas têm valor fiscal e o ISS é devido. Confira antes se as empresas estão com certificado.')) return;
+    if (novo === 'homologacao' && !confirm('Voltar para o ambiente de TESTE? As notas emitidas depois disso não têm valor fiscal.')) return;
+    t.disabled = true;
+    try { await nfse('ambiente', { ambiente:novo }); toast(novo === 'producao' ? 'Pronto: emissão em produção.' : 'Ambiente de teste ligado.'); }
+    catch(err){ t.disabled = false; toast(err.message); }
+  }
+
+  /* ---------------- Relatórios ---------------- */
+  function vRelNfse(){
+    estilo();
+    const meses = dUltMeses(m => 0, 12).map(x => x.dica).map(d => d.slice(3) + '-' + d.slice(0, 2));
+    const m = S.nsRelMes || mesAtual(), L = notas().filter(n => valida(n) && (n.competencia || (n.criada_em || '').slice(0, 7)) === m);
+    const porEmp = clientes().map(c => { const x = L.filter(n => n.cliente_id === c.id); return { c, q:x.length, v:x.reduce((a, n) => a + num(n.valor), 0), iss:x.reduce((a, n) => a + num(n.iss), 0), ret:x.filter(n => n.iss_retido).reduce((a, n) => a + num(n.iss), 0) }; }).filter(x => x.q);
+    const tot = porEmp.reduce((a, x) => ({ q:a.q + x.q, v:a.v + x.v, iss:a.iss + x.iss, ret:a.ret + x.ret }), { q:0, v:0, iss:0, ret:0 });
+    const serie = dUltMeses(mm => notas().filter(n => valida(n) && (n.competencia || (n.criada_em || '').slice(0, 7)) === mm).reduce((a, n) => a + num(n.valor), 0), 6);
+    return `<h2>Relatório das NFS-e</h2>
+    <div class="actions ns-acoes" style="justify-content:flex-start;align-items:center;margin:0 0 6px"><label for="nsRelMes" class="small" style="margin:0">Competência</label><select id="nsRelMes" style="width:auto;min-width:150px">${[...new Set([mesAtual(), ...meses])].sort().reverse().map(x => `<option value="${x}" ${x === m ? 'selected' : ''}>${mesNome(x)}</option>`).join('')}</select><button class="btn" data-act="nsRelPlanilha">Baixar planilha</button></div>
+    <p class="small" style="margin:-4px 0 10px">Notas autorizadas pela competência. Use para conferir o ISS de cada empresa no fechamento do mês.</p>
+    <div class="dsh-kpis">${dKpi('Notas autorizadas', tot.q, mesNome(m), '#13804a')}${dKpi('Valor dos serviços', brl(tot.v), 'todas as empresas', '#257de0')}${dKpi('ISS das notas', brl(tot.iss), 'a recolher ' + brl(tot.iss - tot.ret), '#6a4ce2')}${dKpi('ISS retido', brl(tot.ret), 'pelo tomador', '#b07800')}</div>
+    <div class="card"><h3 style="margin-top:0">Por empresa</h3>${porEmp.length ? `<div class="ns-tab"><div class="h"><span>Empresa</span><span>Notas</span><span>Valor</span><span>ISS</span><span>ISS retido</span></div>${porEmp.sort((a, b) => b.v - a.v).map(x => `<div><span><b>${esc(nomeCli(x.c))}</b><small>${fmtDoc(x.c.doc)}</small></span><span>${x.q}</span><span>${brl(x.v)}</span><span>${brl(x.iss)}</span><span>${brl(x.ret)}</span></div>`).join('')}<div class="t"><span>Total</span><span>${tot.q}</span><span>${brl(tot.v)}</span><span>${brl(tot.iss)}</span><span>${brl(tot.ret)}</span></div></div>` : dVazio('Nenhuma nota autorizada nesta competência.')}</div>
+    <div class="card"><h3 style="margin-top:0">Valor emitido nos últimos 6 meses</h3>${dBarrasV(serie)}</div>`;
+  }
+  function relPlanilha(){
+    const m = S.nsRelMes || mesAtual(), L = notas().filter(n => valida(n) && (n.competencia || (n.criada_em || '').slice(0, 7)) === m);
+    const lin = [['Empresa', 'CNPJ/CPF', 'NFS-e nº', 'Data', 'Tomador', 'CPF/CNPJ tomador', 'Serviço', 'Valor', 'Desconto', 'Alíquota ISS', 'ISS', 'ISS retido', 'Chave']]
+      .concat(L.map(n => [n.cliente_nome, n.cliente_doc, n.numero || '', dataBR(n.criada_em), (n.tomador || {}).nome || '', (n.tomador || {}).doc || '', (n.servico || {}).descricao || '', String(r2(n.valor)).replace('.', ','), String(r2(n.desconto)).replace('.', ','), String(r2(n.aliquota)).replace('.', ','), String(r2(n.iss)).replace('.', ','), n.iss_retido ? 'sim' : 'não', n.chave || '']));
+    const csv = '﻿' + lin.map(l => l.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(';')).join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv;charset=utf-8' })); a.download = `NFS-e-${m}.csv`; a.click();
+  }
+
+  /* ---------------- modo de teste do Painel (tudo na memória) ---------------- */
+  function demoDados(add, dh){
+    const C = [['11222333000181','PADARIA BOM PÃO LTDA','Padaria Bom Pão','1','171901','2','Serviços de assessoria contábil e fiscal'],
+      ['22333444000172','CLÍNICA SAÚDE MAIS LTDA','Clínica Saúde Mais','3','040301','2','Consulta médica'],
+      ['33444555000163','JOÃO SILVA CONSULTORIA ME','JS Consultoria','1','170101','5','Consultoria empresarial']];
+    C.forEach(([doc, razao, fantasia, regime, codigo, aliq, desc], i) => add('ns_empresas', { id:doc, doc, razao, fantasia, regime, im:'00' + (1234 + i), municipio:'Rio de Janeiro', uf:'RJ', ibge:'3304557', cep:'20040002', logradouro:'Av. Rio Branco', numero:String(100 + i), bairro:'Centro', ativo:true,
+      padrao:{ codigo, aliquota:Number(aliq), descricao:desc }, notaas:{ project_id:'demo-' + i, ambiente:'homologacao' }, cert:i < 2 ? { modo:'procuracao', valido_ate:'2027-08-15T23:59:59Z' } : null }));
+    const T = [['52998224725','Maria Oliveira','maria@exemplo.com','(21) 99888-1122'],['11444777000161','Mercado Central Ltda','compras@mercadocentral.com','(21) 3222-1100'],['11144477735','Carlos Andrade','carlos@exemplo.com','(21) 99777-3344']];
+    T.forEach(([doc, nome, email, telefone]) => add('ns_tomadores', { id:doc, doc, nome, email, telefone }));
+    const N = [[-9,0,1,850,'autorizada'],[-7,1,0,350,'autorizada'],[-6,2,1,4200,'autorizada'],[-4,0,1,850,'autorizada'],[-3,1,2,220,'autorizada'],[-1,2,1,1500,'rejeitada'],[0,0,2,640,'autorizada']];
+    N.forEach(([d, ci, ti, valor, status], i) => { const c = C[ci], t = T[ti], al = Number(c[5]);
+      add('ns_notas', { id:'dn' + i, cliente_id:c[0], cliente_nome:c[2], cliente_doc:c[0], ambiente:'homologacao', tomador:{ doc:t[0], nome:t[1], email:t[2], telefone:t[3] }, servico:{ descricao:c[6], codigo:c[4] },
+        valor, desconto:0, aliquota:al, iss:r2(valor * al / 100), iss_retido:ti === 1, competencia:dh(d).slice(0, 7), criada_em:dh(d, (9 + i) + ':20'), status, ...(status === 'autorizada' ? { numero:String(i + 1), chave:'33045572' + '1' + c[0] + '0000000000000' + String(i + 1).padStart(13, '0') + '00' } : { erro:{ mensagem:'E0310 — Código de tributação nacional não permitido para o município do prestador.', detalhes:[] } }) }); });
+  }
+  async function demo(acao, d){
+    const agora = isoNow();
+    if (acao === 'emitir'){
+      const c = cliDe(d.nota.cliente_id), v = d.nota.valores, n = { id:d.nota.id, cliente_id:c.id, cliente_nome:nomeCli(c), cliente_doc:c.doc, ambiente:'homologacao', tomador:d.nota.tomador, servico:d.nota.servico,
+        valor:v.total, desconto:v.desconto, aliquota:v.aliquota, iss:r2((v.total - v.desconto) * v.aliquota / 100), iss_retido:v.iss_retido, competencia:d.nota.competencia, criada_em:agora, status:'autorizada',
+        numero:String(notas().filter(valida).length + 1), chave:'DEMO' + Date.now(), demo:true };
+      await put('ns_notas', n);
+      if (d.guardar_tomador && n.tomador.doc) await put('ns_tomadores', { id:n.tomador.doc, ...n.tomador });
+      toast('Modo de teste: nota simulada como autorizada (não foi para a prefeitura).');
+      return { nota:n };
+    }
+    if (acao === 'empresa_salvar'){ const c = { ...(cliDe(d.cliente.doc) || { ativo:true }), ...d.cliente, id:d.cliente.doc, razao:String(d.cliente.razao).toUpperCase(), notaas:{ project_id:'demo', ambiente:'homologacao' } }; await put('ns_empresas', c); return { cliente:c }; }
+    if (acao === 'empresa_ativar'){ const c = { ...cliDe(d.cliente_id), ativo:!!d.ativo }; await put('ns_empresas', c); return { cliente:c }; }
+    if (acao === 'cancelar'){ const n = { ...notas().find(x => x.id === d.nota_id), status:'cancelada', cancelada_em:agora, cancel:{ motivo:d.motivo } }; await put('ns_notas', n); return { nota:n }; }
+    if (acao === 'status') return { nota:notas().find(x => x.id === d.nota_id) };
+    throw new Error('Modo de teste: isto não é enviado ao emissor (certificado, PDF, ambiente). Na empresa de verdade funciona normalmente.');
+  }
+
+  // CSS próprio (uma vez)
+  function estilo(){
+    if (typeof document === 'undefined' || document.getElementById('nsEstilo')) return;
+    const s = document.createElement('style'); s.id = 'nsEstilo';
+    s.textContent = `.ns-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;background:#0A1630;color:#fff;border-radius:14px;padding:12px 14px;margin-bottom:10px}
+      .ns-cab small{display:block;opacity:.75;font-size:12px}.ns-cab b{display:block;font-family:'Space Grotesk',Inter,sans-serif;font-size:26px;color:#C6F432}.ns-cab span{font-size:12px;color:#B8C2D9}
+      .ns-g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 10px}.ns-g>div{background:#f4f6fa;border-radius:12px;padding:9px 11px;min-width:0}.ns-g small{display:block;font-size:11px;color:#5a6478;text-transform:uppercase}.ns-g b{display:block;overflow:hidden;text-overflow:ellipsis}.ns-g span{font-size:12px;color:#5a6478}
+      .ns-resumo{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.ns-resumo>div{flex:1;min-width:120px;background:#f4f6fa;border-radius:12px;padding:8px 11px}.ns-resumo span{display:block;font-size:12px;color:#5a6478}.ns-resumo b{font-family:'Space Grotesk',Inter,sans-serif;font-size:17px}
+      .ns-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:10px}.ns-stats>div{background:#f4f6fa;border-radius:12px;padding:10px;cursor:pointer;min-width:0}
+      .ns-stats b{display:block;font-family:'Space Grotesk',Inter,sans-serif;font-size:24px;white-space:nowrap}.ns-stats span{font-size:12px;color:#5a6478}.ns-stats .bad b{color:var(--bad,#c2362f)}
+      .ns-det{margin:6px 0}.ns-form h3{margin:12px 0 2px;font-size:15px}.ns-form .msg{margin:6px 0}.ns-form label.chk{margin:9px 0 0;white-space:nowrap}.ns-form textarea{min-height:0}.ns-form .ns-resumo>div{padding:6px 10px}.ns-form .ns-resumo b{font-size:15px}
+      .ns-r3,.ns-r4{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 10px}.ns-r4{grid-template-columns:repeat(4,minmax(0,1fr))}#mbox.compacto .ns-form .ns-det summary{margin:6px 0 2px}.ns-det summary{cursor:pointer;font-size:13px;color:#257de0;margin-bottom:6px}
+      .ns-off{opacity:.55}.ns-acoes .btn{flex:0 0 auto;padding:9px 14px}
+      .ns-tab>div{display:grid;grid-template-columns:2.2fr .7fr 1fr 1fr 1fr;gap:8px;padding:8px 2px;border-bottom:1px solid #eef1f6;font-size:14px;align-items:center}.ns-tab small{display:block;font-size:11px;color:#5a6478}
+      .ns-tab .h{font-size:11px;color:#5a6478;text-transform:uppercase}.ns-tab .t{font-weight:700;border-bottom:0;background:#f4f6fa;border-radius:10px;padding:8px 6px}
+      @media(max-width:760px){.ns-r3,.ns-r4{grid-template-columns:repeat(2,minmax(0,1fr))}.ns-stats{grid-template-columns:repeat(2,1fr)}.ns-g{grid-template-columns:1fr}.ns-tab>div{grid-template-columns:2fr .6fr 1.2fr;font-size:13px}.ns-tab>div>span:nth-child(n+4){display:none}}`;
+    document.head.appendChild(s);
+  }
+
+  // campos digitados
+  const meu = () => modServ() && modServ().id === 'nfse';
+  if (typeof document !== 'undefined'){
+    document.addEventListener('input', ev => {
+      const t = ev.target; if (!meu()) return;
+      if (t.id === 'nsBusca'){ S.nsBusca = t.value; S.nsLim = 30; render(); const c = $('#nsBusca'); if (c){ c.focus(); c.setSelectionRange(c.value.length, c.value.length); } }
+      else if (t.id === 'nsTomBusca'){ S.nsTomBusca = t.value; render(); const c = $('#nsTomBusca'); if (c){ c.focus(); c.setSelectionRange(c.value.length, c.value.length); } }
+      else if (['nsfValor', 'nsfDescNt', 'nsfAliq'].includes(t.id)) resumoForm();
+      else if (t.id === 'nseDoc' || t.id === 'nseCep') autoEmpresa(t);
+    });
+    document.addEventListener('change', ev => {
+      const t = ev.target; if (!meu()) return;
+      if (t.id === 'nsMes'){ S.nsMes = t.value; S.nsLim = 30; render(); }
+      else if (t.id === 'nsCli'){ S.nsCli = t.value; S.nsLim = 30; render(); }
+      else if (t.id === 'nsRelMes'){ S.nsRelMes = t.value; render(); }
+      else if (t.id === 'nsfRetido' || t.id === 'nsfValor' || t.id === 'nsfDescNt') resumoForm();
+      else if (t.id === 'nsfTomBusca') usarTomador(t.value);
+      else if (t.id === 'nsfCli'){ const c = cliDe(t.value), p = (c || {}).padrao || {};
+        $('#nsfCert').innerHTML = avisoCert(c);
+        if (p.codigo) $('#nsfCod').value = p.codigo; if (p.aliquota !== '' && p.aliquota !== undefined) $('#nsfAliq').value = String(p.aliquota).replace('.', ',');
+        if (p.descricao && !val('nsfDesc')) $('#nsfDesc').value = p.descricao; resumoForm(); }
+    });
+  }
+
+  async function acoes(a, t, id){
+    switch (a){
+      case 'nsNova': formNota(); return true;
+      case 'nsNovaDe': formNota({ cliente_id:id }); return true;
+      case 'nsEmitir': await emitir(t); return true;
+      case 'nsVer': verNota(id); return true;
+      case 'nsAtualizar': { t.disabled = true; try { const r = await nfse('status', { nota_id:id }); verNota(id, r.nota); } catch(err){ t.disabled = false; toast(err.message); } return true; }
+      case 'nsPdf': await abrirDoc(id, 'pdf'); return true;
+      case 'nsXml': await abrirDoc(id, 'xml'); return true;
+      case 'nsZap': { const n = notas().find(x => x.id === id); if (n) window.open(`https://wa.me/${fone((n.tomador || {}).telefone)}?text=${encodeURIComponent(msgNota(n))}`, '_blank'); return true; }
+      case 'nsEmail': { const n = notas().find(x => x.id === id); if (n) location.href = `mailto:${encodeURIComponent((n.tomador || {}).email || '')}?subject=${encodeURIComponent('Nota fiscal de serviço' + (n.numero ? ' nº ' + n.numero : ''))}&body=${encodeURIComponent(msgNota(n))}`; return true; }
+      case 'nsCorrigir': case 'nsCopiar': { const n = notas().find(x => x.id === id); if (n) formNota({ ...n, servico:{ ...(n.servico || {}) } }); return true; }
+      case 'nsCancelar': formCancelar(id); return true;
+      case 'nsCancelarOk': await cancelar(id, t); return true;
+      case 'nsSit': S.nsSit = t.dataset.s; S.nsLim = 30; render(); return true;
+      case 'nsMais': S.nsLim = (S.nsLim || 30) + 30; render(); return true;
+      case 'nsIr': S.nsSit = t.dataset.s === 'autorizada' ? 'autorizada' : 'problema'; S.nsMes = t.dataset.s === 'problema' ? '' : mesAtual(); S.tab = 'ns_notas'; render(); return true;
+      case 'nsIrEmp': S.tab = 'ns_empresas'; render(); return true;
+      case 'nsVerNotasDe': S.nsCli = id; S.nsMes = ''; S.nsSit = ''; S.tab = 'ns_notas'; closeModal(); render(); return true;
+      case 'nsEmpNova': if (ativos().length >= limite()) { toast(`O plano permite até ${limite()} empresas. Fale com o suporte para aumentar.`); return true; } formEmpresa(); return true;
+      case 'nsEmpVer': verEmpresa(id); return true;
+      case 'nsEmpEditar': formEmpresa(clone(cliDe(id))); return true;
+      case 'nsEmpSalvar': await salvarEmpresa(id, t); return true;
+      case 'nsEmpAtivar': { const c = cliDe(id); if (!c) return true; const at = c.ativo === false;
+        if (!at && !confirm(`Desativar ${nomeCli(c)}? Ela some da emissão e libera uma vaga do plano. As notas já emitidas continuam aqui.`)) return true;
+        try { await nfse('empresa_ativar', { cliente_id:id, ativo:at }); toast(at ? 'Empresa reativada.' : 'Empresa desativada.'); closeModal(); } catch(err){ toast(err.message); } return true; }
+      case 'nsCertEsc': formCert(); return true;
+      case 'nsCertProprio': formCert(id); return true;
+      case 'nsCertEnviar': await enviarCert(id, t); return true;
+      case 'nsAmbiente': await trocarAmbiente(t.dataset.a, t); return true;
+      case 'nsTomNovo': formTomador(); return true;
+      case 'nsTomEditar': formTomador(clone(tomadores().find(x => x.id === id))); return true;
+      case 'nsTomSalvar': await salvarTomador(id, t); return true;
+      case 'nsTomExcluir': if (confirm('Excluir este tomador da lista? As notas já emitidas não mudam.') && await safe(() => del('ns_tomadores', id), 'Tomador excluído.')) closeModal(); return true;
+      case 'nsRelPlanilha': relPlanilha(); return true;
+    }
+    return false;
+  }
+
+  return {
+    id:'nfse', nome:'Emissor de NFS-e',
+    cols:['ns_empresas', 'ns_notas', 'ns_tomadores'],
+    // [chave, rótulo, funcionário vê?]
+    abas:[['ns_notas', 'Notas de serviço', true], ['ns_empresas', 'Empresas clientes', true], ['ns_tomadores', 'Tomadores', true]],
+    // escritório que só emite NFS-e: fica Início, Notas de serviço, Empresas clientes, Tomadores, Financeiro, Relatórios e Empresa
+    esconder:['nfe', 'clientes', 'venda', 'notas', 'compras', 'produtos', 'caixa'],
+    views:{ ns_notas:vNotas, ns_empresas:vEmpresas, ns_tomadores:vTomadores, relatorios:vRelNfse },
+    icones:{ ns_notas:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h6"/>', ns_empresas:'<path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 10h1M14 10h1M9 14h1M14 14h1"/>', ns_tomadores:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>' },
+    // emitir: qualquer pessoa da equipe; empresas, certificado, ambiente e cancelamento: gerente/dono
+    perm:{ nsNova:'emitir', nsNovaDe:'emitir', nsEmitir:'emitir', nsCorrigir:'emitir', nsCopiar:'emitir', nsCancelar:'empresa', nsCancelarOk:'empresa',
+      nsEmpNova:'empresa', nsEmpEditar:'empresa', nsEmpSalvar:'empresa', nsEmpAtivar:'empresa', nsCertEsc:'empresa', nsCertProprio:'empresa', nsCertEnviar:'empresa', nsAmbiente:'empresa',
+      nsTomNovo:'cliente', nsTomEditar:'cliente', nsTomSalvar:'cliente', nsTomExcluir:'empresa', nsRelPlanilha:'relatorio' },
+    acoes, inicioHtml, empresaHtml, demoDados,
+    _teste:{ certTxt, msgNota, rs, SIT } // usado pelos testes automáticos
+  };
+});

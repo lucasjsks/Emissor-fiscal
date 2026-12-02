@@ -235,3 +235,13 @@ reset role; set role service_role;
 select public.contar_uso('danfe', 3); select public.contar_uso('danfe', 2);
 reset role;
 select data->'danfe'->>'total' as total_5, jsonb_array_length(jsonb_path_query_array(data->'danfe'->'dias', '$.*')) as dias_1 from docs where path = 'estatisticas/site';
+
+-- Emissor de NFS-e: tomadores a equipe grava; empresas clientes e notas só o servidor; ambiente/certificado/limite protegidos
+reset role; select pg_temp.como('22222222-2222-2222-2222-222222222222','op@x.com'); set role authenticated;
+insert into docs(path,col,empresa_id,data) values ('empresas/'||:'e'||'/ns_tomadores/52998224725','empresas/'||:'e'||'/ns_tomadores',:'e','{"nome":"Maria"}') returning 1 as funcionario_grava_tomador;
+insert into docs(path,col,empresa_id,data) values ('empresas/'||:'e'||'/ns_notas/X','empresas/'||:'e'||'/ns_notas',:'e','{"status":"autorizada"}'); -- nota forjada pela tela: falha (RLS)
+reset role; select pg_temp.como('11111111-1111-1111-1111-111111111111','dono@x.com'); set role authenticated;
+insert into docs(path,col,empresa_id,data) values ('empresas/'||:'e'||'/ns_empresas/X','empresas/'||:'e'||'/ns_empresas',:'e','{}'); -- empresa cliente pela tela: falha (RLS)
+update docs set data = data || '{"nfse_ambiente":"producao","limite_nfse":99}' where path = 'empresas/'||:'e';
+select data->>'nfse_ambiente' as ambiente_nfse_nulo, data->>'limite_nfse' as limite_nfse_nulo from docs where path = 'empresas/'||:'e';
+reset role;
