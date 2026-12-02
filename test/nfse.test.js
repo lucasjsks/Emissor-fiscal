@@ -63,11 +63,12 @@ function chamar(req){
 const tela = (token, body) => chamar({ headers:{ authorization:'Bearer ' + token, host:'app.notaoneapp.com.br' }, body:{ tipo:'nfse', empresa_id:'E1', ...body } });
 
 test('nfse: cadastrar empresa cliente cria o projeto, a chave (guardada em segredos) e o webhook', async () => {
-  const r = await tela('t1', { acao:'empresa_salvar', cliente:{ doc:'11.444.777/0001-61', razao:'Mercado Central', fantasia:'Mercado', regime:'3', ibge:'3304557', municipio:'Rio de Janeiro', uf:'rj', padrao:{ codigo:'171901', aliquota:'5' } } });
+  const r = await tela('t1', { acao:'empresa_salvar', cliente:{ doc:'11.444.777/0001-61', razao:'Mercado Central', fantasia:'Mercado', regime:'3', ibge:'3304557', municipio:'Rio de Janeiro', uf:'rj', padrao:{ codigo:'171901', aliquota:'5', cst_ibscbs:'000', cclasstrib:'000001', indop:'100301', nbs:'114012100' } } });
   assert.equal(r.code, 200, JSON.stringify(r.body));
   const proj = notaasCalls.find(c => c.path === '/org/projects');
   assert.equal(proj.body.cnpj, '11444777000161'); assert.equal(proj.body.razaoSocial, 'MERCADO CENTRAL'); assert.equal(proj.body.codigoMunicipio, '3304557'); assert.equal(proj.body.ambiente, 1, 'nasce em produção (padrão)');
   assert.equal(proj.headers['x-api-key'], 'ntaas_org_teste');
+  assert.equal(proj.body.defaultCstIbscbs, '000'); assert.equal(proj.body.defaultClassificacaoTributaria, '000001'); assert.equal(proj.body.defaultIndicadorOperacao, '100301'); assert.equal(proj.body.defaultNbs, '114012100');
   assert.equal(docs['empresas/E1/segredos/notaas_11444777000161'].key, 'ntaas_proj9', 'chave guardada só no servidor');
   assert.ok(!JSON.stringify(r.body).includes('ntaas_proj9'), 'a chave não volta para a tela');
   const wh = notaasCalls.find(c => c.path === '/webhooks/endpoints');
@@ -83,6 +84,8 @@ test('nfse: escritório que escolheu homologação cadastra a empresa em homolog
 });
 test('nfse: dados errados, funcionário e limite do plano', async () => {
   assert.equal((await tela('t1', { acao:'empresa_salvar', cliente:{ doc:'11111111111111', razao:'X', regime:'1' } })).code, 400);
+  const r0 = await tela('t1', { acao:'empresa_salvar', cliente:{ doc:'11444777000161', razao:'Mercado', regime:'1', ibge:'3304557', padrao:{ cclasstrib:'123' } } });
+  assert.equal(r0.code, 400); assert.match(r0.body.erro, /cClassTrib tem 6 dígitos/);
   assert.equal((await tela('t3', { acao:'empresa_salvar', cliente:{ doc:'11444777000161', razao:'Mercado', regime:'1', ibge:'3304557' } })).code, 403, 'funcionário não cadastra empresa');
   docs['empresas/E1'].limite_nfse = 1;
   const r = await tela('t1', { acao:'empresa_salvar', cliente:{ doc:'11444777000161', razao:'Mercado', regime:'1', ibge:'3304557' } });
@@ -159,6 +162,9 @@ test('nfse: funções de apoio', () => {
   assert.equal(o.status, 'rejeitada'); assert.deepEqual(o.erro.detalhes, ['E0310 — Código não permitido']);
   assert.equal(aplicarStatus({ status:'cancelando' }, { status:'issued', cancelOutcome:'rejected' }).cancel.recusado, true);
   const e = montarEnvio(CLI, { ref:'r1', tomador:{}, servico:{ descricao:'Serviço' }, valores:{ total:10, aliquota:2 } });
+  assert.ok(!e.valores.ibscbs, 'sem padrão de IBS/CBS a Notaas resolve');
+  const e2 = montarEnvio({ ...CLI, padrao:{ ...CLI.padrao, cst_ibscbs:'000', cclasstrib:'000001', indop:'100301', nbs:'114012100' } }, { ref:'r2', tomador:{}, servico:{ descricao:'Serviço' }, valores:{ total:10, aliquota:2 } });
+  assert.deepEqual(e2.valores.ibscbs, { cst:'000', classificacaoTributaria:'000001', indicadorOperacao:'100301' }); assert.equal(e2.servico.nbs, '114012100');
   assert.deepEqual(e.tomador, {}, 'consumidor não identificado'); assert.equal(e.servico.codigo, '171901');
   assert.ok(conferirNota(CLI, { servico:{ descricao:'Serviço ok' }, valores:{ total:10, aliquota:2 }, tomador:{ doc:'123' } }).some(x => /tomador inválido/.test(x)));
   assert.equal(projetoDe({ ...CLI, doc:'52998224725' }, 'producao').cpf, '52998224725');
