@@ -60,6 +60,11 @@ main{padding:0 0 70px}
 .fc .bt{padding:10px 20px;min-height:0;font-size:14px}.fc .sel{background:#C6F432;color:#0A1630;font-weight:800;font-size:11px;letter-spacing:1px;border-radius:999px;padding:4px 10px}
 .fc.breve h3,.fc.breve p{color:#6A7690}
 .tool{display:none;padding-top:24px}.tool.on{display:block}.tool .card{margin-top:0}
+.cj-top{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:12px}.cj-top>div{flex:1 1 300px}.cj-top h3{margin:0;font-size:22px}.cj-top .f{color:#4A5875;font-size:15px}
+.st{display:inline-block;border-radius:999px;padding:5px 12px;font-weight:800;font-size:13px}.st.ok{background:#E3F7EC;color:#0b5f43}.st.bad{background:#FDE7E5;color:#A1271F}.st.w{background:#FFF4DB;color:#8A5A00}
+.cj-sec{margin-top:16px}.cj-sec h4{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:#4A5875}
+.cj-l{border:1px solid #E6EAF1;border-radius:14px;overflow:hidden}.cj-l div{padding:8px 14px;border-top:1px solid #EEF1F6;font-size:14.5px}.cj-l div:first-child{border-top:0}.cj-l small{color:#6A7690}
+.cj-ac{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
 .volta{display:inline-flex;align-items:center;gap:6px;margin:0 0 14px;font-weight:700;text-decoration:none;font-size:15px}
 footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{color:#fff}
 @media (max-width:640px){.hero h1{font-size:38px}nav .lk{display:none}.card{padding:22px}.it{flex-wrap:wrap;row-gap:2px}.it .d{order:5;flex:1 1 100%;white-space:normal}.it .n{flex:1 1 auto}.it .v{min-width:0}}
@@ -87,6 +92,7 @@ footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{c
 <section class="ferr" id="ferramentas">
 <div class="fc"><h3 class="g">XML da NF-e → PDF (DANFE)</h3><p>Transforme os XMLs de NF-e e NFC-e em DANFE no modelo oficial, um por um ou vários de uma vez.</p><a class="bt esc" href="#xml">Abrir ferramenta</a></div>
 <div class="fc"><h3 class="g">Conferir chave de acesso</h3><p>Valide os 44 números da chave e veja estado, mês, CNPJ do emitente, modelo, série e número.</p><a class="bt esc" href="#chave">Abrir ferramenta</a></div>
+<div class="fc"><h3 class="g">Consulta de CNPJ completa</h3><p>Situação cadastral, Simples Nacional e MEI, CNAE principal e secundários, sócios e endereço da empresa.</p><a class="bt esc" href="#cnpj">Abrir ferramenta</a></div>
 <div class="fc breve"><span class="sel">EM BREVE</span><h3 class="g">Tarefas e obrigações acessórias</h3><p>Controle as tarefas do escritório e as obrigações de cada cliente, com responsáveis, prazos e entregas.</p><button class="bt esc" disabled>Em breve</button></div>
 </section>
 
@@ -114,6 +120,16 @@ footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{c
 <p class="sub">Digite ou cole os 44 números da chave. O sistema confere se a chave é válida e mostra o que ela diz: estado, mês de emissão, CNPJ do emitente, modelo, série e número da nota.</p>
 <div class="chave"><input id="ch" inputmode="numeric" autocomplete="off" placeholder="0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000" aria-label="Chave de acesso"><button class="bt esc" id="chBt">Conferir</button></div>
 <div id="chRes" class="res"></div>
+</section>
+</div>
+
+<div class="tool" id="t-cnpj"><a class="volta" href="#ferramentas">← Todas as ferramentas</a>
+<section class="card" id="cnpj">
+<div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-5h6v5M9 10h.01M15 10h.01"/></svg></div>
+<h2 class="g">Consulta de CNPJ completa</h2>
+<p class="sub">Digite o CNPJ e veja os dados da Receita Federal: situação cadastral, se é do Simples Nacional ou MEI, atividades (CNAE), sócios e endereço.</p>
+<div class="chave"><input id="cj" inputmode="numeric" autocomplete="off" placeholder="00.000.000/0000-00" aria-label="CNPJ"><button class="bt esc" id="cjBt">Consultar</button></div>
+<div id="cjRes" class="res"></div>
 </section>
 </div>
 
@@ -198,6 +214,67 @@ const drop = $('#drop');
 ['dragenter', 'dragover'].forEach(k => drop.addEventListener(k, e => { e.preventDefault(); drop.classList.add('on'); }));
 ['dragleave', 'drop'].forEach(k => drop.addEventListener(k, e => { e.preventDefault(); drop.classList.remove('on'); }));
 drop.addEventListener('drop', e => receber(e.dataTransfer.files));
+
+/* ---------- consulta de CNPJ (BrasilAPI, direto do navegador) ---------- */
+const fmtCnpj = d => d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+const dataBr = d => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';
+function cnpjValido(c){
+  if (c.length !== 14 || /^(\d)\1+$/.test(c)) return false;
+  const dv = n => { let s = 0, p = n - 7; for (let i = 0; i < n; i++){ s += +c[i] * p--; if (p < 2) p = 9; } const r = s % 11; return r < 2 ? 0 : 11 - r; };
+  return dv(12) === +c[12] && dv(13) === +c[13];
+}
+let CJ = null;
+$('#cj').addEventListener('input', e => { const d = dig(e.target.value).slice(0, 14); e.target.value = d.length === 14 ? fmtCnpj(d) : d; });
+$('#cj').addEventListener('keydown', e => { if (e.key === 'Enter') consultarCnpj(); });
+$('#cjBt').addEventListener('click', consultarCnpj);
+async function consultarCnpj(){
+  const c = dig($('#cj').value), out = $('#cjRes');
+  if (!cnpjValido(c)) return out.innerHTML = '<div class="msg err">CNPJ inválido. Confira os 14 números.</div>';
+  out.innerHTML = '<div class="msg info">Consultando a Receita Federal…</div>'; $('#cjBt').disabled = true;
+  try {
+    const r = await fetch('https://brasilapi.com.br/api/cnpj/v1/' + c);
+    if (r.status === 404) throw new Error('CNPJ não encontrado na Receita Federal.');
+    if (!r.ok) throw new Error('A consulta está indisponível agora. Tente de novo em alguns minutos.');
+    CJ = await r.json(); out.innerHTML = cnpjHtml(CJ);
+  } catch(e){ out.innerHTML = `<div class="msg err">${esc(e.message === 'Failed to fetch' ? 'Não foi possível consultar agora. Confira a internet e tente de novo.' : e.message)}</div>`; }
+  $('#cjBt').disabled = false;
+}
+function cnpjHtml(j){
+  const sit = (j.descricao_situacao_cadastral || '').toUpperCase(), ativa = sit === 'ATIVA';
+  const sim = (v, de, ate) => v === true ? `<b style="color:#0b5f43">Sim</b>${de ? ' · desde ' + dataBr(de) : ''}` : v === false ? `<b>Não</b>${ate ? ' · excluída em ' + dataBr(ate) : ''}` : '—';
+  const end = [[j.descricao_tipo_de_logradouro, j.logradouro].filter(Boolean).join(' '), j.numero, j.complemento].filter(Boolean).join(', ');
+  const sec = (j.cnaes_secundarios || []).filter(x => x && x.codigo);
+  const socios = j.qsa || [];
+  const cod = c => String(c || '').replace(/^(\d{4})(\d)(\d{2})$/, '$1-$2/$3');
+  return `<div class="cj-top"><div><h3 class="g">${esc(j.razao_social)}</h3><div class="f">${esc(j.nome_fantasia || '')}</div></div>
+    <span class="st ${ativa ? 'ok' : 'bad'}">${esc(j.descricao_situacao_cadastral || 'Situação não informada')}</span></div>
+  ${!ativa && j.data_situacao_cadastral ? `<div class="msg err" style="margin-top:0">Situação <b>${esc(sit)}</b> desde ${dataBr(j.data_situacao_cadastral)}${j.descricao_motivo_situacao_cadastral ? ' · motivo: ' + esc(j.descricao_motivo_situacao_cadastral) : ''}.</div>` : ''}
+  <div class="grid">
+    <div><small>CNPJ</small><b>${fmtCnpj(dig(j.cnpj))}</b> <span style="color:#6A7690;font-size:13px">${esc(j.descricao_identificador_matriz_filial || '')}</span></div>
+    <div><small>Abertura</small><b>${dataBr(j.data_inicio_atividade)}</b></div>
+    <div><small>Simples Nacional</small>${sim(j.opcao_pelo_simples, j.data_opcao_pelo_simples, j.data_exclusao_do_simples)}</div>
+    <div><small>MEI</small>${sim(j.opcao_pelo_mei, j.data_opcao_pelo_mei, j.data_exclusao_do_mei)}</div>
+    <div><small>Natureza jurídica</small><b style="font-size:15px">${esc(j.natureza_juridica || '—')}</b></div>
+    <div><small>Porte</small><b style="font-size:15px">${esc(j.porte || '—')}</b></div>
+    <div><small>Capital social</small><b>${j.capital_social != null ? brl(j.capital_social) : '—'}</b></div>
+  </div>
+  <div class="cj-sec"><h4>Atividade principal (CNAE)</h4><div class="cj-l"><div><b>${esc(cod(j.cnae_fiscal))}</b> — ${esc(j.cnae_fiscal_descricao || '')}</div></div></div>
+  <div class="cj-sec"><h4>Atividades secundárias (${sec.length})</h4>${sec.length ? `<div class="cj-l">${sec.map(x => `<div><b>${esc(cod(x.codigo))}</b> — ${esc(x.descricao)}</div>`).join('')}</div>` : '<div class="cj-l"><div><small>Nenhuma.</small></div></div>'}</div>
+  <div class="cj-sec"><h4>Sócios e administradores (${socios.length})</h4>${socios.length ? `<div class="cj-l">${socios.map(x => `<div><b>${esc(x.nome_socio)}</b><br><small>${esc(x.qualificacao_socio || '')}${x.data_entrada_sociedade ? ' · desde ' + dataBr(x.data_entrada_sociedade) : ''}</small></div>`).join('')}</div>` : '<div class="cj-l"><div><small>Não informado (empresa individual ou MEI).</small></div></div>'}</div>
+  <div class="cj-sec"><h4>Endereço e contato</h4><div class="cj-l"><div>${esc(end)}${j.bairro ? ' — ' + esc(j.bairro) : ''}<br>${esc(j.municipio || '')}/${esc(j.uf || '')}${j.cep ? ' · CEP ' + esc(String(j.cep).replace(/^(\d{5})(\d{3})$/, '$1-$2')) : ''}</div>${j.ddd_telefone_1 || j.email ? `<div>${j.ddd_telefone_1 ? 'Telefone ' + esc(dig(j.ddd_telefone_1).replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3')) : ''}${j.ddd_telefone_1 && j.email ? ' · ' : ''}${j.email ? esc(String(j.email).toLowerCase()) : ''}</div>` : ''}</div></div>
+  <div class="cj-ac"><button class="bt esc" id="cjCopiar">Copiar dados</button><a class="bt cla" target="_blank" rel="noopener" href="https://solucoes.receita.fazenda.gov.br/Servicos/cnpjreva/Cnpj_Solicitacao.asp">Comprovante oficial na Receita</a></div>
+  <p class="priv" style="color:#4A5875;font-weight:500">Dados públicos da Receita Federal (base aberta, pode ter alguns dias de atraso). Para documento oficial, emita o comprovante no site da Receita.</p>`;
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('#cjCopiar') || !CJ) return;
+  const j = CJ, t = [`${j.razao_social}${j.nome_fantasia ? ' (' + j.nome_fantasia + ')' : ''}`, `CNPJ ${fmtCnpj(dig(j.cnpj))} · ${j.descricao_situacao_cadastral || ''}`,
+    `Abertura: ${dataBr(j.data_inicio_atividade)} · Simples: ${j.opcao_pelo_simples ? 'sim' : 'não'} · MEI: ${j.opcao_pelo_mei ? 'sim' : 'não'}`,
+    `CNAE principal: ${j.cnae_fiscal} - ${j.cnae_fiscal_descricao || ''}`,
+    ...(j.cnaes_secundarios || []).filter(x => x && x.codigo).map(x => `CNAE secundário: ${x.codigo} - ${x.descricao}`),
+    ...(j.qsa || []).map(x => `Sócio: ${x.nome_socio} (${x.qualificacao_socio || ''})`),
+    `Endereço: ${[j.descricao_tipo_de_logradouro, j.logradouro].filter(Boolean).join(' ')}, ${j.numero || 's/n'} - ${j.bairro || ''} - ${j.municipio || ''}/${j.uf || ''} - CEP ${j.cep || ''}`].join('\n');
+  navigator.clipboard.writeText(t).then(() => { e.target.textContent = 'Copiado ✓'; setTimeout(() => e.target.textContent = 'Copiar dados', 1800); }).catch(() => {});
+});
 
 /* ---------- chave de acesso ---------- */
 const UF = { 11:'RO',12:'AC',13:'AM',14:'RR',15:'PA',16:'AP',17:'TO',21:'MA',22:'PI',23:'CE',24:'RN',25:'PB',26:'PE',27:'AL',28:'SE',29:'BA',31:'MG',32:'ES',33:'RJ',35:'SP',41:'PR',42:'SC',43:'RS',50:'MS',51:'MT',52:'GO',53:'DF' };
