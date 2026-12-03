@@ -68,6 +68,18 @@
     {
       "src": "/confirmado",
       "dest": "/site/confirmado.html"
+    },
+    {
+      "src": "/termos",
+      "dest": "/site/termos.html"
+    },
+    {
+      "src": "/site/termos",
+      "dest": "/site/termos.html"
+    },
+    {
+      "src": "/privacidade",
+      "dest": "/site/termos.html"
     }
   ]
 }

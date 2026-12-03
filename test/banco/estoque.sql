@@ -106,6 +106,7 @@ delete from docs where path='empresas/'||:'e'||'/produtos/P9' returning 'operado
 reset role;
 -- empresa cadastrada com CPF: CPF único e numeração própria das vendas sem nota
 insert into auth.users values ('33333333-3333-3333-3333-333333333333','cpf@x.com'),('44444444-4444-4444-4444-444444444444','cpf2@x.com') on conflict do nothing;
+update auth.users set raw_user_meta_data = '{"termos":{"versao":"t"}}' where id in ('33333333-3333-3333-3333-333333333333','44444444-4444-4444-4444-444444444444');
 select pg_temp.como('33333333-3333-3333-3333-333333333333','cpf@x.com'); set role authenticated;
 select public.criar_empresa('{"razao":"ZE","doc_tipo":"cpf","cpf":"529.982.247-25"}') as ecpf \gset
 reset role; select pg_temp.como('44444444-4444-4444-4444-444444444444','cpf2@x.com'); set role authenticated;
@@ -256,7 +257,7 @@ select public.admin_confirmar_email('77777777-7777-7777-7777-777777777777');
 reset role; select email_confirmed_at is not null as confirmado from auth.users where email = 'novo@x.com';
 -- conta criada pelo site: CNPJ/CPF, tipo e ramo vêm do cadastro do site; depois o documento não muda pela tela
 reset role;
-insert into auth.users (id, email, raw_user_meta_data) values ('88888888-8888-8888-8888-888888888888','site@x.com','{"origem":"site","cnpj":"34.028.316/0001-03","modulo":"servico","servico":"nfse","plano":"nfse"}') on conflict do nothing;
+insert into auth.users (id, email, raw_user_meta_data) values ('88888888-8888-8888-8888-888888888888','site@x.com','{"origem":"site","cnpj":"34.028.316/0001-03","modulo":"servico","servico":"nfse","plano":"nfse","termos":{"versao":"2026-12-03"}}') on conflict do nothing;
 select pg_temp.como('88888888-8888-8888-8888-888888888888','site@x.com'); set role authenticated;
 select public.criar_empresa('{"razao":"ESCRITORIO","cnpj":"11.111.111/0001-91","modulo":"comercio","doc_tipo":"cpf","cpf":"12345678909"}') as esite \gset
 select data->>'cnpj' as cnpj_do_site_34028316000103, data->>'doc_tipo' as cnpj, data->>'modulo' as servico, data->>'servico' as nfse, data->>'cpf' as cpf_nulo from docs where path='empresas/'||:'esite';
@@ -276,3 +277,12 @@ reset role;
 select count(*) as docs_zero from docs where empresa_id = :'esite';
 select count(*) as membros_zero from membros where empresa_id = :'esite';
 select count(*) as login_zero from auth.users where id = '88888888-8888-8888-8888-888888888888';
+-- Termos de Uso: conta sem aceite não cria empresa
+reset role; insert into auth.users (id, email) values ('99999999-9999-9999-9999-999999999999','semtermos@x.com') on conflict do nothing;
+select pg_temp.como('99999999-9999-9999-9999-999999999999','semtermos@x.com'); set role authenticated;
+select public.criar_empresa('{"razao":"SEM TERMOS","cnpj":"45723174000110"}'); -- deve falhar: não aceitou os termos
+reset role; update auth.users set raw_user_meta_data = '{"termos":{"versao":"2026-12-03"}}' where id = '99999999-9999-9999-9999-999999999999';
+select pg_temp.como('99999999-9999-9999-9999-999999999999','semtermos@x.com'); set role authenticated;
+select public.criar_empresa('{"razao":"COM TERMOS","cnpj":"45723174000110"}') as etermos \gset
+select data->'termos'->>'versao' as termos_na_empresa_2026_12_03 from docs where path='empresas/'||:'etermos';
+reset role;

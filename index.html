@@ -1468,6 +1468,10 @@ const sel = (id, label, v, opts) => `<div><label for="${id}">${label}</label><se
 const val = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
 const mhead = t => `<div class="mhead"><h2>${t}</h2><button class="x" data-act="fechar" aria-label="Fechar">×</button></div>`;
 
+// Termos de Uso (site/termos.html): a empresa só é criada por quem aceitou (pedido do Lucas, 03/12/2026; o banco também exige — criar_empresa)
+const TERMOS_VERSAO = '2026-12-03';
+const termosAceite = () => ({ versao:TERMOS_VERSAO, aceito_em:new Date().toISOString() });
+const aceitouTermos = () => !!((S.meuMeta || {}).termos || {}).versao;
 // conta criada pelo site: tipo (CNPJ/CPF), documento, ramo e plano escolhidos lá ficam travados na primeira gravação da empresa
 // (pedido do Lucas, 03/12/2026; o banco também força — criar_empresa lê o cadastro do site e api/plano.js confere o plano)
 function cadSite(){
@@ -1513,7 +1517,8 @@ function formEmpresa(e, tipo){
     ...((meta.modulo === 'servico' || meta.modulo === 'industria') && meta.servico ? { modulo:meta.modulo, servico:meta.servico } : {}) }; // ramo escolhido no cadastro do site
   tipo = tipo || (e.id ? (e.doc_tipo === 'cpf' ? 'cpf' : 'cnpj') : meta.tipo === 'cpf' ? 'cpf' : 'cnpj');
   S.empForm = { e, tipo, plano:(S.empForm || {}).plano, site };
-  const blocoPlano = `<div id="empPlanoBox">${blocoPlanoEmp(grupoPlano(e.modulo, e.servico, tipo))}</div>`;
+  const blocoPlano = `<div id="empPlanoBox">${blocoPlanoEmp(grupoPlano(e.modulo, e.servico, tipo))}</div>`
+    + (!e.id && S.mode === 'db' && !S.demo && !aceitouTermos() ? `<label class="chk" style="margin-top:10px"><input type="checkbox" id="eTermos"> <span>Li e aceito os <a href="/termos" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="/termos#privacidade" target="_blank" rel="noopener">Política de Privacidade</a> do NotaOne.</span></label>` : '');
   const ramoAtual = e.modulo === 'servico' ? 'servico:' + (e.servico || SERVICOS[0][0]) : e.modulo === 'industria' ? 'industria:' + (e.servico || INDUSTRIAS[0][0]) : 'comercio';
   // o ramo é escolhido no cadastro e depois não muda mais pela tela (pedido do Lucas, 26/11/2026; o banco também trava — gatilho proteger_ramo)
   const ramoFixo = !!(e.id && S.empresas.some(x => x.id === e.id)) || !!(site && site.ramo);
@@ -1604,6 +1609,7 @@ async function salvarEmp(id){
   if (!o.id) delete o.id;
   o.doc_tipo = 'cnpj'; // empresa com CNPJ emite nota fiscal (quem era CPF e abriu o CNPJ passa a emitir)
   const novo = !o.id, plano = (S.empForm || {}).plano; let salvo;
+  if (novo && !(await garantirTermos())) return;
   if (await safe(async () => { salvo = await put('empresas', o); }, 'Empresa salva.')){ closeModal(); if (novo) setEmp(salvo.id); else render(); posSalvarPlano(salvo.id, plano); }
 }
 async function salvarEmpCpf(id){
@@ -1623,7 +1629,16 @@ async function salvarEmpCpf(id){
   if (errs.length) return $('#errM').innerHTML = `<div class="msg err">${errs.join('<br>')}</div>`;
   if (!o.id) delete o.id;
   const novo = !o.id, plano = (S.empForm || {}).plano; let salvo;
+  if (novo && !(await garantirTermos())) return;
   if (await safe(async () => { salvo = await put('empresas', o); }, 'Empresa salva.')){ closeModal(); if (novo) setEmp(salvo.id); else render(); posSalvarPlano(salvo.id, plano); }
+}
+// empresa nova de conta que ainda não aceitou os Termos de Uso: exige a caixinha e grava o aceite na conta antes de criar
+async function garantirTermos(){
+  if (!$('#eTermos')) return true;
+  if (!$('#eTermos').checked){ $('#errM').innerHTML = '<div class="msg err">Para cadastrar a empresa, marque que leu e aceita os Termos de Uso.</div>'; return false; }
+  const termos = termosAceite(), { error } = await SB.auth.updateUser({ data:{ termos } });
+  if (error){ $('#errM').innerHTML = `<div class="msg err">${esc(error.message)}</div>`; return false; }
+  S.meuMeta = { ...(S.meuMeta || {}), termos }; return true;
 }
 // grava o plano escolhido no cadastro (só o servidor grava plano e limite de caixas)
 async function posSalvarPlano(id, plano){
@@ -3014,7 +3029,7 @@ function vAdmin(){
         ${e.plano && e.plano.id ? esc(e.plano.nome) + ' ' + brl(e.plano.valor) + (mensEsp(e) ? ` → especial ${brl(mensEsp(e))}` : '') : 'sem plano'} · ${e.modulo === 'servico' && e.servico === 'protocolos' ? `${num(e.protocolos_abertos)} protocolo(s) em aberto · ${num(e.protocolos_mes)} aberto(s) no mês` : e.modulo === 'servico' && e.servico === 'nfse' ? `${num(e.nfse_clientes)}/${num(e.limite_nfse) || 10} empresa(s) cliente(s) · ${num(e.nfse_mes)} NFS-e no mês (${brl(num(e.nfse_valor_mes))})${e.nfse_ambiente !== 'homologacao' ? ' · produção' : ' · teste'}${(e.nfse_cert || {}).valido_ate ? ' · certificado até ' + dataBR(String(e.nfse_cert.valido_ate).slice(0, 10)) : ' · sem certificado do escritório'}${num(e.nfse_problemas) ? ` · <b style="color:var(--bad)">${num(e.nfse_problemas)} com problema</b>` : ''}` : e.modulo === 'servico' ? `${num(e.alunos)} aluno(s) · ${brl(num(e.mensalidades_mes))} em mensalidades no mês` : `${num(e.vendas_mes)} venda(s) · ${brl(num(e.fat_mes))} no mês · ${num(e.notas_prod_mes)} nota(s) em produção`}</span></div>
       <div class="fin-r"><div style="text-align:right;min-width:118px"><b style="font-family:'Space Grotesk',Inter,sans-serif;font-size:17px;white-space:nowrap">${valMens(e)}</b><div style="margin-top:2px">${sitMens(e)}</div>${sitNotaone(e).venc ? `<div class="small">${sitNotaone(e).k === 'atrasada' ? 'venceu' : 'vence'} ${dataBR(sitNotaone(e).venc)}</div>` : ''}</div>${precisaGerarAsaas(e) ? `<button class="btn sm" style="background:#C6F432;border-color:#C6F432;color:#0A1630;font-weight:700" data-act="admGerar" data-id="${esc(e.id)}" title="Cria a assinatura no Asaas e a 1ª mensalidade (boleto/PIX) no vencimento acima">Gerar cobrança</button>` : ''}${linkCobranca(e) ? `<a class="btn sm" target="_blank" rel="noopener" href="${esc(linkCobranca(e))}" title="Página da mensalidade no Asaas: boleto, PIX e cartão">Ver boleto</a>${zapCob(e)}` : ''}${e.plano && e.plano.id && !e.sem_mensalidade ? `<button class="btn sm" data-act="admValor" data-id="${esc(e.id)}" title="Editar o valor da mensalidade">Editar valor</button><button class="btn sm" data-act="admBaixa" data-id="${esc(e.id)}">Dar baixa</button>` : ''}${zap(e)}<button class="btn sm pri" data-act="admAbrir" data-id="${esc(e.id)}">Abrir</button><button class="btn sm" style="color:var(--bad);border-color:#F3C2C2" data-act="admExcluir" data-id="${esc(e.id)}" title="Excluir a empresa e todos os dados dela">Excluir</button></div></div>`).join('')}</div>
       ${lista.length > (S.admLim || 50) ? '<div class="actions"><button class="btn" data-act="admMais">Mostrar mais</button></div>' : ''}` : '<p class="empty">Nenhuma empresa encontrada.</p>'}</div>
-  <p class="small">"Abrir" mostra o sistema da empresa como o cliente vê, para dar suporte — somente leitura. Avise nos termos de uso que o suporte pode acessar os dados para ajudar o cliente.</p>`;
+  <p class="small">"Abrir" mostra o sistema da empresa como o cliente vê, para dar suporte — somente leitura. Esse acesso está previsto no item 8 dos <a href="/termos#t8" target="_blank" rel="noopener">Termos de Uso</a>.</p>`;
 }
 const FORMAS_NOTAONE = [['pix','PIX'],['dinheiro','Dinheiro'],['transferencia','Transferência'],['cartao','Cartão'],['boleto','Boleto']];
 function formBaixaNotaone(id){
@@ -3914,7 +3929,7 @@ async function aoMudarSessao(session){
       if (S.meuId !== uidAtual || !S.logado || S.adminPlat) return; // administrador não é levado ao cadastro
       if (S.loadingDb && Date.now() - t0 < 15000) return setTimeout(tentar, 400); // espera a lista de empresas chegar
       if (S.empresas.length || $('#mbox').innerHTML.trim()) return;
-      if (empresaDoSite()) criarEmpresaDoSite(); else { S.tab = 'empresa'; render(); formEmpresa(); }
+      if (empresaDoSite() && aceitouTermos()) criarEmpresaDoSite(); else { S.tab = 'empresa'; render(); formEmpresa(); }
     };
     setTimeout(tentar, 800);
   }
@@ -3950,10 +3965,12 @@ function vLogin(){
   <div class="card login-card"><h2>${tit}</h2>
     ${fld('lgEmail','E-mail', S.lgEmail || '', 'type="email" autocomplete="email"')}
     ${m !== 'esqueci' ? fld('lgSenha', m === 'criar' ? 'Senha (mínimo 8 caracteres)' : 'Senha', '', `type="password" autocomplete="${m === 'criar' ? 'new-password' : 'current-password'}"`) : ''}
+    ${m === 'criar' ? `<label class="chk" style="margin-top:12px"><input type="checkbox" id="lgTermos"> <span>Li e aceito os <a href="/termos" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="/termos#privacidade" target="_blank" rel="noopener">Política de Privacidade</a>.</span></label>` : ''}
     <div id="errL"></div>
     <button class="btn pri block" data-act="${m === 'criar' ? 'criarConta' : m === 'esqueci' ? 'esqueci' : 'entrar'}" style="margin-top:12px">${m === 'criar' ? 'Criar conta' : m === 'esqueci' ? 'Enviar link' : 'Entrar'}</button>
     <p class="small" style="text-align:center;margin-top:14px">${m === 'entrar' ? '<a href="#" data-act="modoLogin" data-m="criar">Criar conta</a> · <a href="#" data-act="modoLogin" data-m="esqueci">Esqueci a senha</a>'
-      : '<a href="#" data-act="modoLogin" data-m="entrar">Voltar para entrar</a>'}</p></div>`;
+      : '<a href="#" data-act="modoLogin" data-m="entrar">Voltar para entrar</a>'}</p>
+    <p class="small" style="text-align:center;margin-top:6px"><a href="/termos" target="_blank" rel="noopener">Termos de Uso e Privacidade</a></p></div>`;
 }
 const msgL = (txt, tipo = 'err') => { $('#errL').innerHTML = `<div class="msg ${tipo}">${esc(txt)}</div>`; };
 async function acaoLogin(a, t){
@@ -3965,7 +3982,8 @@ async function acaoLogin(a, t){
   }
   if (a === 'criarConta'){
     if (senha.length < 8) return msgL('A senha precisa ter pelo menos 8 caracteres.');
-    const { data, error } = await SB.auth.signUp({ email, password:senha, options:{ emailRedirectTo:location.origin + '/confirmado' } }); // o link do e-mail abre a página "E-mail confirmado" (sem login automático)
+    if (!($('#lgTermos') || {}).checked) return msgL('Para criar a conta, marque que leu e aceita os Termos de Uso.');
+    const { data, error } = await SB.auth.signUp({ email, password:senha, options:{ emailRedirectTo:location.origin + '/confirmado', data:{ termos:termosAceite() } } }); // o link do e-mail abre a página "E-mail confirmado" (sem login automático)
     // e-mail já cadastrado: o Supabase responde "ok" sem criar nada (lista de identidades vazia) ou com "already registered"
     const jaExiste = (error && /already|registered|exists/i.test(error.message)) || (data && data.user && Array.isArray(data.user.identities) && !data.user.identities.length);
     if (jaExiste){ S.loginModo = 'entrar'; render(); return msgL('Já existe uma conta com este e-mail. Entre com a sua senha ou use "Esqueci a senha".'); }
