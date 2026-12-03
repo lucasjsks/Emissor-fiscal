@@ -457,6 +457,19 @@ details.dsh-det summary{cursor:pointer;font-weight:600;color:#0A1630;padding:6px
 .mf-g{display:flex;align-items:flex-end;gap:6px;height:220px;padding-top:6px}.mf-g .c{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;height:100%}.mf-g .b{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:3px}.mf-g .b i{display:block;width:42%;max-width:18px;border-radius:5px 5px 0 0}.mf-g span{font-size:11px;color:#5a6478;margin-top:4px}.mf-g em{font-style:normal;font-size:10px;font-weight:700;white-space:nowrap}.mf-g em.p{color:#13804a}.mf-g em.n{color:#c2362f}
 .mf-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.mf-2>.card{margin:0 0 12px;min-width:0}@media(max-width:760px){.mf-2{grid-template-columns:1fr}.mf-g em{display:none}}
 .mf-metas{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}.mf-meta{border:1px solid #e3e7ef;border-radius:14px;padding:12px 14px}.mf-meta .t{display:flex;justify-content:space-between;gap:8px;align-items:center}.mf-meta .t b{font-family:'Space Grotesk',sans-serif;font-size:16px}.mf-meta .v{display:flex;align-items:baseline;gap:6px;margin:6px 0}.mf-meta .v b{font-family:'Space Grotesk',sans-serif;font-size:22px}.mf-meta .v em{margin-left:auto;font-style:normal;font-weight:700}.mf-meta .bar{position:relative;height:10px;border-radius:6px;background:#edf0f5}.mf-meta .bar i{display:block;height:100%;border-radius:6px}.mf-meta .bar s{position:absolute;top:-3px;width:2px;height:16px;background:#0A1630;opacity:.55}.mf-meta p{margin:8px 0}.mf-bts{display:flex;gap:6px;flex-wrap:wrap}.mf-bts .btn{flex:1 1 auto;width:auto;margin:0}
+/* lista de Compras compacta (pedido do Lucas, 03/12/2026): uma linha por nota */
+.cp-top{padding-top:12px !important;padding-bottom:12px !important}
+.cp-top label{margin:0 0 3px !important;font-size:12px}.cp-top input,.cp-top select{padding:7px 10px !important;font-size:14px}
+.cp-top .stats{margin:8px 0 4px;gap:6px}.cp-top .stats div{padding:5px 8px !important;display:flex;align-items:baseline;justify-content:center;gap:6px;font-size:12px}
+.cp-top .stats b{display:inline !important;font-size:16px !important}.cp-top .stats small{display:inline !important}
+.cp-top .seg button{padding:5px 10px;font-size:12.5px}
+.cp-lista .fin-l{padding:4px 6px;gap:10px;min-height:0}
+.cp-lista .fin-v{flex:0 0 40px;font-size:12.5px}.cp-lista .fin-v small{display:none}
+.cp-lista .fin-d{flex-direction:row;align-items:baseline;gap:8px;overflow:hidden}
+.cp-lista .fin-d b{font-size:13px;flex:0 1 auto}.cp-lista .fin-d>span{font-size:11.5px;color:#7a8597;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 0}
+.cp-lista .fin-d>span b{font-size:inherit;font-weight:600}
+.cp-lista .fin-r{gap:6px}.cp-lista .fin-r b{font-size:13px}.cp-lista .fin-r .tag{font-size:10.5px;padding:2px 7px;min-width:0}
+@media(max-width:600px){.cp-lista .fin-d{flex-direction:column;gap:0}.cp-lista .fin-d>span{flex:none;width:100%}.cp-top .stats div{flex-direction:column;align-items:center;gap:0}}
 /* entrada de nota de compra (XML) — compacta, com os dados da nota (pedido do Lucas, 03/12/2026) */
 #modal .box.largo{max-width:880px}
 .ci-cab{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 8px;background:#fff}
@@ -4343,13 +4356,13 @@ function vNotasCompra(){
       <div class="fin-r"><b class="num">${brl(c.total_nota || 0)}</b>${tagC(c)}</div></div>`;
   return `${pode('produto') ? `<div class="actions" style="margin:0 0 12px"><label class="btn pri" style="flex:1">⤓ Importar XML (pode escolher vários)<input type="file" id="compraXml" accept=".xml" multiple hidden></label>
       <button class="btn" data-act="novaCompra">+ Lançar nota manualmente</button></div>` : ''}
-    <div class="card"><div class="row" style="align-items:end"><div style="flex:2 1 220px"><label for="cpBusca">Buscar</label><input id="cpBusca" placeholder="Fornecedor, número, CNPJ ou chave" value="${esc(S.cpBusca || '')}" autocomplete="off"></div>
+    <div class="card cp-top"><div class="row" style="align-items:end"><div style="flex:2 1 220px"><label for="cpBusca">Buscar</label><input id="cpBusca" placeholder="Fornecedor, número, CNPJ ou chave" value="${esc(S.cpBusca || '')}" autocomplete="off"></div>
       <div style="flex:1 1 150px"><label for="cpMes">Mês de emissão</label><select id="cpMes" ${q ? 'disabled' : ''}><option value="">Todos os meses</option>${meses.map(m => `<option value="${m}" ${m === mes ? 'selected' : ''}>${nomeMes(m)}</option>`).join('')}</select></div></div>
       ${q ? '<p class="small" style="margin:4px 0 0">Buscando em todos os meses.</p>' : ''}
       <div class="stats"><div><b>${nLanc}</b>lançadas${nSemEst ? `<small style="display:block;color:var(--warn);font-size:11px">${nSemEst} sem estoque</small>` : ''}</div><div><b>${brl(tot)}</b>em compras</div>${verRec ? `<div><b style="color:${ag.length ? 'var(--warn)' : 'inherit'}">${ag.length}</b>aguardando aceite</div>` : `<div><b>${nEst}</b>estornadas</div>`}</div>
       ${verRec && ((emp() || {}).mde || {}).sinc_em ? `<p class="small" style="margin:6px 0 0">As notas dos fornecedores chegam sozinhas da SEFAZ · última busca ${fmtData(((emp() || {}).mde || {}).sinc_em)}</p>` : ''}
       <div class="seg" style="margin-top:8px">${[['principal','Todas'], ...(verRec ? [['aguardando',`Aguardando aceite (${ag.length})`]] : []), ['ativas','Lançadas'],['devolvidas',`Com devolução (${nDev2})`],['estornadas',`Estornadas (${nEst})`], ...(verRec && recus.length ? [['recusadas',`Recusadas (${recus.length})`]] : [])].map(([k, l]) => `<button data-act="cpSit" data-s="${k}" class="${sit === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-    <div class="card">${L.length ? `<div class="fin-lista">${L.map(x => x.rec ? linhaRec(x.rec) : linhaC(x.c)).join('')}</div>${mais > 0 ? `<div class="actions"><button class="btn" data-act="cpMais">Mostrar mais ${Math.min(mais, 30)} (faltam ${mais})</button></div>` : ''}${total > 30 ? `<p class="small" style="text-align:center">${total} nota(s) neste filtro</p>` : ''}`
+    <div class="card" style="padding:6px 10px">${L.length ? `<div class="fin-lista cp-lista">${L.map(x => x.rec ? linhaRec(x.rec) : linhaC(x.c)).join('')}</div>${mais > 0 ? `<div class="actions"><button class="btn" data-act="cpMais">Mostrar mais ${Math.min(mais, 30)} (faltam ${mais})</button></div>` : ''}${total > 30 ? `<p class="small" style="text-align:center">${total} nota(s) neste filtro</p>` : ''}`
       : `<div class="empty">${sit === 'aguardando' ? 'Nenhuma nota aguardando aceite.' : S.compras.length ? (q ? 'Nenhuma nota encontrada.' : mes ? 'Nenhuma nota de compra neste mês. Escolha outro mês ou "Todos os meses".' : 'Nenhuma nota neste filtro.') : 'Nenhuma compra lançada. Importe o XML da nota do fornecedor ou lance a nota manualmente.'}</div>`}</div>`;
 }
 
