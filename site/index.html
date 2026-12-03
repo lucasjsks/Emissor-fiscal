@@ -247,7 +247,7 @@ details summary{list-style-position:outside}
 </div>
 </section>
 
-<section style="padding: 0 24px 96px">
+<section id="contato" style="padding: 0 24px 96px">
 <div style="max-width: 1152px; margin: 0 auto; background: #0A1630; color: #FFFFFF; border-radius: 28px; padding: 56px 40px; display: flex; gap: 28px; flex-wrap: wrap; align-items: center; justify-content: space-between">
 <div style="flex: 1 1 420px; min-width: 0">
 <h2 style="margin: 0 0 12px; font-family: 'Space Grotesk', sans-serif; font-size: 38px; line-height: 1.12; letter-spacing: -1px">Mais agilidade para o seu <span style="color: #C6F432">estabelecimento.</span></h2>
@@ -262,10 +262,62 @@ details summary{list-style-position:outside}
 </div>
 </section>
 
-<footer style="border-top: 1px solid #E6EAF1">
-<div style="max-width: 1200px; margin: 0 auto; padding: 28px 24px; display: flex; gap: 16px; flex-wrap: wrap; align-items: center; justify-content: space-between; color: #4A5875; font-size: 14px">
-<span style="display: flex; align-items: center; gap: 10px"><img src="/img/logo.png" alt="" style="width: 28px; height: 28px; object-fit: contain"><b style="color: #0A1630">NotaOne</b> · Emissão Inteligente</span>
-<span>WhatsApp (86) 98193-1921 · <a href="mailto:contato@notaoneapp.com.br">contato@notaoneapp.com.br</a> · <a href="/termos">Termos de Uso e Privacidade</a></span>
+<!-- rodapé com colunas de links (pedido do Lucas, 03/12/2026) -->
+<style>
+.rod{background:#F5F7FB;border-top:1px solid #E6EAF1;font-family:Inter,sans-serif}
+.rod .w{max-width:1200px;margin:0 auto;padding:56px 24px 28px}
+.rod-g{display:grid;grid-template-columns:repeat(5,1fr);gap:32px}
+.rod h4{font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:700;color:#0A1630;margin:0 0 14px}
+.rod h4.seg{margin-top:26px}
+.rod ul{list-style:none;margin:0;padding:0}
+.rod li{margin:0 0 10px}
+.rod a{color:#4A5875;font-size:14px;text-decoration:none}
+.rod a:hover{color:#0A1630;text-decoration:underline}
+.rod-b{border-top:1px solid #E6EAF1;margin-top:40px;padding-top:22px;display:flex;gap:14px;flex-wrap:wrap;align-items:center;justify-content:space-between;color:#4A5875;font-size:13.5px}
+.rod-b .m{display:flex;align-items:center;gap:10px}
+@media (max-width:900px){.rod-g{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:520px){.rod-g{grid-template-columns:1fr 1fr;gap:24px}}
+</style>
+<footer class="rod">
+<div class="w">
+<div class="rod-g">
+<div><h4>NotaOne</h4><ul>
+<li><a href="#recursos">Conheça o NotaOne</a></li>
+<li><a href="#como-funciona">Como funciona</a></li>
+<li><a href="#planos">Planos e preços</a></li>
+<li><a href="#duvidas">Dúvidas frequentes</a></li>
+<li><a href="#contato">Contato</a></li>
+</ul></div>
+<div><h4>Sistemas</h4><ul>
+<li><a href="/site/cadastro?plano=1caixa">Comércio (NF-e e NFC-e)</a></li>
+<li><a href="/site/cadastro?plano=cpf">Comércio sem CNPJ</a></li>
+<li><a href="/site/cadastro?plano=industria">Indústria</a></li>
+<li><a href="/site/cadastro?plano=academia">Academias</a></li>
+<li><a href="/site/cadastro?plano=protocolos">Protocolos de serviços</a></li>
+</ul></div>
+<div><h4>Para contadores</h4><ul>
+<li><a href="/site/cadastro?plano=nfse">Emissor de NFS-e</a></li>
+<li><a href="/contadores#xml">XML para PDF (DANFE)</a></li>
+<li><a href="/contadores#chave">Conferir chave de acesso</a></li>
+<li><a href="/contadores#cnpj">Consulta de CNPJ</a></li>
+<li><a href="/contadores#cnae">CNAE e anexos do Simples</a></li>
+</ul>
+<h4 class="seg">Parcerias</h4><ul>
+<li><a href="https://wa.me/5586981931921?text=Ol%C3%A1!%20Sou%20contador(a)%20e%20quero%20falar%20sobre%20parceria%20com%20o%20NotaOne." target="_blank" rel="noopener">Seja parceiro</a></li>
+</ul></div>
+<div><h4>Atendimento</h4><ul>
+<li><a href="https://wa.me/5586981931921?text=Ol%C3%A1!%20Vim%20pelo%20site%20do%20NotaOne%20e%20quero%20saber%20mais." target="_blank" rel="noopener">WhatsApp (86) 98193-1921</a></li>
+<li><a href="mailto:contato@notaoneapp.com.br">contato@notaoneapp.com.br</a></li>
+<li><a href="https://app.notaoneapp.com.br">Acessar o sistema</a></li>
+<li><a href="/site/cadastro">Criar minha conta</a></li>
+</ul></div>
+<div><h4>Segurança</h4><ul>
+<li><a href="/termos">Termos de uso</a></li>
+<li><a href="/termos#privacidade">Política de privacidade</a></li>
+<li><a href="/termos#privacidade">Proteção de dados (LGPD)</a></li>
+</ul></div>
+</div>
+<div class="rod-b"><span class="m"><img src="/img/logo.png" alt="" style="width:28px;height:28px;object-fit:contain"><b style="color:#0A1630">NotaOne</b> · Emissão Inteligente</span><span>© 2026 NotaOne. Todos os direitos reservados.</span></div>
 </div>
 </footer>
 
