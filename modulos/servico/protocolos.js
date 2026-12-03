@@ -38,7 +38,9 @@
   const executores = () => ((emp() || {}).funcionarios || []).map(f => ({ id:f.user_id, nome:f.nome || 'Executor' }));
   const nomeExec = id => !id ? 'A definir' : id === eu() && !souExecutor() ? 'Eu (administrador)' : (executores().find(x => x.id === id) || {}).nome || 'Administrador';
   // a demanda é "minha" (executor): mandada para mim, ou nova sem executor definido (qualquer um pode pegar)
-  const minha = p => p.executor_id === eu() || (!p.executor_id && p.etapa === 'nova');
+  // demanda que eu (executor) peguei — mesmo que depois tenha ido para outra pessoa (pedido do Lucas, 03/12/2026)
+  const pegueiEu = p => (p.executor_id === eu() && p.etapa !== 'nova') || (p.historico || []).some(h => h && h.etapa === 'recebido' && h.por === eu());
+  const minha = p => p.executor_id === eu() || (!p.executor_id && p.etapa === 'nova') || (souExecutor() && pegueiEu(p));
   // o que cada um vê: administrador vê tudo; executor só as dele
   const protocolos = () => souExecutor() ? todas().filter(minha) : todas();
   // só quem executa trabalha na demanda (o administrador também, quando escolhe "Eu mesmo")
@@ -90,8 +92,9 @@
     estilo(); avisarNovas();
     const ex = souExecutor(), q = (S.prBusca || '').trim().toLowerCase(), L = protocolos(), fe = ex ? '' : (S.prExec || '');
     const filtros = ex
-      ? [['pegar','Para pegar', p => p.etapa === 'nova'], ['minhas','Em andamento', p => aberto(p) && p.etapa !== 'nova'], ['atrasados','Prazo vencido', p => (prazoSit(p) || {}).k === 'atrasado'],
-         ['concluidos','Concluídas', p => p.etapa === 'concluido'], ['todos','Todas', () => true]]
+      ? [['pegar','Para pegar', p => p.etapa === 'nova' && (!p.executor_id || p.executor_id === eu())], ['minhas','Em andamento', p => aberto(p) && p.etapa !== 'nova' && p.executor_id === eu()],
+         ['atrasados','Prazo vencido', p => p.executor_id === eu() && (prazoSit(p) || {}).k === 'atrasado'],
+         ['concluidos','Concluídas', p => p.etapa === 'concluido' && pegueiEu(p)], ['peguei','Todas que peguei', pegueiEu], ['todos','Todas', () => true]]
       : [['aguardando','Aguardando executor', p => p.etapa === 'nova'], ['gerados','Protocolo gerado', p => !!p.codigo && p.executor_id !== eu()],
          ...(L.some(p => p.executor_id === eu() && p.etapa !== 'nova') ? [['eu','Executo eu', p => p.executor_id === eu() && p.etapa !== 'nova']] : []), ['todos','Todas', () => true]];
     const f = filtros.some(x => x[0] === S.prFiltro) ? S.prFiltro : (ex && L.some(p => p.etapa === 'nova') ? 'pegar' : ex ? 'minhas' : L.some(p => p.etapa === 'nova') ? 'aguardando' : 'gerados');
@@ -482,6 +485,6 @@
     // quadro "Funcionários" da aba Empresa vira "Executores", com o botão Mudar nome (pedido do Lucas, 03/12/2026)
     equipeTextos:() => ({ titulo:'Executores', um:'executor', Um:'Executor', varios:'executores', renomear:true,
       texto:'O executor entra pelo quadro com o nome dele e a senha dele (sem e-mail), vê <b>só as demandas dele</b>, pega cada uma (gera o nº do protocolo), muda as etapas e cuida dos documentos até concluir. Ele não vê o financeiro, os relatórios nem os dados da empresa.' }),
-    _teste:{ novoCodigo, normCodigo, prazoSit, msgWhats, ETAPAS, minha } // usado pelos testes automáticos
+    _teste:{ novoCodigo, normCodigo, prazoSit, msgWhats, ETAPAS, minha, pegueiEu } // usado pelos testes automáticos
   };
 });

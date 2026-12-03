@@ -50,6 +50,10 @@ test('protocolos: executor vê as demandas dele e as novas sem executor', () => 
   assert.equal(minha({ executor_id:'U9', etapa:'nova' }), false, 'mandada para outro executor');
   assert.equal(minha({ etapa:'nova' }), true, 'nova sem executor: qualquer um pega');
   assert.equal(minha({ etapa:'andamento' }), false);
+  // a que ele pegou continua com ele, mesmo que depois tenha ido para outro executor (pedido do Lucas, 03/12/2026)
+  assert.equal(minha({ executor_id:'U9', etapa:'concluido', historico:[{ etapa:'recebido', por:'U3' }] }), true);
+  assert.equal(mod._teste.pegueiEu({ executor_id:'U3', etapa:'nova' }), false, 'mandada para ele mas ainda não pegou');
+  assert.equal(mod._teste.pegueiEu({ executor_id:'U3', etapa:'concluido' }), true);
 });
 test('protocolos: registro do módulo', () => {
   assert.equal(mod.id, 'protocolos');
