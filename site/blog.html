@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blog do NotaOne — artigos e dicas para o seu negócio</title>
+<meta name="description" content="Artigos e dicas do NotaOne sobre nota fiscal (NF-e, NFC-e, NFS-e), reforma tributária, certificado digital, controle de estoque, fluxo de caixa e gestão de pequenas empresas.">
+<meta property="og:title" content="Blog do NotaOne">
+<meta property="og:description" content="Artigos e dicas para fazer o seu negócio andar do jeito certo.">
+<meta property="og:image" content="/img/logo.png">
+<link rel="icon" href="/img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:Inter,sans-serif;color:#0A1630;background:#F5F7FB;line-height:1.6}
+a{color:#0E7A5A}
+[hidden]{display:none!important}
+header{background:#0A1630;color:#fff;position:relative;overflow:hidden}
+header:after{content:"";position:absolute;right:-160px;top:40px;width:520px;height:520px;border-radius:50%;border:2px solid rgba(255,255,255,.07);pointer-events:none}
+.nav{max-width:1200px;margin:0 auto;padding:20px 24px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;position:relative;z-index:1}
+.marca{display:flex;align-items:center;gap:12px;text-decoration:none;color:#fff;flex:1 1 auto}
+.marca img{width:42px;height:42px;object-fit:contain}
+.marca b{font-family:'Space Grotesk',sans-serif;font-size:24px;letter-spacing:-.5px}.marca b span{color:#C6F432}
+.marca small{display:block;font-size:12px;color:#B8C2D9;font-weight:600;letter-spacing:2px}
+.links{display:flex;gap:18px;flex-wrap:wrap;font-size:15px;font-weight:500}
+.links a{color:#D5DCEB;text-decoration:none}.links a.at{color:#C6F432;font-weight:700}
+.bt{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font-weight:700;font-size:15px;padding:11px 18px;border-radius:999px;border:0;cursor:pointer;font-family:inherit}
+.bt.lim{background:#C6F432;color:#0A1630}.bt.bra{background:#fff;color:#0A1630}.bt.esc{background:#0A1630;color:#fff}
+.heroi{max-width:1200px;margin:0 auto;padding:34px 24px 56px;position:relative;z-index:1}
+.heroi .tag{display:inline-block;background:rgba(198,244,50,.14);color:#C6F432;font-weight:600;font-size:13px;padding:7px 13px;border-radius:999px;margin-bottom:16px;letter-spacing:.5px}
+.heroi h1{font-family:'Space Grotesk',sans-serif;font-size:48px;line-height:1.06;letter-spacing:-1.5px;margin:0 0 14px;max-width:760px}
+.heroi h1 span{color:#C6F432}
+.heroi p{color:#D5DCEB;font-size:18px;margin:0 0 24px;max-width:640px}
+.busca{display:flex;gap:10px;max-width:620px;background:#fff;border-radius:999px;padding:6px 6px 6px 20px;align-items:center}
+.busca input{flex:1;border:0;outline:0;font:inherit;font-size:16px;color:#0A1630;min-width:0}
+main{max-width:1200px;margin:0 auto;padding:34px 24px 70px}
+.cats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:26px}
+.cats button{border:1px solid #D9DFEA;background:#fff;color:#2E3B57;font:inherit;font-size:14px;font-weight:600;padding:8px 15px;border-radius:999px;cursor:pointer}
+.cats button.at{background:#0A1630;color:#fff;border-color:#0A1630}
+h2.sec{font-family:'Space Grotesk',sans-serif;font-size:26px;margin:0 0 16px;letter-spacing:-.5px}
+.grade{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.card{background:#fff;border:1px solid #E6EAF1;border-radius:20px;overflow:hidden;display:flex;flex-direction:column;text-decoration:none;color:inherit;transition:transform .15s,box-shadow .15s}
+.card:hover{transform:translateY(-3px);box-shadow:0 14px 30px -14px rgba(10,22,48,.25)}
+.capa{height:120px;display:flex;align-items:flex-end;padding:16px 20px;position:relative;overflow:hidden}
+.capa:after{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;border:2px solid rgba(255,255,255,.25)}
+.capa span{font-family:'Space Grotesk',sans-serif;font-size:40px;font-weight:700;color:rgba(255,255,255,.95);line-height:1}
+.c-nota{background:linear-gradient(135deg,#0A1630,#22407A)}
+.c-trib{background:linear-gradient(135deg,#5B2A86,#9B5DE5)}
+.c-gest{background:linear-gradient(135deg,#0E7A5A,#2BB673)}
+.c-fin{background:linear-gradient(135deg,#B85C00,#F2A33A)}
+.c-acad{background:linear-gradient(135deg,#A4133C,#FF4D6D)}
+.c-cont{background:linear-gradient(135deg,#1F6F8B,#38B6D8)}
+.cb{padding:18px 20px 20px;display:flex;flex-direction:column;gap:8px;flex:1}
+.cat{font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#0E7A5A}
+.card h3{font-family:'Space Grotesk',sans-serif;font-size:20px;line-height:1.25;margin:0;letter-spacing:-.3px}
+.card p{margin:0;color:#4A5875;font-size:14.5px}
+.meta{margin-top:auto;padding-top:8px;font-size:13px;color:#6A7690}
+.dest{display:grid;grid-template-columns:1.4fr 1fr;gap:20px;margin-bottom:38px}
+.dest .card:first-child .capa{height:200px}.dest .card:first-child h3{font-size:26px}
+.dest .lado{display:flex;flex-direction:column;gap:20px}
+.dest .lado .card{flex-direction:row}.dest .lado .capa{height:auto;width:110px;flex:0 0 110px}.dest .lado .capa span{font-size:30px}
+.dest .lado .card p{display:none}
+.nada{background:#fff;border:1px dashed #C9D0DD;border-radius:16px;padding:28px;text-align:center;color:#4A5875}
+/* artigo */
+.art{max-width:780px;margin:0 auto}
+.voltar{display:inline-block;margin-bottom:18px;font-weight:600;text-decoration:none}
+.art .capa{height:170px;border-radius:20px 20px 0 0}
+.art .corpo{background:#fff;border:1px solid #E6EAF1;border-top:0;border-radius:0 0 20px 20px;padding:30px 36px 36px}
+.art h1{font-family:'Space Grotesk',sans-serif;font-size:36px;line-height:1.12;letter-spacing:-1px;margin:8px 0 10px}
+.art .meta{margin:0 0 22px;padding:0}
+.art h2{font-family:'Space Grotesk',sans-serif;font-size:23px;margin:30px 0 8px;letter-spacing:-.3px}
+.art p,.art li{font-size:16.5px;color:#2E3B57}
+.art ul,.art ol{padding-left:22px}.art li{margin-bottom:6px}
+.box{background:#F1FBE0;border:1px solid #D4EFA0;border-radius:14px;padding:14px 18px;margin:18px 0}
+.box.alerta{background:#FFF8E6;border-color:#F2DFA7}
+.cta{background:#0A1630;color:#fff;border-radius:20px;padding:26px 28px;margin-top:30px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.cta div{flex:1 1 300px}.cta b{font-family:'Space Grotesk',sans-serif;font-size:21px;display:block;margin-bottom:4px}.cta p{color:#D5DCEB;margin:0;font-size:15px}
+.aviso{font-size:13.5px;color:#6A7690;margin-top:22px}
+.mais{margin-top:40px}
+footer{background:#fff;border-top:1px solid #E6EAF1;color:#4A5875;font-size:14px}
+footer .w{max-width:1200px;margin:0 auto;padding:24px;display:flex;gap:14px;flex-wrap:wrap;justify-content:space-between;align-items:center}
+footer a{color:#4A5875;text-decoration:none}footer a:hover{color:#0A1630;text-decoration:underline}
+@media (max-width:980px){.grade{grid-template-columns:repeat(2,1fr)}.dest{grid-template-columns:1fr}}
+@media (max-width:640px){.links{display:none}.heroi h1{font-size:34px}.grade{grid-template-columns:1fr}.art h1{font-size:28px}.art .corpo{padding:22px 20px 26px}.dest .lado .capa{width:84px;flex-basis:84px}}
+#zapSite{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:50;display:flex;align-items:center;gap:8px;background:#25d366;color:#fff;border-radius:99px;padding:12px;box-shadow:0 8px 20px -6px rgba(37,211,102,.55),0 2px 6px rgba(16,24,40,.15);text-decoration:none;font-weight:700;font-size:14px}
+#zapSite span{display:none}@media (min-width:900px){#zapSite{padding:12px 18px 12px 14px}#zapSite span{display:inline}}
+</style>
+</head>
+<body>
+<header>
+<div class="nav">
+<a class="marca" href="/"><img src="/img/logo.png" alt=""><span><b>Nota<span>One</span></b><small>BLOG</small></span></a>
+<div class="links"><a href="/#recursos">Recursos</a><a href="/#planos">Planos</a><a href="/contadores">Para contadores</a><a class="at" href="/blog">Blog</a></div>
+<a class="bt lim" href="/site/cadastro">Criar minha conta</a>
+</div>
+<div class="heroi" id="heroi">
+<span class="tag">ARTIGOS E DICAS · GRÁTIS</span>
+<h1>Conteúdo para o seu negócio <span>andar do jeito certo.</span></h1>
+<p>Nota fiscal, impostos, estoque, dinheiro em caixa e gestão — explicados em português simples, sem enrolação.</p>
+<label class="busca"><input id="busca" type="search" placeholder="O que você quer aprender? Ex.: carta de correção" aria-label="Buscar artigos"><button class="bt esc" id="btBusca" type="button">Buscar</button></label>
+</div>
+</header>
+
+<main>
+<!-- LISTA -->
+<section id="lista">
+<div class="cats" id="cats"></div>
+<div id="destaques"></div>
+<h2 class="sec" id="tituloGrade">Todos os artigos</h2>
+<div class="grade" id="grade"></div>
+<div class="nada" id="nada" hidden>Nenhum artigo encontrado. Tente outra palavra ou <a href="https://wa.me/5586981931921?text=Ol%C3%A1!%20Tenho%20uma%20d%C3%BAvida%20que%20n%C3%A3o%20achei%20no%20blog%20do%20NotaOne." target="_blank" rel="noopener">pergunte para a gente no WhatsApp</a>.</div>
+</section>
+
+<!-- ARTIGOS (cada um aparece pelo endereço /blog#<id>) -->
+<section id="artigos">
+
+<article class="art" id="a-nfe-ou-nfce" data-cat="Nota fiscal" data-cor="c-nota" data-ic="55·65" data-min="5" data-resumo="Entenda a diferença entre a nota fiscal eletrônica e o cupom fiscal eletrônico e saiba qual usar em cada tipo de venda." data-dest="1" hidden>
+<h1>NF-e ou NFC-e: qual nota emitir em cada venda?</h1>
+<p>Quem abre um comércio logo ouve falar de duas siglas parecidas: <b>NF-e</b> e <b>NFC-e</b>. As duas são notas fiscais eletrônicas, valem em todo o Brasil e ficam registradas na SEFAZ do seu estado. A diferença está em <b>para quem</b> você vende.</p>
+<h2>NFC-e: a venda no balcão</h2>
+<p>A NFC-e (modelo 65) é o <b>cupom fiscal eletrônico</b>. Ela foi feita para a venda presencial ao <b>consumidor final</b>: a pessoa entra na loja, compra e leva. O cupom sai na impressora térmica com um QR Code que o cliente pode usar para consultar a compra.</p>
+<ul>
+<li>Pode sair sem identificar o cliente, ou só com o CPF, se ele pedir.</li>
+<li>É rápida: no caixa, a autorização vem em poucos segundos.</li>
+<li>Não serve para entregar mercadoria em outro estado nem para vender para outra empresa revender.</li>
+</ul>
+<h2>NF-e: as demais operações</h2>
+<p>A NF-e (modelo 55) é a nota "completa". Use quando:</p>
+<ul>
+<li>vender para outra <b>empresa</b> (CNPJ), principalmente se ela vai revender ou usar no negócio;</li>
+<li>a mercadoria for <b>entregue</b> ou <b>transportada</b>, principalmente para outro estado;</li>
+<li>fizer <b>devolução</b> de compra a fornecedor, remessa, transferência ou outra operação que não é venda simples;</li>
+<li>o cliente pedir nota com todos os dados dele (nome, endereço, inscrição estadual).</li>
+</ul>
+<div class="box"><b>Regra prática:</b> vendeu para uma pessoa que levou na hora? <b>NFC-e</b>. Vendeu para empresa, vai entregar ou mandar para outro estado? <b>NF-e</b>.</div>
+<h2>E o DANFE?</h2>
+<p>O DANFE é só a versão impressa da NF-e, que acompanha a mercadoria. A nota de verdade é o arquivo XML autorizado pela SEFAZ. Por isso, guarde sempre os XMLs — seu contador vai pedir.</p>
+<h2>Na dúvida, fale com o contador</h2>
+<p>Cada estado tem detalhes próprios (por exemplo, limite de valor para cupom sem identificação). O seu contador conhece as regras do seu estado e da sua atividade.</p>
+</article>
+
+<article class="art" id="a-reforma-tributaria-notas" data-cat="Reforma tributária" data-cor="c-trib" data-ic="IBS CBS" data-min="6" data-resumo="IBS e CBS já aparecem nas notas. Veja o calendário da transição e o que a sua empresa precisa conferir agora." data-dest="1" hidden>
+<h1>Reforma tributária: o que muda nas notas fiscais da sua empresa</h1>
+<p>A reforma tributária do consumo vai trocar cinco tributos (PIS, Cofins, IPI, ICMS e ISS) por dois novos: a <b>CBS</b>, federal, e o <b>IBS</b>, de estados e municípios. A mudança é gradual e já começou a aparecer nas notas fiscais.</p>
+<h2>O calendário em poucas linhas</h2>
+<ul>
+<li><b>2026 — ano de teste:</b> as notas passam a mostrar CBS (0,9%) e IBS (0,1%), mas esse valor é compensado com o PIS e a Cofins: não é imposto a mais.</li>
+<li><b>Desde 3 de agosto de 2026:</b> o destaque do IBS e da CBS ficou obrigatório na NF-e e na NFC-e das empresas fora do Simples Nacional.</li>
+<li><b>Outubro de 2026:</b> a obrigação chegou à nota fiscal de serviço (NFS-e).</li>
+<li><b>Janeiro de 2027:</b> entram as empresas do <b>Simples Nacional</b> e a CBS passa a ser cobrada de verdade, substituindo PIS e Cofins.</li>
+<li><b>De 2029 a 2032:</b> ICMS e ISS diminuem aos poucos e o IBS aumenta.</li>
+<li><b>2033:</b> fim da transição, com o modelo novo completo.</li>
+</ul>
+<div class="box alerta">Os prazos já foram ajustados mais de uma vez pela Receita Federal e pelo Comitê Gestor do IBS. Confirme sempre com o seu contador antes de mudar algo na sua empresa.</div>
+<h2>O que conferir agora</h2>
+<ol>
+<li><b>Cadastro dos produtos:</b> NCM correto é a base de tudo. Com NCM errado, a classificação do IBS e da CBS também sai errada.</li>
+<li><b>Códigos novos:</b> cada item precisa do CST do IBS/CBS e da classificação tributária (cClassTrib). Peça ao contador a tabela certa para os seus produtos.</li>
+<li><b>Sistema emissor atualizado:</b> o sistema precisa preencher os campos novos da nota. No NotaOne, esses campos já estão no cadastro do produto.</li>
+<li><b>Empresa do Simples:</b> use o tempo até janeiro de 2027 para revisar o cadastro com calma.</li>
+</ol>
+<h2>E os créditos?</h2>
+<p>Para empresas do regime normal, o crédito do IBS e da CBS vai depender do destaque correto na nota de compra. Por isso, comprar de fornecedor que emite nota certinha passa a valer ainda mais.</p>
+</article>
+
+<article class="art" id="a-certificado-digital-a1" data-cat="Nota fiscal" data-cor="c-nota" data-ic="A1" data-min="4" data-resumo="Sem certificado válido, a empresa para de emitir nota. Entenda o que é o A1, quanto tempo dura e como não ser pego de surpresa." hidden>
+<h1>Certificado digital A1: o que é e por que não deixar vencer</h1>
+<p>O certificado digital é a <b>assinatura eletrônica da empresa</b>. Toda nota fiscal eletrônica é assinada com ele antes de ir para a SEFAZ. Sem certificado válido, <b>nenhuma nota é autorizada</b> — e o caixa para.</p>
+<h2>A1 ou A3?</h2>
+<ul>
+<li><b>A1:</b> é um arquivo (.pfx) com senha. Fica instalado no sistema emissor, funciona em qualquer computador e é o mais usado em sistemas on-line. Vale <b>1 ano</b>.</li>
+<li><b>A3:</b> fica num cartão ou token USB. Precisa estar ligado ao computador na hora de assinar, por isso não combina com sistemas que funcionam na internet.</li>
+</ul>
+<h2>Como não ser pego de surpresa</h2>
+<ol>
+<li>Anote a data de vencimento e crie um lembrete <b>30 dias antes</b>.</li>
+<li>Renove com antecedência: a emissão pode exigir validação por vídeo ou presencial.</li>
+<li>Depois de renovar, envie o certificado novo para o sistema emissor.</li>
+<li>Guarde a senha em local seguro. Sem a senha, o arquivo não serve para nada.</li>
+</ol>
+<div class="box">No NotaOne, o aviso do certificado fica no topo da tela inicial e mostra quantos dias faltam: verde, amarelo a 30 dias e vermelho perto do vencimento.</div>
+<h2>Segurança</h2>
+<p>Quem tem o arquivo e a senha consegue assinar em nome da empresa. Não mande o certificado por WhatsApp para qualquer pessoa e troque a senha se desconfiar de algo.</p>
+</article>
+
+<article class="art" id="a-errou-na-nota" data-cat="Nota fiscal" data-cor="c-nota" data-ic="CC-e" data-min="5" data-resumo="Cancelamento, carta de correção ou nota de devolução: saiba o que fazer quando uma nota sai com erro." data-dest="1" hidden>
+<h1>Errou na nota? Cancelamento, carta de correção ou devolução</h1>
+<p>Nota com erro acontece com todo mundo. O importante é escolher o caminho certo, porque nem todo erro se resolve do mesmo jeito.</p>
+<h2>1. Cancelamento: o caminho mais simples</h2>
+<p>Se a mercadoria ainda não saiu e o erro é grande (valor, produto, cliente errado), cancele a nota e emita outra. Mas atenção ao <b>prazo</b>: a NF-e, em regra, pode ser cancelada em até <b>24 horas</b> depois da autorização. O cupom (NFC-e) tem prazo bem menor, definido por cada estado. Passou do prazo, o cancelamento comum não é mais aceito.</p>
+<h2>2. Carta de correção (CC-e): só para erros pequenos</h2>
+<p>A carta de correção serve para ajustar detalhes da NF-e, como endereço, dados do transporte ou uma descrição. Ela <b>não pode</b> mudar:</p>
+<ul>
+<li>valores, quantidades, preços e impostos;</li>
+<li>quem vendeu ou quem comprou (CNPJ/CPF, razão social);</li>
+<li>a data de emissão ou de saída.</li>
+</ul>
+<p>Não existe carta de correção para o cupom (NFC-e).</p>
+<h2>3. Nota de devolução ou complementar</h2>
+<p>Se a mercadoria já foi entregue e o erro envolve valores ou quantidades, normalmente o caminho é uma <b>nota de devolução</b> (desfazendo a operação) ou uma <b>nota complementar</b> (quando faltou valor ou imposto). Aqui vale conversar com o contador antes.</p>
+<div class="box"><b>Resumo:</b> dentro do prazo → cancele. Erro pequeno que não mexe em valor → carta de correção. Mercadoria já entregue com erro de valor → devolução ou complementar.</div>
+<h2>Nota rejeitada não é nota errada</h2>
+<p>Quando a SEFAZ <b>rejeita</b> a nota, ela não foi autorizada e não tem valor. Basta corrigir o que a mensagem indica e enviar de novo. No NotaOne, a tela explica o motivo da rejeição em português e tem o botão "Corrigir e reenviar".</p>
+</article>
+
+<article class="art" id="a-controle-de-estoque" data-cat="Gestão" data-cor="c-gest" data-ic="📦" data-min="5" data-resumo="Estoque bagunçado é dinheiro parado ou venda perdida. Seis hábitos simples para manter tudo sob controle." hidden>
+<h1>Controle de estoque na prática: 6 hábitos para não perder dinheiro</h1>
+<p>Estoque é dinheiro em forma de mercadoria. Quando o controle falha, acontecem duas coisas ruins: falta produto na hora da venda ou sobra produto parado na prateleira, prendendo dinheiro que poderia pagar contas.</p>
+<h2>1. Toda entrada pela nota do fornecedor</h2>
+<p>Lance as compras a partir do XML da nota. Assim a quantidade e o custo entram certinhos, sem digitação. Se o fornecedor manda caixa com 12 unidades, configure a conversão uma vez e o sistema lembra nas próximas.</p>
+<h2>2. Toda saída pela venda</h2>
+<p>Venda registrada no caixa baixa o estoque sozinha. Venda "por fora" é o principal motivo de estoque que não bate.</p>
+<h2>3. Alerta de estoque mínimo</h2>
+<p>Defina uma quantidade de alerta para os itens que mais vendem. Chegou nela, é hora de comprar.</p>
+<h2>4. Contagem periódica</h2>
+<p>Conte uma parte do estoque toda semana (por exemplo, uma prateleira ou uma categoria). É mais fácil do que parar a loja para um inventário completo e mostra cedo onde está a diferença.</p>
+<h2>5. Olhe os produtos parados</h2>
+<p>Item sem venda há 60 ou 90 dias merece atenção: promoção, troca com o fornecedor ou simplesmente não comprar de novo.</p>
+<h2>6. Saiba o custo real</h2>
+<p>O custo médio (que considera todas as compras) mostra quanto cada produto realmente custa. Sem ele, não dá para saber se o preço de venda dá lucro.</p>
+<div class="box">No NotaOne, as notas dos fornecedores chegam direto da SEFAZ, as compras atualizam o estoque e o custo médio, e o relatório de estoque mostra o que comprar e o que está parado.</div>
+</article>
+
+<article class="art" id="a-fluxo-de-caixa" data-cat="Financeiro" data-cor="c-fin" data-ic="R$" data-min="5" data-resumo="Vender bem não significa ter lucro. Veja como montar um controle simples de entradas e saídas e entender os números." hidden>
+<h1>Fluxo de caixa simples: como saber se a empresa está dando lucro</h1>
+<p>Muita empresa vende bastante e, mesmo assim, vive sem dinheiro. Quase sempre o problema é a falta de um controle simples: quanto entra, quanto sai e quando.</p>
+<h2>Separe o dinheiro da empresa do seu</h2>
+<p>É o primeiro passo. Conta bancária da empresa só para a empresa. Para você, defina um <b>pró-labore</b> fixo — um "salário" do dono — em vez de tirar dinheiro do caixa quando precisa.</p>
+<h2>Anote tudo o que vai pagar e receber</h2>
+<ul>
+<li><b>Contas a pagar:</b> fornecedores, aluguel, salários, impostos, internet, sistema.</li>
+<li><b>Contas a receber:</b> vendas a prazo, cartão de crédito (que cai dias depois), crediário.</li>
+</ul>
+<p>Com as datas anotadas, você enxerga com antecedência os dias em que vai faltar dinheiro.</p>
+<h2>Lucro não é o que sobrou no caixa</h2>
+<p>Para saber se a empresa dá lucro, faça a conta do mês:</p>
+<ol>
+<li><b>Faturamento</b> (tudo o que vendeu);</li>
+<li><b>menos o custo das mercadorias vendidas</b> (quanto você pagou por elas);</li>
+<li><b>menos as despesas</b> (aluguel, salários, impostos, contas);</li>
+<li>= <b>resultado do mês</b>.</li>
+</ol>
+<div class="box alerta">Se o resultado é positivo, mas o caixa vive vazio, o dinheiro pode estar preso em estoque parado ou em vendas a prazo longas demais.</div>
+<h2>Crie o hábito</h2>
+<p>Reserve 15 minutos por semana para olhar as contas da semana seguinte. É pouco tempo e evita juros, multas e sustos.</p>
+<div class="box">No NotaOne, as parcelas das compras e das vendas a prazo entram sozinhas no Financeiro, e o relatório financeiro mostra do faturamento até o resultado do mês.</div>
+</article>
+
+<article class="art" id="a-academia-inadimplencia" data-cat="Academias" data-cor="c-acad" data-ic="💪" data-min="4" data-resumo="Mensalidade atrasada é o maior problema financeiro das academias. Dicas práticas para cobrar sem constranger o aluno." hidden>
+<h1>Academia: como reduzir a inadimplência das mensalidades</h1>
+<p>Para a maioria das academias, o dinheiro vem quase todo das mensalidades. Alguns alunos atrasados por mês já fazem diferença no fim das contas. A boa notícia: com organização, dá para reduzir bastante o atraso.</p>
+<h2>1. Avise antes de vencer</h2>
+<p>Uma mensagem educada dois ou três dias antes do vencimento resolve boa parte dos casos. Muita gente atrasa por esquecimento, não por falta de dinheiro.</p>
+<h2>2. Confira na entrada</h2>
+<p>O check-in na recepção é a hora certa de lembrar o aluno. Se a mensalidade está atrasada, a recepção já sabe e pode oferecer o pagamento ali mesmo.</p>
+<h2>3. Facilite o pagamento</h2>
+<p>PIX, cartão e dinheiro. Quanto mais fácil pagar, menos desculpa para atrasar. Planos trimestrais ou semestrais com um pequeno desconto também ajudam.</p>
+<h2>4. Cobre com respeito</h2>
+<p>Mensagem curta, sem tom de ameaça: informe o valor, a data e a forma de pagar. Aluno bem tratado continua na academia.</p>
+<h2>5. Acompanhe os números</h2>
+<ul>
+<li>quantos alunos estão em dia, vencendo e atrasados;</li>
+<li>quanto a academia tem a receber;</li>
+<li>quem parou de treinar há mais de 15 dias — sinal de que pode cancelar.</li>
+</ul>
+<div class="box">No NotaOne Academia, o check-in mostra na hora se o aluno está em dia, a tela inicial lista quem vence hoje e o botão "Avisar" já abre o WhatsApp com a mensagem pronta.</div>
+</article>
+
+<article class="art" id="a-notas-de-fornecedores" data-cat="Nota fiscal" data-cor="c-nota" data-ic="MD-e" data-min="4" data-resumo="Todas as notas emitidas contra o seu CNPJ ficam registradas na SEFAZ. Saiba por que acompanhar e como usar isso a seu favor." hidden>
+<h1>Notas de fornecedores: acompanhe o que é emitido no seu CNPJ</h1>
+<p>Toda NF-e emitida para a sua empresa fica registrada na SEFAZ — inclusive as que você não esperava. Acompanhar essas notas evita problemas e economiza tempo.</p>
+<h2>Por que acompanhar</h2>
+<ul>
+<li><b>Lançar as compras sem digitar:</b> com o XML da nota, a compra entra no estoque com quantidade e custo certos.</li>
+<li><b>Evitar surpresas:</b> se alguém emitir uma nota com o seu CNPJ por engano (ou de má-fé), você descobre rápido.</li>
+<li><b>Conferir antes de pagar:</b> o boleto chegou? Confira se a nota bate com o pedido.</li>
+</ul>
+<h2>A manifestação do destinatário</h2>
+<p>A SEFAZ permite que a sua empresa responda a cada nota recebida:</p>
+<ul>
+<li><b>Ciência da operação:</b> "vi a nota" — libera o download do XML completo;</li>
+<li><b>Confirmação da operação:</b> "recebi a mercadoria";</li>
+<li><b>Desconhecimento:</b> "não reconheço essa compra";</li>
+<li><b>Operação não realizada:</b> "a compra existiu, mas não aconteceu".</li>
+</ul>
+<div class="box alerta">Desconheceu uma nota? Avise o seu contador. Nota emitida indevidamente no seu CNPJ pode gerar cobrança de imposto se ninguém contestar.</div>
+<div class="box">No NotaOne, as notas dos fornecedores chegam sozinhas na aba Compras como "aguardando aceite". Um clique em Aceitar e a compra é lançada.</div>
+</article>
+
+<article class="art" id="a-nfse-padrao-nacional" data-cat="Para contadores" data-cor="c-cont" data-ic="NFS-e" data-min="5" data-resumo="A NFS-e do padrão nacional muda a rotina dos escritórios. Entenda o Emissor Nacional e a emissão por procuração." hidden>
+<h1>NFS-e padrão nacional: o que o escritório de contabilidade precisa saber</h1>
+<p>Por muitos anos, cada prefeitura teve o seu próprio sistema de nota fiscal de serviço, com regras, telas e senhas diferentes. A <b>NFS-e do padrão nacional</b> unifica esse modelo num layout só, usado em todo o país.</p>
+<h2>O que muda na prática</h2>
+<ul>
+<li>Um único modelo de nota, com os mesmos campos em qualquer cidade que aderiu.</li>
+<li>Código de serviço nacional (tabela única), além da NBS, a classificação de serviços.</li>
+<li>Campos do IBS e da CBS, por causa da reforma tributária.</li>
+</ul>
+<h2>Emissão por procuração</h2>
+<p>O escritório pode emitir as notas das empresas clientes usando o <b>próprio certificado digital</b>, desde que cada cliente dê uma <b>procuração eletrônica</b> no e-CAC da Receita Federal para o serviço de NFS-e. Assim, o escritório não precisa guardar o certificado de cada cliente.</p>
+<h2>Atenção à cidade</h2>
+<p>A emissão pelo padrão nacional só vale nos municípios que usam o Emissor Nacional. Confira a situação da prefeitura de cada cliente antes de mudar a rotina.</p>
+<h2>Organização é tudo</h2>
+<p>Com várias empresas, o ideal é ter num lugar só: o cadastro de cada cliente com o serviço padrão, os tomadores frequentes, o histórico das notas e o relatório por competência para apurar o ISS.</p>
+<div class="box">O Emissor de NFS-e do NotaOne foi feito para escritórios: até 10 empresas clientes por R$ 159,90/mês, com emissão pelo certificado do escritório.</div>
+</article>
+
+</section>
+</main>
+
+<footer><div class="w"><span>© 2026 NotaOne · Emissão Inteligente</span><span><a href="/">Site</a> · <a href="/contadores">Para contadores</a> · <a href="/termos">Termos de uso</a> · <a href="/termos#privacidade">Privacidade</a> · <a href="mailto:contato@notaoneapp.com.br">contato@notaoneapp.com.br</a></span></div></footer>
+
+<a id="zapSite" href="https://wa.me/5586981931921?text=Ol%C3%A1!%20Vim%20pelo%20blog%20do%20NotaOne%20e%20quero%20saber%20mais." target="_blank" rel="noopener" aria-label="Fale conosco no WhatsApp"><svg width="22" height="22" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3z"/></svg><span>Fale conosco</span></a>
+
+<script>
+// Blog do NotaOne (pedido do Lucas, 03/12/2026): lista em cartões, filtro por assunto, busca; cada artigo abre pelo endereço /blog#<id>
+const $ = s => document.querySelector(s);
+const ARTS = [...document.querySelectorAll('article.art')];
+const CTA = '<div class="cta"><div><b>Organize a sua empresa com o NotaOne</b><p>Notas fiscais, caixa, estoque e financeiro num sistema só. 100% on-line.</p></div><a class="bt lim" href="/site/cadastro">Criar minha conta</a></div>'
+  + '<p class="aviso">Conteúdo informativo, que não substitui a orientação do seu contador. Atualizado em dezembro de 2026.</p>';
+let CAT = '', TERMO = '';
+const semAcento = t => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const info = a => ({ id:a.id.slice(2), tit:a.querySelector('h1').textContent, cat:a.dataset.cat, cor:a.dataset.cor, ic:a.dataset.ic, min:a.dataset.min, res:a.dataset.resumo, dest:!!a.dataset.dest, txt:semAcento(a.textContent) });
+const LISTA = ARTS.map(info);
+// prepara cada artigo: capa, categoria, tempo de leitura, voltar e chamada no fim
+ARTS.forEach(a => {
+  const i = info(a), h1 = a.querySelector('h1'), corpo = document.createElement('div');
+  corpo.className = 'corpo';
+  while (a.firstChild) corpo.appendChild(a.firstChild);
+  a.innerHTML = `<a class="voltar" href="#">← Todos os artigos</a><div class="capa ${i.cor}"><span>${i.ic}</span></div>`;
+  a.appendChild(corpo);
+  h1.insertAdjacentHTML('beforebegin', `<span class="cat">${i.cat}</span>`);
+  h1.insertAdjacentHTML('afterend', `<p class="meta">Equipe NotaOne · Leitura de ${i.min} min</p>`);
+  corpo.insertAdjacentHTML('beforeend', CTA);
+});
+const card = i => `<a class="card" href="#${i.id}"><div class="capa ${i.cor}"><span>${i.ic}</span></div><div class="cb"><span class="cat">${i.cat}</span><h3>${i.tit}</h3><p>${i.res}</p><span class="meta">Leitura de ${i.min} min</span></div></a>`;
+function desenhar(){
+  const cats = [...new Set(LISTA.map(i => i.cat))];
+  $('#cats').innerHTML = ['', ...cats].map(c => `<button type="button" data-c="${c}" class="${c === CAT ? 'at' : ''}">${c || 'Todos'}</button>`).join('');
+  const filtro = !!(CAT || TERMO);
+  const vis = LISTA.filter(i => (!CAT || i.cat === CAT) && (!TERMO || semAcento(TERMO).split(/\s+/).every(p => i.txt.includes(p))));
+  const dest = LISTA.filter(i => i.dest);
+  $('#destaques').innerHTML = filtro ? '' : `<h2 class="sec">Em destaque</h2><div class="dest">${card(dest[0])}<div class="lado">${dest.slice(1, 3).map(card).join('')}</div></div>`;
+  $('#tituloGrade').textContent = filtro ? (TERMO ? `Resultados para "${TERMO}"` : CAT) : 'Todos os artigos';
+  $('#grade').innerHTML = vis.map(card).join('');
+  $('#nada').hidden = vis.length > 0;
+}
+function rota(){
+  const id = decodeURIComponent(location.hash.slice(1)), alvo = id && document.getElementById('a-' + id); // o id do artigo leva 'a-' para o navegador não rolar a página até ele
+  const art = alvo && alvo.matches('article.art') ? alvo : null;
+  ARTS.forEach(a => a.hidden = a !== art);
+  $('#lista').hidden = !!art; $('#heroi').hidden = !!art;
+  document.title = art ? art.querySelector('h1').textContent + ' — Blog do NotaOne' : 'Blog do NotaOne — artigos e dicas para o seu negócio';
+  window.scrollTo(0, 0); setTimeout(() => window.scrollTo(0, 0), 0);
+}
+$('#cats').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; CAT = b.dataset.c; desenhar(); });
+const buscar = () => { TERMO = $('#busca').value.trim(); desenhar(); $('#lista').scrollIntoView({ behavior:'smooth' }); };
+$('#btBusca').addEventListener('click', buscar);
+$('#busca').addEventListener('keydown', e => { if (e.key === 'Enter') buscar(); });
+$('#busca').addEventListener('input', () => { if (!$('#busca').value) { TERMO = ''; desenhar(); } });
+document.addEventListener('click', e => { const v = e.target.closest('.voltar'); if (v){ e.preventDefault(); history.pushState('', '', location.pathname); rota(); } });
+window.addEventListener('hashchange', rota);
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+desenhar(); rota(); window.addEventListener('load', () => { if (location.hash) window.scrollTo(0, 0); });
+</script>
+</body>
+</html>
