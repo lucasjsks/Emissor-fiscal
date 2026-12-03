@@ -183,7 +183,7 @@
         const cor = CORES_CLI[[...String(nm + x.doc)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 9973, 7) % CORES_CLI.length];
         return `<div class="ncl-o${i === S.nsCliSel ? ' sel' : ''}${x.id === atual ? ' atual' : ''}" data-id="${esc(x.id)}" data-i="${i}">
           <span class="ncl-av" style="background:${cor}">${esc(ini || '?')}</span>
-          <span class="ncl-t"><b>${esc(nm)}</b><small>${esc(fmtDoc(x.doc))}${x.municipio ? ' · ' + esc(x.municipio) + '/' + esc(x.uf || '') : ''}</small></span>
+          <span class="ncl-t"><b>${esc(nm)}</b><small title="${esc(x.municipio ? x.municipio + '/' + (x.uf || '') : '')}">${esc(fmtDoc(x.doc))}</small></span>
           <span class="ncl-tags"><span class="tag ${x.regime === '3' ? 'w' : 'g'}">${x.regime === '3' ? 'Regime normal' : x.regime === '2' ? 'Simples (sublimite)' : 'Simples'}</span><span class="tag ${ck}">${esc(ct)}</span></span>
           ${x.id === atual ? '<span class="ncl-ok">✓</span>' : ''}</div>`; }).join('')
       : '<div class="ncl-vazio">Nenhuma empresa com esse nome ou CNPJ.</div>');
@@ -699,14 +699,14 @@
       .ns-r3,.ns-r4{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 10px}.ns-r4{grid-template-columns:repeat(4,minmax(0,1fr))}.ns-rdoc{grid-template-columns:1.3fr 1fr 1.7fr}.ns-rtom{grid-template-columns:1.3fr 2.2fr 1fr}#mbox.compacto .ns-form .ns-det summary{margin:6px 0 2px}.ns-det summary{cursor:pointer;font-size:13px;color:#257de0;margin-bottom:6px}
       .ns-off{opacity:.55}#nsSug{position:fixed;z-index:9999;max-height:320px;overflow:auto;background:#fff;border:1px solid #d9dfea;border-radius:12px;box-shadow:0 14px 34px rgba(10,22,48,.18);display:none}
       #nsSug .o{display:flex;gap:10px;padding:7px 11px;cursor:pointer;font-size:13px;border-bottom:1px solid #f0f2f6}#nsSug .o:hover{background:#f4f6fa}#nsSug .o b{flex:0 0 auto;font-family:'Space Grotesk',Inter,sans-serif;color:#0A1630}#nsSug .o span{color:#37425a}
-      #nsCliLista{position:fixed;z-index:9999;overflow:auto;background:#fff;border:1px solid #d9dfea;border-radius:14px;box-shadow:0 18px 40px rgba(10,22,48,.2);display:none;padding:6px}
-      #nsCliLista .ncl-h{font-size:11px;color:#8a93a6;text-transform:uppercase;letter-spacing:.04em;padding:4px 8px 6px}
-      #nsCliLista .ncl-o{display:flex;align-items:center;gap:11px;padding:9px 10px;border-radius:10px;cursor:pointer}
+      #nsCliLista{position:fixed;z-index:9999;overflow:auto;background:#fff;border:1px solid #d9dfea;border-radius:12px;box-shadow:0 14px 32px rgba(10,22,48,.18);display:none;padding:4px}
+      #nsCliLista .ncl-h{font-size:10px;color:#8a93a6;text-transform:uppercase;letter-spacing:.04em;padding:3px 8px 3px}
+      #nsCliLista .ncl-o{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:8px;cursor:pointer}
       #nsCliLista .ncl-o:hover,#nsCliLista .ncl-o.sel{background:#f1f5fb}#nsCliLista .ncl-o.atual{background:#eefbd6}#nsCliLista .ncl-o.atual.sel{background:#e3f6c0}
-      .ncl-av{flex:0 0 36px;height:36px;border-radius:10px;color:#fff;display:flex;align-items:center;justify-content:center;font:700 13px 'Space Grotesk',Inter,sans-serif}
-      .ncl-t{flex:1;min-width:0;display:flex;flex-direction:column}.ncl-t b{font:600 14px 'Space Grotesk',Inter,sans-serif;color:#0A1630;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ncl-t small{font-size:12px;color:#6b7489}
-      .ncl-tags{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}.ncl-tags .tag{font-size:10.5px;padding:2px 7px}
-      .ncl-ok{color:#0A1630;font-weight:700;width:16px;text-align:center}.ncl-vazio{padding:16px;text-align:center;color:#6b7489;font-size:13px}
+      .ncl-av{flex:0 0 26px;height:26px;border-radius:7px;color:#fff;display:flex;align-items:center;justify-content:center;font:700 10.5px 'Space Grotesk',Inter,sans-serif}
+      .ncl-t{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;white-space:nowrap;overflow:hidden}.ncl-t b{flex:0 0 auto;max-width:100%;font:600 13px 'Space Grotesk',Inter,sans-serif;color:#0A1630;overflow:hidden;text-overflow:ellipsis}.ncl-t small{flex:0 100 auto;min-width:0}.ncl-t small{font-size:11.5px;color:#6b7489;overflow:hidden;text-overflow:ellipsis}
+      .ncl-tags{display:flex;gap:4px;flex-wrap:nowrap;justify-content:flex-end}.ncl-tags .tag{font-size:10px;padding:1px 6px;line-height:1.5}
+      .ncl-ok{color:#0A1630;font-weight:700;width:16px;text-align:center}.ncl-vazio{padding:10px;text-align:center;color:#6b7489;font-size:13px}
       .ncl-campo{position:relative}.ncl-campo input{padding-right:32px}.ncl-seta{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:#6b7489;cursor:pointer;font-size:13px}
       @media(max-width:600px){.ncl-tags{display:none}}
       #nsSug .f{padding:6px 11px;font-size:11px;color:#8a93a6}.ns-acoes .btn{flex:0 0 auto;padding:9px 14px}
