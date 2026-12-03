@@ -208,3 +208,30 @@ test('nfse (tela): sugestões das tabelas oficiais (código do serviço, NBS, cI
   assert.ok(mod._teste.opcoes('nsePClass', '').some(x => x[0] === '000001'));
   for (const [item, nbs, ind, cl] of T.a8){ assert.match(item, /^\d\d\.\d\d(\.\d\d)?$/); assert.match(nbs, /^\d\.\d{4}\.\d\d\.\d\d$/); assert.match(ind, /^\d{6}$/); assert.match(cl, /^\d{6}$/); }
 });
+
+test('nfse: XMLs da competência num ZIP (por empresa e de todas), funcionário não baixa', async () => {
+  const base = globalThis.fetch;
+  globalThis.fetch = async (url, opt) => { const u = new URL(url);
+    if (u.host === 'cdn') return { ok:true, status:200, text:async () => `<?xml version="1.0"?><NFSe id="${u.pathname}"/>` };
+    return base(url, opt); };
+  docs['empresas/E1/ns_empresas/22333444000172'] = { ...CLI, id:'22333444000172', doc:'22333444000172', fantasia:'Clínica', notaas:{ project_id:'P2' } };
+  docs['empresas/E1/segredos/notaas_22333444000172'] = { key:'ntaas_proj2' };
+  docs['empresas/E1/ns_notas/a1'] = { id:'a1', cliente_id:CLI.id, invoice_id:'INV1', status:'autorizada', numero:'7', competencia:'2026-11', xml_url:'https://cdn/7.xml' };
+  docs['empresas/E1/ns_notas/a2'] = { id:'a2', cliente_id:CLI.id, invoice_id:'INV2', status:'cancelada', numero:'8', competencia:'2026-11' };
+  docs['empresas/E1/ns_notas/a3'] = { id:'a3', cliente_id:CLI.id, invoice_id:'INV3', status:'rejeitada', competencia:'2026-11' };
+  docs['empresas/E1/ns_notas/a4'] = { id:'a4', cliente_id:CLI.id, invoice_id:'INV4', status:'autorizada', numero:'9', competencia:'2026-10', xml_url:'https://cdn/9.xml' };
+  docs['empresas/E1/ns_notas/b1'] = { id:'b1', cliente_id:'22333444000172', invoice_id:'INV5', status:'autorizada', numero:'1', competencia:'2026-11', xml_url:'https://cdn/c1.xml' };
+  notaasResp['GET /invoices/INV2/xml'] = [{}, 302, { location:'https://cdn/8.xml' }];
+  assert.equal((await tela('t3', { acao:'xml_zip', cliente_id:CLI.id, mes:'2026-11' })).code, 403, 'funcionário não baixa');
+  const r = await tela('t1', { acao:'xml_zip', cliente_id:CLI.id, mes:'2026-11' });
+  assert.equal(r.code, 200, JSON.stringify(r.body));
+  const zip = Buffer.from(r.body.arquivo, 'base64').toString('latin1');
+  assert.equal(r.body.total, 3, 'nota 7, nota 8 e o cancelamento da 8 (rejeitada e outro mês ficam de fora)');
+  assert.ok(zip.includes('NFSe-7.xml') && zip.includes('NFSe-8.xml') && zip.includes('NFSe-8-cancelamento.xml') && !zip.includes('NFSe-9'));
+  assert.match(r.body.nome, /Padaria 2026-11\.zip$/);
+  const t = await tela('t1', { acao:'xml_zip', cliente_id:'todas', mes:'2026-11' });
+  assert.equal(t.body.total, 4); const zt = Buffer.from(t.body.arquivo, 'base64').toString('latin1');
+  assert.ok(zt.includes('Padaria - 11222333000181/NFSe-7.xml') && zt.includes('Clinica - 22333444000172/NFSe-1.xml'), 'uma pasta por empresa');
+  assert.match((await tela('t1', { acao:'xml_zip', cliente_id:CLI.id, mes:'2026-09' })).body.erro, /Nenhuma nota/);
+  globalThis.fetch = base;
+});
