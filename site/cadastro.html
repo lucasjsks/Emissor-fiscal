@@ -166,22 +166,47 @@ let TIPO_SERV = 'cnpj';
 const emiteNota = () => TIPO === 'cnpj' && (RAMO === 'comercio' || RAMO === 'industria'); // só quem emite NF-e/NFC-e precisa de IE e regime
 // dados da empresa pela Receita (BrasilAPI, a mesma consulta do sistema) e endereço pelo CEP (ViaCEP)
 const pega = async (url, ms = 9000) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
-  try { const r = await fetch(url, { signal:c.signal }); if (!r.ok) throw new Error('não encontrado'); return await r.json(); } finally { clearTimeout(t); } };
+  try { const r = await fetch(url, { signal:c.signal }); if (!r.ok) { const e = new Error('não encontrado'); e.status = r.status; throw e; } return await r.json(); } finally { clearTimeout(t); } };
+// publica.cnpj.ws vem em outro formato: converte para o da BrasilAPI (e traz a inscrição estadual)
+const ieDe = (w, uf) => { const l = ((w.estabelecimento || {}).inscricoes_estaduais || []).filter(x => x.ativo !== false);
+  const m = l.find(x => (x.estado || {}).sigla === uf) || l[0]; return m ? m.inscricao_estadual : ''; };
+function deCnpjWs(w){
+  const e = w.estabelecimento || {}, s = w.simples || {};
+  return { razao_social:w.razao_social, nome_fantasia:e.nome_fantasia, cep:e.cep, descricao_tipo_de_logradouro:e.tipo_logradouro, logradouro:e.logradouro,
+    numero:e.numero, bairro:e.bairro, municipio:(e.cidade || {}).nome, uf:(e.estado || {}).sigla, codigo_municipio_ibge:(e.cidade || {}).ibge_id,
+    ddd_telefone_1:e.ddd1 && e.telefone1 ? e.ddd1 + e.telefone1 : '', opcao_pelo_simples:s.simples == null ? null : /^s/i.test(s.simples), ie:ieDe(w, (e.estado || {}).sigla) };
+}
+// tenta a BrasilAPI 2 vezes e, se ela estiver fora do ar, a minhareceita.org e a publica.cnpj.ws (mesma ordem da página dos contadores)
+async function consultaReceita(d, aviso){
+  const fontes = [['https://brasilapi.com.br/api/cnpj/v1/' + d, j => j], ['https://brasilapi.com.br/api/cnpj/v1/' + d, j => j],
+    ['https://minhareceita.org/' + d, j => j], ['https://publica.cnpj.ws/cnpj/' + d, deCnpjWs]];
+  let naoExiste = 0;
+  for (let i = 0; i < fontes.length; i++){
+    if (i) aviso('A consulta está demorando, tentando de novo…');
+    try { return fontes[i][1](await pega(fontes[i][0])); }
+    catch(e){ if (e.status === 404 && ++naoExiste >= 2) { const x = new Error('CNPJ não encontrado na Receita Federal. Confira o número ou preencha abaixo.'); x.naoExiste = true; throw x; }
+      if (i === 0) await new Promise(ok => setTimeout(ok, 1200)); }
+  }
+  throw new Error('A Receita está demorando para responder agora. Preencha os dados abaixo ou apague o CNPJ e digite de novo em 1 minuto.');
+}
 const poe = (id, v) => { if (v !== undefined && v !== null && String(v).trim() !== '') $('#' + id).value = String(v).trim(); };
 let cjUltimo = '';
 async function buscarCnpj(){
   const d = dig($('#cnpj').value); if (TIPO !== 'cnpj' || !cnpjOk(d) || d === cjUltimo) return; cjUltimo = d;
   const info = $('#cjInfo'); info.className = 'dica'; info.textContent = 'Buscando os dados da empresa na Receita…';
   try {
-    const j = await pega('https://brasilapi.com.br/api/cnpj/v1/' + d);
+    const j = await consultaReceita(d, m => { info.textContent = m; });
+    if (dig($('#cnpj').value) !== d) return; // trocou o CNPJ enquanto buscava
     poe('razao', j.razao_social); if (!$('#empresa').value.trim()) poe('empresa', j.nome_fantasia || j.razao_social);
     poe('cep', String(j.cep || '').replace(/^(\d{5})(\d{3})$/, '$1-$2')); poe('logradouro', [j.descricao_tipo_de_logradouro, j.logradouro].filter(Boolean).join(' '));
     poe('numero', j.numero); poe('bairro', j.bairro); poe('municipio', j.municipio); poe('uf', j.uf); poe('ibge', j.codigo_municipio_ibge);
     if (!$('#fone').value.trim() && j.ddd_telefone_1) poe('fone', fmtFone(dig(j.ddd_telefone_1)));
     if (j.opcao_pelo_simples === true) $('#regime').value = '1'; else if (j.opcao_pelo_simples === false) $('#regime').value = '3';
     if (!$('#ibge').value && dig($('#cep').value).length === 8) await buscarCep(true);
-    info.textContent = '✓ Dados preenchidos pela Receita. Confira' + (emiteNota() ? ' e informe a inscrição estadual.' : '.');
-  } catch(e){ cjUltimo = ''; info.className = 'dica err'; info.textContent = 'Não foi possível buscar os dados na Receita agora. Preencha abaixo.'; }
+    if (j.ie && !$('#ie').value.trim()) poe('ie', j.ie);
+    info.textContent = '✓ Dados preenchidos pela Receita. Confira' + (emiteNota() && !$('#ie').value.trim() ? ' e informe a inscrição estadual.' : '.');
+    if (emiteNota() && !$('#ie').value.trim()) pega('https://publica.cnpj.ws/cnpj/' + d).then(w => { const ie = ieDe(w, j.uf); if (ie && !$('#ie').value.trim() && dig($('#cnpj').value) === d) { poe('ie', ie); info.textContent = '✓ Dados preenchidos pela Receita (inscrição estadual também). Confira.'; } }).catch(() => {});
+  } catch(e){ cjUltimo = ''; info.className = 'dica err'; info.textContent = e.message && /Receita/.test(e.message) ? e.message : 'Não foi possível buscar os dados na Receita agora. Preencha abaixo.'; }
 }
 async function buscarCep(quieto){
   const c = dig($('#cep').value); if (c.length !== 8) return;
