@@ -159,7 +159,7 @@ create policy membros_ler_proprio on public.membros for select to authenticated
 -- ---------- ações (chamadas pelo sistema) ----------
 create or replace function public.criar_empresa(dados jsonb) returns text
 language plpgsql security definer set search_path = public as $$
-declare novo text := gen_random_uuid()::text;
+declare novo text := gen_random_uuid()::text; meta jsonb;
 begin
   if auth.uid() is null then raise exception 'Faça login para cadastrar a empresa.'; end if;
   -- cada conta pode ser dona de UMA empresa (o sistema é vendido por empresa)
@@ -167,11 +167,40 @@ begin
   if exists (select 1 from public.membros where user_id = auth.uid() and papel = 'dono') then
     raise exception 'Sua conta já tem uma empresa cadastrada. Cada conta pode ter apenas uma empresa.';
   end if;
+  -- conta criada pelo site: tipo (CNPJ/CPF), documento e ramo são os escolhidos lá, não os que a tela mandar (pedido do Lucas, 03/12/2026)
+  select raw_user_meta_data into meta from auth.users where id = auth.uid();
+  if coalesce(meta->>'origem', '') = 'site' then
+    dados := coalesce(dados, '{}'::jsonb);
+    if meta->>'tipo' = 'cpf' and length(regexp_replace(coalesce(meta->>'cpf', ''), '\D', '', 'g')) = 11 then
+      dados := dados || jsonb_build_object('doc_tipo', 'cpf', 'cpf', regexp_replace(meta->>'cpf', '\D', '', 'g'), 'cnpj', '');
+    elsif length(regexp_replace(coalesce(meta->>'cnpj', ''), '\D', '', 'g')) = 14 then
+      dados := (dados - 'cpf') || jsonb_build_object('doc_tipo', 'cnpj', 'cnpj', regexp_replace(meta->>'cnpj', '\D', '', 'g'));
+    end if;
+    if meta->>'modulo' in ('servico', 'industria') and coalesce(meta->>'servico', '') <> '' then
+      dados := dados || jsonb_build_object('modulo', meta->>'modulo', 'servico', meta->>'servico');
+    elsif meta->>'modulo' = 'comercio' then
+      dados := (dados - 'servico') || '{"modulo":"comercio"}'::jsonb;
+    end if;
+  end if;
   insert into public.docs (path, col, empresa_id, data)
     values ('empresas/' || novo, 'empresas', novo, coalesce(dados, '{}'::jsonb) || jsonb_build_object('id', novo));
   insert into public.membros (empresa_id, user_id, papel) values (novo, auth.uid(), 'dono');
   return novo;
 end $$;
+
+-- o CNPJ/CPF e o tipo de cadastro da empresa não mudam pela tela depois de cadastrados (pedido do Lucas, 03/12/2026);
+-- o suporte libera a troca com: select public.liberar_troca_cadastro('CNPJ ou CPF', true);
+create or replace function public.proteger_documento() returns trigger
+language plpgsql as $$
+begin
+  if new.col <> 'empresas' or tg_op <> 'UPDATE' or current_user not in ('authenticated', 'anon') then return new; end if;
+  if coalesce(old.data->>'liberar_tipo', '') = 'true' then return new; end if;
+  new.data := (new.data - 'cnpj' - 'cpf' - 'doc_tipo') || jsonb_strip_nulls(jsonb_build_object('cnpj', old.data->'cnpj', 'cpf', old.data->'cpf', 'doc_tipo', old.data->'doc_tipo'));
+  return new;
+end $$;
+drop trigger if exists proteger_documento on public.docs;
+create trigger proteger_documento before update on public.docs
+  for each row execute function public.proteger_documento();
 
 -- documento da empresa: o CNPJ ou, na empresa cadastrada com CPF (sem nota fiscal), o CPF do dono
 create or replace function public.doc_empresa(d jsonb) returns text

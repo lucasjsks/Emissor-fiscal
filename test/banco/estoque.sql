@@ -254,3 +254,15 @@ select pg_temp.como('22222222-2222-2222-2222-222222222222','op@x.com'); set role
 select jsonb_array_length(public.admin_cadastros()) as dois_sem_empresa, (select string_agg(x->>'email', ',' order by x->>'email') from jsonb_array_elements(public.admin_cadastros()) x) as cpf2_e_novo;
 select public.admin_confirmar_email('77777777-7777-7777-7777-777777777777');
 reset role; select email_confirmed_at is not null as confirmado from auth.users where email = 'novo@x.com';
+-- conta criada pelo site: CNPJ/CPF, tipo e ramo vêm do cadastro do site; depois o documento não muda pela tela
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values ('88888888-8888-8888-8888-888888888888','site@x.com','{"origem":"site","cnpj":"34.028.316/0001-03","modulo":"servico","servico":"nfse","plano":"nfse"}') on conflict do nothing;
+select pg_temp.como('88888888-8888-8888-8888-888888888888','site@x.com'); set role authenticated;
+select public.criar_empresa('{"razao":"ESCRITORIO","cnpj":"11.111.111/0001-91","modulo":"comercio","doc_tipo":"cpf","cpf":"12345678909"}') as esite \gset
+select data->>'cnpj' as cnpj_do_site_34028316000103, data->>'doc_tipo' as cnpj, data->>'modulo' as servico, data->>'servico' as nfse, data->>'cpf' as cpf_nulo from docs where path='empresas/'||:'esite';
+update docs set data = data || '{"cnpj":"47960950000121","doc_tipo":"cpf","cpf":"52998224725"}' where path='empresas/'||:'esite' returning data->>'cnpj' as continua_34028316000103, data->>'doc_tipo' as continua_cnpj, data->>'cpf' as cpf_continua_nulo;
+reset role;
+select public.liberar_troca_cadastro('34028316000103', true);
+select pg_temp.como('88888888-8888-8888-8888-888888888888','site@x.com'); set role authenticated;
+update docs set data = data || '{"cnpj":"47960950000121"}' where path='empresas/'||:'esite' returning data->>'cnpj' as liberado_troca_47960950000121;
+reset role;

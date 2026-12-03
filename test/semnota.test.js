@@ -22,7 +22,7 @@ beforeEach(() => {
     chamadas.push({ host:u.host, url:u.pathname + u.search, method, body });
     const json = (o, s = 200) => ({ ok:s < 400, status:s, text:async () => JSON.stringify(o), json:async () => o });
     if (u.host !== 'sb.test') throw new Error('não devia chamar ' + url); // venda sem nota nunca vai para a Focus
-    if (u.pathname === '/auth/v1/user') return { t1:json({ id:'U1' }), t3:json({ id:'U3' }) }[(opt.headers.Authorization || '').slice(7)] || json({}, 401);
+    if (u.pathname === '/auth/v1/user') return { t1:json({ id:'U1' }), t3:json({ id:'U3' }), t5:json({ id:'U1', user_metadata:{ origem:'site', cnpj:'11222333000181', plano:'2caixas' } }) }[(opt.headers.Authorization || '').slice(7)] || json({}, 401);
     if (u.pathname === '/rest/v1/membros'){
       const e = (u.searchParams.get('empresa_id') || '').slice(3), id = (u.searchParams.get('user_id') || '').slice(3), papel = (u.searchParams.get('papel') || '').slice(3);
       if (method === 'POST'){ membros[body.empresa_id + '|' + body.user_id] = body.papel; return json(null, 201); }
@@ -146,6 +146,14 @@ test('plano: dono escolhe; vale só para o tipo da empresa; limite de caixas aco
   assert.equal(r.code, 400); assert.match(r.body.erro, /Exclua o caixa/); assert.equal(docs['empresas/E2'].plano.id, '2caixas');
   r = await chamar(plano, 't1', { empresa_id:'E2', plano:'xx' });
   assert.equal(r.code, 400);
+  // conta criada pelo site: a primeira escolha tem que ser o plano escolhido lá (pedido do Lucas, 03/12/2026)
+  docs['empresas/E9'] = { id:'E9', cnpj:'11222333000181' }; membros['E9|U1'] = 'dono';
+  r = await chamar(plano, 't5', { empresa_id:'E9', plano:'1caixa' });
+  assert.equal(r.code, 400); assert.match(r.body.erro, /cadastro do site/); assert.equal(docs['empresas/E9'].plano, undefined);
+  r = await chamar(plano, 't5', { empresa_id:'E9', plano:'2caixas' });
+  assert.equal(r.code, 200); assert.equal(docs['empresas/E9'].plano.id, '2caixas');
+  r = await chamar(plano, 't5', { empresa_id:'E9', plano:'1caixa' });
+  assert.equal(r.code, 200, 'depois do cadastro, a troca em Empresa → Plano continua livre'); assert.equal(docs['empresas/E9'].plano.id, '1caixa');
   const { planoDaEmpresa } = await import('../api/_planos.js');
   assert.equal(planoDaEmpresa({ doc_tipo:'cpf', plano:{ id:'2caixas' } }), null, 'plano de CNPJ não vale para loja CPF');
   assert.equal(planoDaEmpresa({ plano:{ id:'1caixa' } }).valor, 89.99);

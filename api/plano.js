@@ -15,6 +15,9 @@ export default rota(async (req, b) => {
   if (!p) throw new Falha('Plano inválido.');
   const g = docDaEmpresa(e);
   if (p.doc !== g) throw new Falha(g === 'industria' ? 'Indústria usa o plano Indústria.' : p.doc === 'industria' ? 'O plano Indústria é só para indústrias.' : g === 'academia' ? 'Academia usa o plano Academia.' : g === 'protocolos' ? 'Este ramo usa o plano Protocolos.' : p.doc === 'academia' ? 'O plano Academia é só para academias.' : p.doc === 'protocolos' ? 'O plano Protocolos é só para o ramo de protocolos de serviços.' : p.doc === 'cpf' ? 'O plano Pessoa Física é só para quem não tem CNPJ.' : 'Empresa sem CNPJ usa o plano Pessoa Física.');
+  // primeira escolha de uma conta criada pelo site: vale o plano escolhido lá (pedido do Lucas, 03/12/2026)
+  const meta = u.user_metadata || {}, doSite = meta.origem === 'site' && !e.plano ? planoPorId(meta.plano) : null;
+  if (doSite && doSite.doc === g && doSite.id !== p.id) throw new Falha(`O plano desta empresa é o escolhido no cadastro do site (${doSite.nome}).`);
   const caixas = Array.isArray(e.pdvs) ? e.pdvs.length : 0;
   if (caixas > p.caixas) throw new Falha(`Este plano permite ${p.caixas} caixa(s) e a empresa tem ${caixas} cadastrados. Exclua o caixa a mais em Empresa → Caixas da empresa e tente de novo.`);
   const plano = { id:p.id, nome:p.nome, valor:p.valor, caixas:p.caixas, escolhido_em:isoBR(), escolhido_por:u.id };
