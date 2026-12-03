@@ -59,7 +59,7 @@
       .filter(n => !q || [n.numero, n.cliente_nome, n.tomador && n.tomador.nome, n.tomador && n.tomador.doc, n.servico && n.servico.descricao, n.chave].some(x => String(x || '').toLowerCase().includes(q)) || (dig(q) && dig((n.tomador || {}).doc).includes(dig(q))));
     const aut = doMes.filter(valida), prob = L.filter(problema), lim = S.nsLim || 30;
     const semEmp = !ativos().length;
-    return `<div class="row" style="align-items:center"><h2 style="flex:1">Notas de serviço</h2>${pode('emitir') && !semEmp ? '<button class="btn pri" data-act="nsNova" style="flex:0 0 auto">+ Nova NFS-e</button>' : ''}</div>
+    return `<div class="row" style="align-items:center"><h2 style="flex:1">Notas emitidas</h2>${pode('emitir') && !semEmp ? '<button class="btn pri" data-act="nsNova" style="flex:0 0 auto">+ Nova NFS-e</button>' : ''}</div>
     ${faixaAmbiente()}
     ${semEmp ? `<div class="msg info">Comece cadastrando as <b>empresas clientes</b> do escritório (até ${limite()}). ${pode('empresa') ? '<button class="btn sm pri" data-act="nsEmpNova">+ Cadastrar empresa cliente</button>' : ''}</div>` : ''}
     <div class="dsh-kpis">${dKpi('Notas autorizadas', aut.length, m ? 'em ' + mesNome(m) : 'em todos os meses', '#13804a')}${dKpi('Valor dos serviços', brl(aut.reduce((a, n) => a + num(n.valor), 0)), m ? mesNome(m) : 'total', '#257de0')}${dKpi('ISS das notas', brl(aut.reduce((a, n) => a + num(n.iss), 0)), 'retido ' + brl(aut.filter(n => n.iss_retido).reduce((a, n) => a + num(n.iss), 0)), '#6a4ce2')}${dKpi('Com problema', prob.length, prob.length ? 'toque para ver' : 'nenhuma 👏', prob.length ? '#c2362f' : '#0A1630')}</div>
@@ -663,8 +663,8 @@
     id:'nfse', nome:'Emissor de NFS-e',
     cols:['ns_empresas', 'ns_notas', 'ns_tomadores'],
     // [chave, rótulo, funcionário vê?]
-    abas:[['ns_notas', 'Notas de serviço', true], ['ns_empresas', 'Empresas clientes', true], ['ns_tomadores', 'Tomadores', true]],
-    // escritório que só emite NFS-e: fica Início, Notas de serviço, Empresas clientes, Tomadores, Financeiro, Relatórios e Empresa
+    abas:[['ns_notas', 'Notas emitidas', true], ['ns_empresas', 'Empresas clientes', true], ['ns_tomadores', 'Tomadores', true]],
+    // escritório que só emite NFS-e: fica Início, Notas emitidas, Empresas clientes, Tomadores, Financeiro, Relatórios e Empresa
     esconder:['nfe', 'clientes', 'venda', 'notas', 'compras', 'produtos', 'caixa'],
     views:{ ns_notas:vNotas, ns_empresas:vEmpresas, ns_tomadores:vTomadores, relatorios:vRelNfse },
     icones:{ ns_notas:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h6"/>', ns_empresas:'<path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 10h1M14 10h1M9 14h1M14 14h1"/>', ns_tomadores:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>' },
