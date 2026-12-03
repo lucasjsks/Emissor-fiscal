@@ -253,6 +253,7 @@ nav .nav-brand,nav .nav-sec{display:none}
 .fin-r{display:flex;align-items:center;gap:8px;flex:0 0 auto}.fin-r .btn.sm{padding:5px 10px;font-size:12px;min-height:0}.fin-r b{font-size:14px}
 @media(max-width:600px){.fin-r{flex-direction:column;align-items:flex-end;gap:3px}}
 .tag.g{background:#d7f3e1;color:#146c37}.cp-ok .fin-v,.cp-ok .fin-v small{color:#146c37}.cp-ag .fin-v,.cp-ag .fin-v small{color:var(--warn)}
+.cp-se .fin-v,.cp-se .fin-v small{color:#8a5a00}
 .nt-l{cursor:pointer}.nt-l:hover{background:#f7f9fc}.nt-l .fin-r .tag{min-width:78px;text-align:center}
 .pdv-esc{display:flex;flex-direction:column;gap:8px;margin:10px 0}.pdv-op{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:14px 16px;border:1px solid #dfe5ee;border-radius:12px;background:#fff;cursor:pointer;font:inherit}
 .pdv-op b{font-size:17px}.pdv-op span{font-size:13px;color:#6b7686}.pdv-op:hover{border-color:var(--brand)}.pdv-op.on{border-color:var(--brand);background:var(--brand-soft)}
@@ -4317,7 +4318,10 @@ function vNotasCompra(){
   let L = [...S.compras].sort((a, b) => String(b.data_emissao || '').localeCompare(String(a.data_emissao || '')) || String(b.lancado_em || '').localeCompare(String(a.lancado_em || '')));
   if (q) L = L.filter(c => norm(c.fornecedor_nome).includes(q) || String(c.numero || '') === (S.cpBusca || '').trim() || (dig(q).length >= 4 && (dig(c.fornecedor_cnpj).includes(dig(q)) || dig(c.chave || '').includes(dig(q)))));
   else if (mes) L = L.filter(c => String(c.data_emissao || '').slice(0, 7) === mes);
-  const val = L.filter(c => c.status !== 'estornada'), tot = r2(val.reduce((a, c) => a + num(c.total_nota), 0)), nEst = L.length - val.length;
+  const val = L.filter(c => c.status !== 'estornada'), nEst = L.length - val.length;
+  // notas aceitas sem entrada no estoque (só confirmadas na SEFAZ ou lançadas como "só a nota") também contam como lançadas (pedido do Lucas, 03/12/2026)
+  const tot = r2(val.reduce((a, c) => a + num(c.total_nota), 0) + aceitas.reduce((a, r) => a + num(r.valor), 0));
+  const nSemEst = val.filter(c => c.sem_estoque).length + aceitas.length, nLanc = val.length + aceitas.length;
   const nDev = val.filter(c => situacaoDev(c)).length;
   const nDev2 = nDev;
   L = sit === 'estornadas' ? L.filter(c => c.status === 'estornada') : sit === 'devolvidas' ? val.filter(c => situacaoDev(c)) : sit === 'aguardando' || sit === 'recusadas' ? [] : val;
@@ -4328,21 +4332,21 @@ function vNotasCompra(){
   const nomeMes = m => ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+m.slice(5, 7) - 1] + '/' + m.slice(0, 4);
   const total = L.length, lim = S.cpLim || 30, mais = L.length - lim; L = L.slice(0, lim);
   const tagC = c => { if (c.status === 'estornada') return '<span class="tag b">estornada</span>'; const d = situacaoDev(c);
-    return d === 'total' ? '<span class="tag w">devolvida</span>' : d === 'parcial' ? '<span class="tag w">devolução parcial</span>' : '<span class="tag g">✓ lançada</span>'; };
+    return d === 'total' ? '<span class="tag w">devolvida</span>' : d === 'parcial' ? '<span class="tag w">devolução parcial</span>' : c.sem_estoque ? '<span class="tag w">✓ lançada · sem estoque</span>' : '<span class="tag g">✓ lançada</span>'; };
   const dt = d => `<div class="fin-v">${d.slice(8, 10)}/${d.slice(5, 7)}<small>${d.slice(0, 4)}</small></div>`;
   const linhaRec = r => { const pend = recPendente(r), aceita = r.manifestacao === 'confirmacao';
-    return `<div class="fin-l nt-l ${pend ? 'cp-ag' : aceita ? 'cp-ok' : ''}" data-act="verRecebida" data-id="${esc(r.chave)}">${dt(String(r.data_emissao || ''))}
-      <div class="fin-d"><b>${esc(r.emitente_nome || fmtDoc(r.emitente_doc))} <span style="font-weight:400;color:#7a8597;font-size:12px">nº ${+r.chave.slice(25, 34)}</span></b><span>${fmtDoc(r.emitente_doc)} · chegou da SEFAZ${pend && prazoRec(r) > 7 ? ` · <b style="color:var(--warn)">há ${prazoRec(r)} dias</b>` : ''}</span></div>
-      <div class="fin-r"><b class="num">${brl(r.valor || 0)}</b>${pend ? '<span class="tag w">aguardando aceite</span>' : aceita ? '<span class="tag g">✓ aceita</span>' : '<span class="tag b">recusada</span>'}</div></div>`; };
-  const linhaC = c => `<div class="fin-l nt-l ${c.status !== 'estornada' && !situacaoDev(c) ? 'cp-ok' : ''}" data-act="verCompra" data-id="${esc(c.id)}">${dt(String(c.data_emissao || ''))}
-      <div class="fin-d"><b>${esc(c.fornecedor_nome || 'Sem fornecedor')} <span style="font-weight:400;color:#7a8597;font-size:12px">nº ${esc(c.numero || '—')}${c.serie ? ' / ' + esc(c.serie) : ''}</span></b><span>${(c.itens || []).length} item(ns) · ${c.origem === 'xml' ? 'XML' : 'manual'}${c.tem_xml ? ' · XML guardado' : ''}${c.sem_estoque ? ' · <b>sem estoque</b>' : ''}</span></div>
+    return `<div class="fin-l nt-l ${pend ? 'cp-ag' : aceita ? 'cp-se' : ''}" data-act="verRecebida" data-id="${esc(r.chave)}">${dt(String(r.data_emissao || ''))}
+      <div class="fin-d"><b>${esc(r.emitente_nome || fmtDoc(r.emitente_doc))} <span style="font-weight:400;color:#7a8597;font-size:12px">nº ${+r.chave.slice(25, 34)}</span></b><span>${fmtDoc(r.emitente_doc)} · ${aceita ? 'aceita na SEFAZ · <b style="color:var(--warn)">não lançada no estoque</b>' : 'chegou da SEFAZ'}${pend && prazoRec(r) > 7 ? ` · <b style="color:var(--warn)">há ${prazoRec(r)} dias</b>` : ''}</span></div>
+      <div class="fin-r"><b class="num">${brl(r.valor || 0)}</b>${pend ? '<span class="tag w">aguardando aceite</span>' : aceita ? '<span class="tag w">✓ aceita · sem estoque</span>' : '<span class="tag b">recusada</span>'}</div></div>`; };
+  const linhaC = c => `<div class="fin-l nt-l ${c.status !== 'estornada' && !situacaoDev(c) ? (c.sem_estoque ? 'cp-se' : 'cp-ok') : ''}" data-act="verCompra" data-id="${esc(c.id)}">${dt(String(c.data_emissao || ''))}
+      <div class="fin-d"><b>${esc(c.fornecedor_nome || 'Sem fornecedor')} <span style="font-weight:400;color:#7a8597;font-size:12px">nº ${esc(c.numero || '—')}${c.serie ? ' / ' + esc(c.serie) : ''}</span></b><span>${(c.itens || []).length} item(ns) · ${c.origem === 'xml' ? 'XML' : 'manual'}${c.tem_xml ? ' · XML guardado' : ''}${c.sem_estoque ? ' · <b style="color:var(--warn)">não lançada no estoque</b>' : ''}</span></div>
       <div class="fin-r"><b class="num">${brl(c.total_nota || 0)}</b>${tagC(c)}</div></div>`;
   return `${pode('produto') ? `<div class="actions" style="margin:0 0 12px"><label class="btn pri" style="flex:1">⤓ Importar XML (pode escolher vários)<input type="file" id="compraXml" accept=".xml" multiple hidden></label>
       <button class="btn" data-act="novaCompra">+ Lançar nota manualmente</button></div>` : ''}
     <div class="card"><div class="row" style="align-items:end"><div style="flex:2 1 220px"><label for="cpBusca">Buscar</label><input id="cpBusca" placeholder="Fornecedor, número, CNPJ ou chave" value="${esc(S.cpBusca || '')}" autocomplete="off"></div>
       <div style="flex:1 1 150px"><label for="cpMes">Mês de emissão</label><select id="cpMes" ${q ? 'disabled' : ''}><option value="">Todos os meses</option>${meses.map(m => `<option value="${m}" ${m === mes ? 'selected' : ''}>${nomeMes(m)}</option>`).join('')}</select></div></div>
       ${q ? '<p class="small" style="margin:4px 0 0">Buscando em todos os meses.</p>' : ''}
-      <div class="stats"><div><b>${val.length}</b>lançadas</div><div><b>${brl(tot)}</b>em compras</div>${verRec ? `<div><b style="color:${ag.length ? 'var(--warn)' : 'inherit'}">${ag.length}</b>aguardando aceite</div>` : `<div><b>${nEst}</b>estornadas</div>`}</div>
+      <div class="stats"><div><b>${nLanc}</b>lançadas${nSemEst ? `<small style="display:block;color:var(--warn);font-size:11px">${nSemEst} sem estoque</small>` : ''}</div><div><b>${brl(tot)}</b>em compras</div>${verRec ? `<div><b style="color:${ag.length ? 'var(--warn)' : 'inherit'}">${ag.length}</b>aguardando aceite</div>` : `<div><b>${nEst}</b>estornadas</div>`}</div>
       ${verRec && ((emp() || {}).mde || {}).sinc_em ? `<p class="small" style="margin:6px 0 0">As notas dos fornecedores chegam sozinhas da SEFAZ · última busca ${fmtData(((emp() || {}).mde || {}).sinc_em)}</p>` : ''}
       <div class="seg" style="margin-top:8px">${[['principal','Todas'], ...(verRec ? [['aguardando',`Aguardando aceite (${ag.length})`]] : []), ['ativas','Lançadas'],['devolvidas',`Com devolução (${nDev2})`],['estornadas',`Estornadas (${nEst})`], ...(verRec && recus.length ? [['recusadas',`Recusadas (${recus.length})`]] : [])].map(([k, l]) => `<button data-act="cpSit" data-s="${k}" class="${sit === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
     <div class="card">${L.length ? `<div class="fin-lista">${L.map(x => x.rec ? linhaRec(x.rec) : linhaC(x.c)).join('')}</div>${mais > 0 ? `<div class="actions"><button class="btn" data-act="cpMais">Mostrar mais ${Math.min(mais, 30)} (faltam ${mais})</button></div>` : ''}${total > 30 ? `<p class="small" style="text-align:center">${total} nota(s) neste filtro</p>` : ''}`
