@@ -3071,16 +3071,19 @@ function avisoHtml(a, previa){
 async function carregarAvisos(){
   if (!SB || !S.logado) return;
   try { const { data } = await SB.from('docs').select('path,data').eq('col', 'avisos'); S.avisos = (data || []).map(r => ({ ...r.data, id:r.path.split('/')[1] })); } catch(_){ return; }
-  mostrarAvisoSePreciso(0);
+  mostrarAvisoSePreciso(0, !S.avisosJaAbriu); S.avisosJaAbriu = true;
 }
 // mostra o próximo aviso que vale para a empresa aberta (uma vez a cada vez que o sistema é aberto — sessionStorage)
-function mostrarAvisoSePreciso(k){
+// ao abrir o sistema (inicio = true), a caixa aparece com a tela de Início por trás (pedido do Lucas, 03/12/2026);
+// um aviso que chega com o sistema já aberto não tira a pessoa da tela em que está
+function mostrarAvisoSePreciso(k, inicio){
   if (S.demo || !S.logado || !(S.avisos || []).length) return;
   const e = emp();
-  if (!e || !S.empId || S.empId === 'DEMO' || $('#modal').classList.contains('on')){ if (k < 40) setTimeout(() => mostrarAvisoSePreciso(k + 1), 1500); return; }
+  if (!e || !S.empId || S.empId === 'DEMO' || $('#modal').classList.contains('on')){ if (k < 40) setTimeout(() => mostrarAvisoSePreciso(k + 1, inicio), 1500); return; }
   const visto = a => { try { return sessionStorage.getItem('notaone.aviso.' + a.id + '.' + (a.versao || '')) === '1'; } catch(_){ return false; } };
   const a = S.avisos.filter(a => avSit(a) !== 'encerrado' && avParaEmpresa(a, e) && !visto(a)).sort((x, y) => String(x.inicio || x.criado_em).localeCompare(String(y.inicio || y.criado_em)))[0];
   if (!a) return;
+  if (inicio && S.tab !== 'inicio' && !S.pdv && temAba('inicio')){ S.tab = 'inicio'; render(); window.scrollTo(0, 0); }
   openModal(avisoHtml(a)); $('#modal').classList.add('centro');
 }
 function cardAvisos(){
