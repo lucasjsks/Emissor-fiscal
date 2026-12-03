@@ -167,8 +167,12 @@ begin
   if exists (select 1 from public.membros where user_id = auth.uid() and papel = 'dono') then
     raise exception 'Sua conta já tem uma empresa cadastrada. Cada conta pode ter apenas uma empresa.';
   end if;
-  -- conta criada pelo site: tipo (CNPJ/CPF), documento e ramo são os escolhidos lá, não os que a tela mandar (pedido do Lucas, 03/12/2026)
   select raw_user_meta_data into meta from auth.users where id = auth.uid();
+  -- só cria empresa quem aceitou os Termos de Uso (pedido do Lucas, 03/12/2026; a tela grava user_metadata.termos {versao, aceito_em})
+  if coalesce(meta->'termos'->>'versao', '') = '' then
+    raise exception 'Para cadastrar a empresa, aceite os Termos de Uso do NotaOne.';
+  end if;
+  -- conta criada pelo site: tipo (CNPJ/CPF), documento e ramo são os escolhidos lá, não os que a tela mandar (pedido do Lucas, 03/12/2026)
   if coalesce(meta->>'origem', '') = 'site' then
     dados := coalesce(dados, '{}'::jsonb);
     if meta->>'tipo' = 'cpf' and length(regexp_replace(coalesce(meta->>'cpf', ''), '\D', '', 'g')) = 11 then
@@ -183,7 +187,7 @@ begin
     end if;
   end if;
   insert into public.docs (path, col, empresa_id, data)
-    values ('empresas/' || novo, 'empresas', novo, coalesce(dados, '{}'::jsonb) || jsonb_build_object('id', novo));
+    values ('empresas/' || novo, 'empresas', novo, coalesce(dados, '{}'::jsonb) || jsonb_build_object('id', novo, 'termos', meta->'termos' || jsonb_build_object('por', auth.uid())));
   insert into public.membros (empresa_id, user_id, papel) values (novo, auth.uid(), 'dono');
   return novo;
 end $$;

@@ -8,5 +8,5 @@ create function auth.email() returns text language sql stable as $$ select nulli
 create publication supabase_realtime;
 grant usage on schema public, auth to anon, authenticated, service_role;
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-insert into auth.users (id, email) values ('11111111-1111-1111-1111-111111111111','dono@x.com'),('22222222-2222-2222-2222-222222222222','op@x.com');
+insert into auth.users (id, email, raw_user_meta_data) values ('11111111-1111-1111-1111-111111111111','dono@x.com','{"termos":{"versao":"t"}}'),('22222222-2222-2222-2222-222222222222','op@x.com','{"termos":{"versao":"t"}}');
 insert into auth.users (id, email, raw_user_meta_data) values ('77777777-7777-7777-7777-777777777777','novo@x.com','{"nome":"Ana","telefone":"86999990000","cnpj":"11444777000161"}');

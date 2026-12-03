@@ -48,6 +48,7 @@ input:focus{outline:2px solid #0E7A5A;outline-offset:1px;border-color:#0E7A5A}
 .msg.ok{background:#E7F5EE;color:#0F5132}
 [hidden]{display:none!important}
 .dica{font-size:13px;color:#0E7A5A;margin-top:6px;min-height:0}.dica.err{color:#8A1C1C}
+.aceite{display:flex;gap:10px;align-items:flex-start;font-weight:500;font-size:14px;margin:16px 0 0;line-height:1.45;cursor:pointer}.aceite input{width:20px;height:20px;flex:0 0 20px;margin:1px 0 0;accent-color:#0A1630}
 .peq{font-size:13px;color:#4A5875;margin:12px 0 0;text-align:center}
 .feito{text-align:center}.feito h2{margin-bottom:8px}
 .feito .bt2{display:inline-block;margin-top:16px;background:#0A1630;color:#fff;text-decoration:none;font-weight:700;padding:13px 22px;border-radius:999px}
@@ -112,9 +113,10 @@ input:focus{outline:2px solid #0E7A5A;outline-offset:1px;border-color:#0E7A5A}
 <label for="email">E-mail (será o seu login)</label><input id="email" type="email" autocomplete="email" required>
 <label for="senha">Senha (mínimo 8 caracteres)</label>
 <div class="senha"><input id="senha" type="password" autocomplete="new-password" minlength="8" required><button type="button" id="ver" aria-label="Mostrar senha">Mostrar</button></div>
+<label class="aceite"><input type="checkbox" id="aceite"> <span>Li e aceito os <a href="/termos" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="/termos#privacidade" target="_blank" rel="noopener">Política de Privacidade</a> do NotaOne.</span></label>
 <div id="msg"></div>
-<button class="enviar" id="enviar" type="submit">Criar minha conta</button>
-<p class="peq">Já tem conta? <a href="https://app.notaoneapp.com.br">Acessar sistema</a></p>
+<button class="enviar" id="enviar" type="submit" disabled>Criar minha conta</button>
+<p class="peq">Já tem conta? <a href="https://app.notaoneapp.com.br">Acessar sistema</a> · <a href="/termos" target="_blank" rel="noopener">Termos de Uso</a></p>
 </form>
 </section>
 </main>
@@ -136,6 +138,7 @@ function cpfOk(c){
   return dv(9) === +c[9] && dv(10) === +c[10];
 }
 const fmtCpf = d => d.replace(/^(\d{3})(\d{3})(\d{3})(\d{0,2}).*/, '$1.$2.$3-$4');
+const TERMOS_VERSAO = '2026-12-03'; // muda quando os Termos de Uso mudarem (site/termos.html)
 let RAMO = 'comercio', TIPO = 'cnpj', PLANO = '1caixa';
 // planos (os mesmos de api/_planos.js; o valor só é cobrado 30 dias depois). Grupo: comércio com CNPJ, comércio PF (CPF) ou academia (CPF ou CNPJ)
 const PLANOS = { cnpj:[['1caixa','1 Caixa','R$ 89,99','emite NF-e e cupom'],['2caixas','2 Caixas','R$ 129,99','emite NF-e e cupom']], cpf:[['cpf','Pessoa Física','R$ 49,99','vendas sem nota']],
@@ -199,6 +202,7 @@ $('#cnpj').addEventListener('blur', e => { const d = dig(e.target.value); if (d.
 $('#cnpj').addEventListener('input', () => { if (dig($('#cnpj').value).length === 14) buscarCnpj(); });
 $('#cep').addEventListener('blur', e => { const d = dig(e.target.value); if (d.length === 8){ e.target.value = d.replace(/^(\d{5})(\d{3})$/, '$1-$2'); $('#ibge').value = ''; buscarCep(); } });
 $('#fone').addEventListener('blur', e => { const d = dig(e.target.value); if (d.length >= 10) e.target.value = fmtFone(d); });
+$('#aceite').addEventListener('change', () => { $('#enviar').disabled = !$('#aceite').checked; });
 $('#ver').addEventListener('click', () => { const s = $('#senha'), v = s.type === 'password'; s.type = v ? 'text' : 'password'; $('#ver').textContent = v ? 'Esconder' : 'Mostrar'; });
 
 let SB = null;
@@ -226,6 +230,7 @@ $('#form').addEventListener('submit', async ev => {
   if (emp.cep.length !== 8) errs.push('Informe o CEP (8 números).');
   if (!emp.logradouro || !emp.numero || !emp.bairro || !emp.municipio) errs.push('Complete o endereço: rua, número, bairro e cidade.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errs.push('E-mail inválido.');
+  if (!$('#aceite').checked) errs.push('Para criar a conta, marque que leu e aceita os Termos de Uso.');
   if (senha.length < 8) errs.push('A senha precisa ter pelo menos 8 caracteres.');
   if (errs.length) return msg(errs.join('<br>'));
   const bt = $('#enviar'); bt.disabled = true; bt.textContent = 'Criando sua conta…'; $('#msg').innerHTML = '';
@@ -234,7 +239,7 @@ $('#form').addEventListener('submit', async ev => {
     const sb = await supa();
     const { data, error } = await sb.auth.signUp({ email, password:senha, options:{ emailRedirectTo:SISTEMA + '/confirmado', // o link do e-mail abre a página "E-mail confirmado" (não entra direto no sistema)
      
-      data:{ nome, telefone:fone, empresa, ...(TIPO === 'cpf' ? { cpf:cnpj, tipo:'cpf' } : { cnpj }), plano:PLANO, origem:'site', emp,
+      data:{ nome, telefone:fone, empresa, ...(TIPO === 'cpf' ? { cpf:cnpj, tipo:'cpf' } : { cnpj }), plano:PLANO, origem:'site', emp, termos:{ versao:TERMOS_VERSAO, aceito_em:new Date().toISOString() },
         ...(RAMO === 'servico' ? { modulo:'servico', servico:$('#servico').value } : RAMO === 'industria' ? { modulo:'industria', servico:'redes' } : { modulo:'comercio' }) } } });
     const jaExiste = (error && /already|registered|exists/i.test(error.message)) || (data && data.user && Array.isArray(data.user.identities) && !data.user.identities.length);
     if (jaExiste) throw new Error('Já existe uma conta com este e-mail. <a href="https://app.notaoneapp.com.br">Acesse o sistema</a> com a sua senha ou use "Esqueci a senha".');
