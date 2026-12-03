@@ -3012,7 +3012,7 @@ function vAdmin(){
       <div class="fin-d"><b>${esc(nomeEmp(e))} <span class="tag">${RAMO_NOME(e)}</span>${e.ambiente === 'producao' ? ' <span class="tag g">produção</span>' : ''}</b>
         <span>${esc(fmtDoc(e.cnpj || e.cpf || ''))}${e.municipio ? ' · ' + esc(e.municipio) + (e.uf ? '/' + esc(e.uf) : '') : ''}${e.dono_email ? ' · ' + esc(e.dono_email) : ''} · desde ${e.criado_em ? dataBR(e.criado_em) : '—'}<br>
         ${e.plano && e.plano.id ? esc(e.plano.nome) + ' ' + brl(e.plano.valor) + (mensEsp(e) ? ` → especial ${brl(mensEsp(e))}` : '') : 'sem plano'} · ${e.modulo === 'servico' && e.servico === 'protocolos' ? `${num(e.protocolos_abertos)} protocolo(s) em aberto · ${num(e.protocolos_mes)} aberto(s) no mês` : e.modulo === 'servico' && e.servico === 'nfse' ? `${num(e.nfse_clientes)}/${num(e.limite_nfse) || 10} empresa(s) cliente(s) · ${num(e.nfse_mes)} NFS-e no mês (${brl(num(e.nfse_valor_mes))})${e.nfse_ambiente !== 'homologacao' ? ' · produção' : ' · teste'}${(e.nfse_cert || {}).valido_ate ? ' · certificado até ' + dataBR(String(e.nfse_cert.valido_ate).slice(0, 10)) : ' · sem certificado do escritório'}${num(e.nfse_problemas) ? ` · <b style="color:var(--bad)">${num(e.nfse_problemas)} com problema</b>` : ''}` : e.modulo === 'servico' ? `${num(e.alunos)} aluno(s) · ${brl(num(e.mensalidades_mes))} em mensalidades no mês` : `${num(e.vendas_mes)} venda(s) · ${brl(num(e.fat_mes))} no mês · ${num(e.notas_prod_mes)} nota(s) em produção`}</span></div>
-      <div class="fin-r"><div style="text-align:right;min-width:118px"><b style="font-family:'Space Grotesk',Inter,sans-serif;font-size:17px;white-space:nowrap">${valMens(e)}</b><div style="margin-top:2px">${sitMens(e)}</div>${sitNotaone(e).venc ? `<div class="small">${sitNotaone(e).k === 'atrasada' ? 'venceu' : 'vence'} ${dataBR(sitNotaone(e).venc)}</div>` : ''}</div>${precisaGerarAsaas(e) ? `<button class="btn sm" style="background:#C6F432;border-color:#C6F432;color:#0A1630;font-weight:700" data-act="admGerar" data-id="${esc(e.id)}" title="Cria a assinatura no Asaas e a 1ª mensalidade (boleto/PIX) no vencimento acima">Gerar cobrança</button>` : ''}${linkCobranca(e) ? `<a class="btn sm" target="_blank" rel="noopener" href="${esc(linkCobranca(e))}" title="Página da mensalidade no Asaas: boleto, PIX e cartão">Ver boleto</a>${zapCob(e)}` : ''}${e.plano && e.plano.id && !e.sem_mensalidade ? `<button class="btn sm" data-act="admValor" data-id="${esc(e.id)}" title="Editar o valor da mensalidade">Editar valor</button><button class="btn sm" data-act="admBaixa" data-id="${esc(e.id)}">Dar baixa</button>` : ''}${zap(e)}<button class="btn sm pri" data-act="admAbrir" data-id="${esc(e.id)}">Abrir</button></div></div>`).join('')}</div>
+      <div class="fin-r"><div style="text-align:right;min-width:118px"><b style="font-family:'Space Grotesk',Inter,sans-serif;font-size:17px;white-space:nowrap">${valMens(e)}</b><div style="margin-top:2px">${sitMens(e)}</div>${sitNotaone(e).venc ? `<div class="small">${sitNotaone(e).k === 'atrasada' ? 'venceu' : 'vence'} ${dataBR(sitNotaone(e).venc)}</div>` : ''}</div>${precisaGerarAsaas(e) ? `<button class="btn sm" style="background:#C6F432;border-color:#C6F432;color:#0A1630;font-weight:700" data-act="admGerar" data-id="${esc(e.id)}" title="Cria a assinatura no Asaas e a 1ª mensalidade (boleto/PIX) no vencimento acima">Gerar cobrança</button>` : ''}${linkCobranca(e) ? `<a class="btn sm" target="_blank" rel="noopener" href="${esc(linkCobranca(e))}" title="Página da mensalidade no Asaas: boleto, PIX e cartão">Ver boleto</a>${zapCob(e)}` : ''}${e.plano && e.plano.id && !e.sem_mensalidade ? `<button class="btn sm" data-act="admValor" data-id="${esc(e.id)}" title="Editar o valor da mensalidade">Editar valor</button><button class="btn sm" data-act="admBaixa" data-id="${esc(e.id)}">Dar baixa</button>` : ''}${zap(e)}<button class="btn sm pri" data-act="admAbrir" data-id="${esc(e.id)}">Abrir</button><button class="btn sm" style="color:var(--bad);border-color:#F3C2C2" data-act="admExcluir" data-id="${esc(e.id)}" title="Excluir a empresa e todos os dados dela">Excluir</button></div></div>`).join('')}</div>
       ${lista.length > (S.admLim || 50) ? '<div class="actions"><button class="btn" data-act="admMais">Mostrar mais</button></div>' : ''}` : '<p class="empty">Nenhuma empresa encontrada.</p>'}</div>
   <p class="small">"Abrir" mostra o sistema da empresa como o cliente vê, para dar suporte — somente leitura. Avise nos termos de uso que o suporte pode acessar os dados para ajudar o cliente.</p>`;
 }
@@ -3055,6 +3055,36 @@ async function salvarBaixaNotaone(id, t){
     }
     closeModal(); toast(`Baixa registrada: ${nomeEmp(e)} · ${brl(valor)}.`); render(); admCarregar(true);
   } catch(er){ t.disabled = false; err(er.message || 'Não foi possível registrar.'); }
+}
+// Painel NotaOne: excluir a empresa (pedido do Lucas, 03/12/2026) — cancela a assinatura do Asaas e apaga tudo (função admin_excluir_empresa)
+function formExcluirEmpresa(id){
+  const e = ((S.adm || {}).lista || []).find(x => x.id === id); if (!e) return;
+  const doc = fmtDoc(e.cnpj || e.cpf || ''), a = e.assinatura || {}, asaasAtivo = a.id && a.situacao !== 'cancelada';
+  openModal(`${mhead('Excluir empresa')}
+    <div class="msg err" style="margin-top:0"><b>Atenção: não tem como desfazer.</b> Vão ser apagados a empresa <b>${esc(nomeEmp(e))}</b> e todos os dados dela: produtos, clientes, vendas e notas, caixas, financeiro, compras e os acessos dos funcionários.</div>
+    ${asaasAtivo ? '<p class="small">A mensalidade desta empresa no <b>Asaas</b> também é cancelada (as cobranças em aberto deixam de valer).</p>' : ''}
+    <p class="small">As notas já autorizadas continuam válidas na SEFAZ; só somem do NotaOne.</p>
+    ${fld('exDoc', `Para confirmar, digite o ${String(e.cnpj || '').length ? 'CNPJ' : 'CPF'} da empresa (${esc(doc)})`, '', 'inputmode="numeric" autocomplete="off"')}
+    <label class="chk"><input type="checkbox" id="exLogin"> <span>Apagar também o login do dono${e.dono_email ? ' (' + esc(e.dono_email) + ')' : ''}. Sem isso, ele continua podendo entrar e cadastrar a empresa de novo.</span></label>
+    <div id="errM"></div>
+    <div class="actions"><button class="btn" data-act="fechar">Cancelar</button><button class="btn bad" data-act="admExcluirOk" data-id="${esc(e.id)}">Excluir definitivamente</button></div>`);
+}
+async function excluirEmpresaAdm(id, t){
+  const e = ((S.adm || {}).lista || []).find(x => x.id === id); if (!e) return;
+  const err = m => { $('#errM').innerHTML = `<div class="msg err">${esc(m)}</div>`; };
+  const doc = dig(val('exDoc'));
+  if (!doc || doc !== dig(e.cnpj || e.cpf || '')) return err('O CNPJ/CPF digitado não confere com o da empresa.');
+  t.disabled = true; t.textContent = 'Excluindo…';
+  try {
+    const a = e.assinatura || {};
+    if (a.id && a.situacao !== 'cancelada'){
+      try { await api('asaas', { empresa_id:id, acao:'admin_cancelar' }); }
+      catch(er){ throw new Error('Não foi possível cancelar a mensalidade no Asaas (' + (er.message || 'erro') + '). Nada foi apagado: cancele a assinatura no painel do Asaas e tente de novo.'); }
+    }
+    const { data, error } = await SB.rpc('admin_excluir_empresa', { p_empresa:id, p_doc:doc, p_login:!!($('#exLogin') || {}).checked });
+    if (error) throw error;
+    closeModal(); toast(data || 'Empresa excluída.'); await admCarregar(true); render();
+  } catch(er){ t.disabled = false; t.textContent = 'Excluir definitivamente'; err(er.message || 'Não foi possível excluir.'); }
 }
 function formValorNotaone(id){
   const e = ((S.adm || {}).lista || []).find(x => x.id === id); if (!e) return;
@@ -3417,7 +3447,7 @@ document.addEventListener('change', ev => {
 });
 
 async function acoesAdmin(a, t, id){
-  if (!['admAtualizar','admAbrir','admSair','admMais','admPlanilha','admBaixa','admBaixaOk','admDesfazer','admValor','admValorOk','admValorPlano','admGerar','admGerarTodas','demoAbrir','demoSair','demoReiniciar','demoComo','admCadF','admCadMais','admCadReenviar','admCadConfirmar'].includes(a)) return false;
+  if (!['admAtualizar','admAbrir','admSair','admMais','admPlanilha','admBaixa','admBaixaOk','admDesfazer','admValor','admValorOk','admValorPlano','admExcluir','admExcluirOk','admGerar','admGerarTodas','demoAbrir','demoSair','demoReiniciar','demoComo','admCadF','admCadMais','admCadReenviar','admCadConfirmar'].includes(a)) return false;
   if (a === 'demoSair'){ demoSair(); return true; }
   if (a === 'demoComo'){ if (S.demo){ S.demoComo = t.dataset.u || null; S.prVistos = null; await carregarPapel(S.empId); S.tab = S.demoComo ? (abas()[0] || ['inicio'])[0] : 'inicio'; render(); toast(S.demoComo ? 'Agora você está vendo como ' + t.textContent + ' (executor).' : 'De volta como administrador.'); } return true; }
   if (a === 'demoReiniciar'){ if (S.demo && confirm('Apagar tudo o que você fez no teste e recomeçar com a empresa de exemplo?')){ const r = S.demo; delete (S.demoMem || {})[r]; local = demoDados(r); S.empresas = Object.values(local.empresas); S.tab = 'inicio'; setEmp('DEMO', false); toast('Teste recomeçado.'); } return true; }
@@ -3449,6 +3479,8 @@ async function acoesAdmin(a, t, id){
     } catch(err){ toast(err.message || 'Não foi possível gerar.'); t.disabled = false; t.textContent = t0; }
     return true; }
   if (a === 'admValor'){ formValorNotaone(id); return true; }
+  if (a === 'admExcluir'){ formExcluirEmpresa(id); return true; }
+  if (a === 'admExcluirOk'){ await excluirEmpresaAdm(id, t); return true; }
   if (a === 'admValorOk' || a === 'admValorPlano'){ await salvarValorNotaone(id, t, a === 'admValorPlano'); return true; }
   if (a === 'admBaixaOk'){ await salvarBaixaNotaone(id, t); return true; }
   if (a === 'admDesfazer'){

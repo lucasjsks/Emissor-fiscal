@@ -948,3 +948,32 @@ begin
 end $$;
 revoke execute on function public.admin_confirmar_email(uuid) from public, anon;
 grant execute on function public.admin_confirmar_email(uuid) to authenticated;
+
+-- Painel NotaOne: o administrador exclui uma empresa e todos os dados dela (pedido do Lucas, 03/12/2026).
+-- Confirmação: o CNPJ/CPF da empresa digitado. Os logins dos funcionários da empresa (sem outro acesso) são apagados;
+-- o login do dono só com p_login = true (e nunca o de um administrador ou de quem tem acesso a outra empresa).
+create or replace function public.admin_excluir_empresa(p_empresa text, p_doc text, p_login boolean default false) returns text
+language plpgsql security definer set search_path = public, auth as $$
+declare d jsonb; nome text; equipe uuid[]; apagados int := 0;
+begin
+  if not public.eh_admin() then raise exception 'Sem permissão.'; end if;
+  select data into d from public.docs where path = 'empresas/' || p_empresa;
+  if d is null then raise exception 'Empresa não encontrada.'; end if;
+  if public.doc_empresa(d) = '' or public.doc_empresa(d) <> regexp_replace(coalesce(p_doc, ''), '\D', '', 'g') then
+    raise exception 'O CNPJ/CPF digitado não confere com o da empresa. Nada foi apagado.';
+  end if;
+  nome := coalesce(nullif(d->>'fantasia', ''), d->>'razao', p_empresa);
+  select array_agg(user_id) into equipe from public.membros where empresa_id = p_empresa and (papel <> 'dono' or p_login);
+  delete from public.docs     where empresa_id = p_empresa;
+  delete from public.convites where empresa_id = p_empresa;
+  delete from public.membros  where empresa_id = p_empresa;
+  if equipe is not null then
+    delete from auth.users u where u.id = any(equipe)
+      and not exists (select 1 from public.membros m where m.user_id = u.id)
+      and not exists (select 1 from public.admins a where a.user_id = u.id);
+    get diagnostics apagados = row_count;
+  end if;
+  return 'Empresa ' || nome || ' excluída' || case when apagados > 0 then ' (' || apagados || ' login(s) apagado(s))' else '' end || '.';
+end $$;
+revoke execute on function public.admin_excluir_empresa(text, text, boolean) from public, anon;
+grant execute on function public.admin_excluir_empresa(text, text, boolean) to authenticated;

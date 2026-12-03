@@ -229,6 +229,24 @@ test('admin_valor: só administrador; atualiza o valor da assinatura no Asaas', 
   } finally { globalThis.fetch = antes; delete docs['empresas/E1'].mensalidade_especial; }
 });
 
+// Painel NotaOne: excluir empresa → antes cancela a assinatura no Asaas
+test('admin_cancelar: só administrador; remove a assinatura no Asaas', async () => {
+  await tela('t1', { empresa_id:'E1', acao:'assinar' });
+  const antes = globalThis.fetch; let removida = null;
+  globalThis.fetch = async (url, opt = {}) => {
+    const u = new URL(url);
+    if (u.host === 'sb.test' && u.pathname === '/rest/v1/admins') return { ok:true, status:200, text:async () => JSON.stringify(u.searchParams.get('user_id') === 'eq.U3' ? [{ user_id:'U3' }] : []) };
+    if (u.host === 'api-sandbox.asaas.com' && /^\/v3\/subscriptions\/[^/]+$/.test(u.pathname) && opt.method === 'DELETE'){ removida = u.pathname; return { ok:true, status:200, text:async () => '{"deleted":true}' }; }
+    return antes(url, opt);
+  };
+  try {
+    let r = await tela('t1', { empresa_id:'E1', acao:'admin_cancelar' });
+    assert.equal(r.code, 403, 'dono não é administrador'); assert.equal(removida, null);
+    r = await tela('t3', { empresa_id:'E1', acao:'admin_cancelar' });
+    assert.equal(r.code, 200); assert.equal(r.body.asaas, true); assert.ok(removida.endsWith(docs['empresas/E1'].assinatura.id));
+  } finally { globalThis.fetch = antes; }
+});
+
 test('valorDaEmpresa: valor especial vence o do plano', async () => {
   const { valorDaEmpresa } = await import('../api/_planos.js');
   assert.equal(valorDaEmpresa({ cnpj:'1', plano:{ id:'1caixa' } }), 89.99);
