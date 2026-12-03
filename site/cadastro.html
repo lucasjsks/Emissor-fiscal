@@ -46,6 +46,8 @@ input:focus{outline:2px solid #0E7A5A;outline-offset:1px;border-color:#0E7A5A}
 .msg{margin-top:14px;padding:12px 14px;border-radius:12px;font-size:14.5px;line-height:1.5}
 .msg.err{background:#FDECEC;color:#8A1C1C}
 .msg.ok{background:#E7F5EE;color:#0F5132}
+[hidden]{display:none!important}
+.dica{font-size:13px;color:#0E7A5A;margin-top:6px;min-height:0}.dica.err{color:#8A1C1C}
 .peq{font-size:13px;color:#4A5875;margin:12px 0 0;text-align:center}
 .feito{text-align:center}.feito h2{margin-bottom:8px}
 .feito .bt2{display:inline-block;margin-top:16px;background:#0A1630;color:#fff;text-decoration:none;font-weight:700;padding:13px 22px;border-radius:999px}
@@ -61,7 +63,7 @@ input:focus{outline:2px solid #0E7A5A;outline-offset:1px;border-color:#0E7A5A}
 <main class="wrap">
 <section class="lado">
 <h1>Crie sua conta e comece hoje.</h1>
-<p>Leva menos de um minuto. Depois é só confirmar o e-mail e entrar no sistema.</p>
+<p>Preencha os dados da sua empresa uma vez só. Depois é só confirmar o e-mail e entrar: a empresa já vai estar cadastrada no sistema.</p>
 <ul>
 <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E7A5A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg><span>A conta começa em <b>modo de teste</b>: emita notas de teste, sem valor fiscal, e conheça tudo com calma.</span></li>
 <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E7A5A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg><span>Os dados da empresa vêm da Receita pelo CNPJ: você só confere.</span></li>
@@ -89,7 +91,24 @@ input:focus{outline:2px solid #0E7A5A;outline-offset:1px;border-color:#0E7A5A}
 <div><label for="fone">WhatsApp</label><input id="fone" inputmode="tel" autocomplete="tel" placeholder="(86) 99999-9999" required></div>
 <div><label for="cnpj" id="lbDoc">CNPJ da empresa</label><input id="cnpj" inputmode="numeric" autocomplete="off" placeholder="00.000.000/0000-00" required></div>
 </div>
+<div id="cjInfo" class="dica"></div>
+<div id="razaoBox"><label for="razao">Razão social</label><input id="razao" autocomplete="off" required></div>
 <label for="empresa" id="lbEmp">Nome da empresa</label><input id="empresa" autocomplete="organization" required>
+<div id="fiscBox" class="duo">
+<div><label for="ie">Inscrição estadual</label><input id="ie" inputmode="numeric" autocomplete="off" required></div>
+<div><label for="regime">Regime tributário</label><select id="regime"><option value="1">Simples Nacional</option><option value="2">Simples — excesso de sublimite</option><option value="3">Regime Normal (Presumido/Real)</option></select></div>
+</div>
+<div class="duo">
+<div><label for="cep">CEP</label><input id="cep" inputmode="numeric" autocomplete="postal-code" placeholder="00000-000" required></div>
+<div><label for="numero">Número</label><input id="numero" autocomplete="off" required></div>
+</div>
+<label for="logradouro">Endereço (rua)</label><input id="logradouro" autocomplete="address-line1" required>
+<label for="bairro">Bairro</label><input id="bairro" autocomplete="off" required>
+<div class="duo">
+<div><label for="municipio">Cidade</label><input id="municipio" autocomplete="address-level2" required></div>
+<div style="flex:0 0 96px"><label for="uf">UF</label><select id="uf"><option>AC</option><option>AL</option><option>AP</option><option>AM</option><option>BA</option><option>CE</option><option>DF</option><option>ES</option><option>GO</option><option>MA</option><option>MT</option><option>MS</option><option>MG</option><option>PA</option><option>PB</option><option>PR</option><option>PE</option><option selected>PI</option><option>RJ</option><option>RN</option><option>RS</option><option>RO</option><option>RR</option><option>SC</option><option>SP</option><option>SE</option><option>TO</option></select></div>
+</div>
+<input type="hidden" id="ibge">
 <label for="email">E-mail (será o seu login)</label><input id="email" type="email" autocomplete="email" required>
 <label for="senha">Senha (mínimo 8 caracteres)</label>
 <div class="senha"><input id="senha" type="password" autocomplete="new-password" minlength="8" required><button type="button" id="ver" aria-label="Mostrar senha">Mostrar</button></div>
@@ -136,10 +155,37 @@ function ajustar(){
   document.querySelectorAll('#tipo button').forEach(x => x.classList.toggle('on', x.dataset.t === TIPO_SERV));
   $('#servBox').hidden = RAMO !== 'servico';
   $('#lbDoc').textContent = TIPO === 'cpf' ? 'Seu CPF' : 'CNPJ da empresa'; $('#cnpj').placeholder = TIPO === 'cpf' ? '000.000.000-00' : '00.000.000/0000-00';
+  $('#razaoBox').hidden = TIPO === 'cpf'; $('#fiscBox').hidden = !emiteNota();
   $('#lbEmp').textContent = RAMO === 'servico' ? (['protocolos', 'nfse'].includes($('#servico').value) ? 'Nome do escritório' : 'Nome da academia') : TIPO === 'cpf' ? 'Nome da loja' : 'Nome da empresa';
   desenharPlanos();
 }
 let TIPO_SERV = 'cnpj';
+const emiteNota = () => TIPO === 'cnpj' && (RAMO === 'comercio' || RAMO === 'industria'); // só quem emite NF-e/NFC-e precisa de IE e regime
+// dados da empresa pela Receita (BrasilAPI, a mesma consulta do sistema) e endereço pelo CEP (ViaCEP)
+const pega = async (url, ms = 9000) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+  try { const r = await fetch(url, { signal:c.signal }); if (!r.ok) throw new Error('não encontrado'); return await r.json(); } finally { clearTimeout(t); } };
+const poe = (id, v) => { if (v !== undefined && v !== null && String(v).trim() !== '') $('#' + id).value = String(v).trim(); };
+let cjUltimo = '';
+async function buscarCnpj(){
+  const d = dig($('#cnpj').value); if (TIPO !== 'cnpj' || !cnpjOk(d) || d === cjUltimo) return; cjUltimo = d;
+  const info = $('#cjInfo'); info.className = 'dica'; info.textContent = 'Buscando os dados da empresa na Receita…';
+  try {
+    const j = await pega('https://brasilapi.com.br/api/cnpj/v1/' + d);
+    poe('razao', j.razao_social); if (!$('#empresa').value.trim()) poe('empresa', j.nome_fantasia || j.razao_social);
+    poe('cep', String(j.cep || '').replace(/^(\d{5})(\d{3})$/, '$1-$2')); poe('logradouro', [j.descricao_tipo_de_logradouro, j.logradouro].filter(Boolean).join(' '));
+    poe('numero', j.numero); poe('bairro', j.bairro); poe('municipio', j.municipio); poe('uf', j.uf); poe('ibge', j.codigo_municipio_ibge);
+    if (!$('#fone').value.trim() && j.ddd_telefone_1) poe('fone', fmtFone(dig(j.ddd_telefone_1)));
+    if (j.opcao_pelo_simples === true) $('#regime').value = '1'; else if (j.opcao_pelo_simples === false) $('#regime').value = '3';
+    if (!$('#ibge').value && dig($('#cep').value).length === 8) await buscarCep(true);
+    info.textContent = '✓ Dados preenchidos pela Receita. Confira' + (emiteNota() ? ' e informe a inscrição estadual.' : '.');
+  } catch(e){ cjUltimo = ''; info.className = 'dica err'; info.textContent = 'Não foi possível buscar os dados na Receita agora. Preencha abaixo.'; }
+}
+async function buscarCep(quieto){
+  const c = dig($('#cep').value); if (c.length !== 8) return;
+  try { const j = await pega(`https://viacep.com.br/ws/${c}/json/`); if (j.erro) throw new Error('CEP não encontrado');
+    poe('logradouro', j.logradouro); poe('bairro', j.bairro); poe('municipio', j.localidade); poe('uf', j.uf); poe('ibge', j.ibge);
+  } catch(e){ if (!quieto) { const info = $('#cjInfo'); info.className = 'dica err'; info.textContent = 'CEP não encontrado: preencha o endereço à mão.'; } }
+}
 document.querySelectorAll('#ramo button').forEach(b => b.addEventListener('click', () => { RAMO = b.dataset.r; ajustar(); }));
 document.querySelectorAll('#tipo button').forEach(b => b.addEventListener('click', () => { TIPO_SERV = b.dataset.t; ajustar(); }));
 $('#servico').addEventListener('change', ajustar);
@@ -149,7 +195,9 @@ if (pedido) PLANO = pedido;
 ajustar();
 const fmtCnpj = d => d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{0,2}).*/, '$1.$2.$3/$4-$5');
 const fmtFone = d => d.length > 10 ? d.replace(/^(\d{2})(\d{5})(\d{0,4}).*/, '($1) $2-$3') : d.replace(/^(\d{2})(\d{4})(\d{0,4}).*/, '($1) $2-$3');
-$('#cnpj').addEventListener('blur', e => { const d = dig(e.target.value); if (d.length === 14) e.target.value = fmtCnpj(d); else if (d.length === 11) e.target.value = fmtCpf(d); });
+$('#cnpj').addEventListener('blur', e => { const d = dig(e.target.value); if (d.length === 14) e.target.value = fmtCnpj(d); else if (d.length === 11) e.target.value = fmtCpf(d); buscarCnpj(); });
+$('#cnpj').addEventListener('input', () => { if (dig($('#cnpj').value).length === 14) buscarCnpj(); });
+$('#cep').addEventListener('blur', e => { const d = dig(e.target.value); if (d.length === 8){ e.target.value = d.replace(/^(\d{5})(\d{3})$/, '$1-$2'); $('#ibge').value = ''; buscarCep(); } });
 $('#fone').addEventListener('blur', e => { const d = dig(e.target.value); if (d.length >= 10) e.target.value = fmtFone(d); });
 $('#ver').addEventListener('click', () => { const s = $('#senha'), v = s.type === 'password'; s.type = v ? 'text' : 'password'; $('#ver').textContent = v ? 'Esconder' : 'Mostrar'; });
 
@@ -170,22 +218,30 @@ $('#form').addEventListener('submit', async ev => {
   if (fone.length < 10) errs.push('Informe o WhatsApp com DDD.');
   if (TIPO === 'cpf' ? !cpfOk(cnpj) : !cnpjOk(cnpj)) errs.push(TIPO === 'cpf' ? 'CPF inválido. Confira os números.' : 'CNPJ inválido. Confira os números.');
   if (empresa.length < 2) errs.push(RAMO === 'servico' ? (['protocolos', 'nfse'].includes($('#servico').value) ? 'Informe o nome do escritório.' : 'Informe o nome da academia.') : 'Informe o nome da empresa.');
+  const emp = { razao:TIPO === 'cpf' ? nome.toUpperCase() : $('#razao').value.trim().toUpperCase(), fantasia:empresa, cep:dig($('#cep').value), logradouro:$('#logradouro').value.trim(),
+    numero:$('#numero').value.trim(), bairro:$('#bairro').value.trim(), municipio:$('#municipio').value.trim(), uf:$('#uf').value, cod_municipio:dig($('#ibge').value),
+    ...(emiteNota() ? { ie:dig($('#ie').value), regime:$('#regime').value } : {}) };
+  if (TIPO === 'cnpj' && emp.razao.length < 2) errs.push('Informe a razão social.');
+  if (emiteNota() && !emp.ie) errs.push('Informe a inscrição estadual.');
+  if (emp.cep.length !== 8) errs.push('Informe o CEP (8 números).');
+  if (!emp.logradouro || !emp.numero || !emp.bairro || !emp.municipio) errs.push('Complete o endereço: rua, número, bairro e cidade.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errs.push('E-mail inválido.');
   if (senha.length < 8) errs.push('A senha precisa ter pelo menos 8 caracteres.');
   if (errs.length) return msg(errs.join('<br>'));
   const bt = $('#enviar'); bt.disabled = true; bt.textContent = 'Criando sua conta…'; $('#msg').innerHTML = '';
+  if (emiteNota() && emp.cod_municipio.length !== 7){ await buscarCep(true); emp.cod_municipio = dig($('#ibge').value); } // código IBGE da cidade (vem pelo CEP)
   try {
     const sb = await supa();
     const { data, error } = await sb.auth.signUp({ email, password:senha, options:{ emailRedirectTo:SISTEMA + '/confirmado', // o link do e-mail abre a página "E-mail confirmado" (não entra direto no sistema)
      
-      data:{ nome, telefone:fone, empresa, ...(TIPO === 'cpf' ? { cpf:cnpj, tipo:'cpf' } : { cnpj }), plano:PLANO, origem:'site',
+      data:{ nome, telefone:fone, empresa, ...(TIPO === 'cpf' ? { cpf:cnpj, tipo:'cpf' } : { cnpj }), plano:PLANO, origem:'site', emp,
         ...(RAMO === 'servico' ? { modulo:'servico', servico:$('#servico').value } : RAMO === 'industria' ? { modulo:'industria', servico:'redes' } : { modulo:'comercio' }) } } });
     const jaExiste = (error && /already|registered|exists/i.test(error.message)) || (data && data.user && Array.isArray(data.user.identities) && !data.user.identities.length);
     if (jaExiste) throw new Error('Já existe uma conta com este e-mail. <a href="https://app.notaoneapp.com.br">Acesse o sistema</a> com a sua senha ou use "Esqueci a senha".');
     if (error) throw new Error(/password/i.test(error.message) ? 'Senha fraca: use pelo menos 8 caracteres, misturando letras e números.' : /email/i.test(error.message) ? 'E-mail inválido. Confira o endereço.' : esc(error.message));
     if (data.session){ location.href = SISTEMA; return; }
     $('#caixa').innerHTML = `<div class="feito"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#0E7A5A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M7 12.5l3.5 3.5L17 9"></path></svg>
-      <h2>Conta criada!</h2><p>Enviamos um link de confirmação para <b>${esc(email)}</b>.<br>Abra o e-mail e clique no link para confirmar. Depois é só entrar no sistema com seu e-mail e senha: os dados da sua empresa já vão estar preenchidos.</p>
+      <h2>Conta criada!</h2><p>Enviamos um link de confirmação para <b>${esc(email)}</b>.<br>Abra o e-mail e clique no link para confirmar. Depois é só entrar no sistema com seu e-mail e senha: a sua empresa já vai estar cadastrada.</p>
       <p class="peq">Não chegou? Olhe a caixa de spam ou fale no WhatsApp <a href="https://wa.me/5586981931921" target="_blank" rel="noopener">(86) 98193-1921</a> ou pelo e-mail <a href="mailto:contato@notaoneapp.com.br">contato@notaoneapp.com.br</a>.</p>
       <a class="bt2" href="https://app.notaoneapp.com.br">Acessar sistema</a></div>`;
   } catch(e){ msg(e.message || 'Não foi possível criar a conta. Tente de novo.'); bt.disabled = false; bt.textContent = 'Criar minha conta'; }

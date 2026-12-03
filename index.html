@@ -1476,12 +1476,40 @@ function cadSite(){
   const tipo = m.tipo === 'cpf' && dig(m.cpf).length === 11 ? 'cpf' : dig(m.cnpj).length === 14 ? 'cnpj' : null;
   return tipo ? { tipo, ramo:!!m.modulo, plano:m.plano || null } : null;
 }
+// empresa montada com os dados digitados no cadastro do site (user_metadata.emp); null se faltar algo obrigatório
+function empresaDoSite(){
+  const m = S.meuMeta || {}, x = m.emp, site = cadSite();
+  if (!site || !x || typeof x !== 'object') return null;
+  const ramo = (m.modulo === 'servico' || m.modulo === 'industria') && m.servico ? { modulo:m.modulo, servico:m.servico } : { modulo:'comercio' };
+  const base = { fantasia:String(x.fantasia || m.empresa || '').trim(), telefone:dig(m.telefone), logradouro:String(x.logradouro || '').trim(), numero:String(x.numero || '').trim(),
+    bairro:String(x.bairro || '').trim(), cep:dig(x.cep), municipio:String(x.municipio || '').trim(), uf:UFS.includes(x.uf) ? x.uf : 'PI', ...ramo };
+  if (!base.logradouro || !base.numero || !base.bairro || !base.municipio || base.cep.length !== 8) return null;
+  if (site.tipo === 'cpf'){
+    const o = { ...base, doc_tipo:'cpf', cpf:dig(m.cpf), cnpj:'', razao:String(x.razao || m.nome || '').trim().toUpperCase(),
+      regime:'1', ambiente:'homologacao', serie_nfce:'1', prox_nfce:1, serie_nfe:'1', prox_nfe:1, prox_venda:1 };
+    return o.razao && o.fantasia && cpfOk(o.cpf) ? o : null;
+  }
+  const o = { ...base, doc_tipo:'cnpj', cnpj:dig(m.cnpj), razao:String(x.razao || '').trim().toUpperCase(), ie:dig(x.ie), regime:['1','2','3'].includes(x.regime) ? x.regime : '1',
+    cod_municipio:dig(x.cod_municipio), ambiente:'homologacao', serie_nfce:'1', prox_nfce:1, serie_nfe:'1', prox_nfe:1, limite_cpf_nfce:10000 };
+  if (!o.razao || !cnpjOk(o.cnpj)) return null;
+  if (o.modulo !== 'servico' && (!o.ie || o.cod_municipio.length !== 7)) return null; // quem emite nota precisa de IE e código IBGE
+  return o;
+}
+async function criarEmpresaDoSite(){
+  if (S.criandoEmpSite) return; S.criandoEmpSite = true;
+  const o = empresaDoSite(), plano = (cadSite() || {}).plano; let salvo;
+  try { salvo = await put('empresas', o); }
+  catch(err){ S.criandoEmpSite = false; S.tab = 'empresa'; render(); formEmpresa(); toast(err.message); return; } // não deu: abre o cadastro preenchido para conferir
+  setEmp(salvo.id); toast('Sua empresa já está cadastrada. Bem-vindo ao NotaOne!');
+  if (plano) posSalvarPlano(salvo.id, plano);
+}
 // cadastro da empresa: CNPJ (emite nota fiscal) ou CPF (loja sem CNPJ: vende sem nota, com estoque, financeiro e relatórios)
 function formEmpresa(e, tipo){
   const meta = S.meuMeta || {}, site = !e && !S.empresas.length ? cadSite() : null, doSite = !e && !tipo && dig(meta.cnpj).length === 14;
   if (site) tipo = site.tipo;
   e = e || { uf:'PI', regime:'1', ambiente:'homologacao', serie_nfce:'1', prox_nfce:'1', serie_nfe:'1', prox_nfe:'1',
     cnpj:dig(meta.cnpj), cpf:dig(meta.cpf), razao:meta.tipo === 'cpf' ? (meta.nome || '') : '', fantasia:meta.empresa || '', telefone:meta.telefone || '',
+    ...(meta.emp && typeof meta.emp === 'object' ? Object.fromEntries(Object.entries(meta.emp).filter(([k, v]) => ['razao','fantasia','ie','regime','cep','logradouro','numero','bairro','municipio','uf','cod_municipio'].includes(k) && v)) : {}),
     ...((meta.modulo === 'servico' || meta.modulo === 'industria') && meta.servico ? { modulo:meta.modulo, servico:meta.servico } : {}) }; // ramo escolhido no cadastro do site
   tipo = tipo || (e.id ? (e.doc_tipo === 'cpf' ? 'cpf' : 'cnpj') : meta.tipo === 'cpf' ? 'cpf' : 'cnpj');
   S.empForm = { e, tipo, plano:(S.empForm || {}).plano, site };
@@ -1535,7 +1563,7 @@ function formEmpresa(e, tipo){
   <div id="errM"></div>
   <div class="actions">${e.id && !S.notas.length ? `<button class="btn bad" data-act="delEmp" data-id="${esc(e.id)}">Excluir</button>` : ''}<button class="btn pri" data-act="salvarEmp" data-id="${esc(e.id || '')}">Salvar dados da empresa</button></div>
   ${e.id && !serv ? `<div style="margin-top:18px">${cardAmbiente()}${cardCertificado()}</div>` : ''}`);
-  if (doSite) setTimeout(() => { const c = $('#eCnpj'); if (c) autoPreencher(c); }, 50); // busca razão social e endereço na Receita
+  if (doSite && !(meta.emp && meta.emp.logradouro)) setTimeout(() => { const c = $('#eCnpj'); if (c) autoPreencher(c); }, 50); // busca razão social e endereço na Receita
 }
 // ramo escolhido no cadastro da empresa: comércio ou serviço (com o tipo de serviço)
 // bloco "Plano" do cadastro da empresa: aparece na empresa nova ou quando o grupo de planos muda (CPF ↔ CNPJ, academia ↔ outros ramos)
@@ -3847,10 +3875,17 @@ async function aoMudarSessao(session){
   // administrador da plataforma lê todas as empresas (Painel NotaOne), mas o sistema dele continua mostrando só as suas
   if (S.adminPlat){ const { data:ms } = await SB.from('membros').select('empresa_id').eq('user_id', uidAtual); S.minhas = new Set((ms || []).map(x => x.empresa_id)); }
   startDb(); carregarNcm(); render(); renderBadge();
-  // cadastro feito pelo site: no primeiro acesso, abre o cadastro da empresa já com o CNPJ (a Receita preenche o resto)
-  if (S.meuMeta && (dig(S.meuMeta.cnpj).length === 14 || (S.meuMeta.tipo === 'cpf' && dig(S.meuMeta.cpf).length === 11))) setTimeout(() => {
-    if (S.meuId === uidAtual && S.logado && !S.adminPlat && !S.empresas.length && !$('#mbox').innerHTML.trim()){ S.tab = 'empresa'; render(); formEmpresa(); } // administrador não é levado ao cadastro
-  }, 2500);
+  // cadastro feito pelo site: no primeiro acesso a empresa é criada sozinha com os dados digitados lá (pedido do Lucas, 03/12/2026);
+  // faltando algum dado (cadastro antigo do site), abre o cadastro da empresa já preenchido
+  if (S.meuMeta && (dig(S.meuMeta.cnpj).length === 14 || (S.meuMeta.tipo === 'cpf' && dig(S.meuMeta.cpf).length === 11))){
+    const t0 = Date.now(), tentar = () => {
+      if (S.meuId !== uidAtual || !S.logado || S.adminPlat) return; // administrador não é levado ao cadastro
+      if (S.loadingDb && Date.now() - t0 < 15000) return setTimeout(tentar, 400); // espera a lista de empresas chegar
+      if (S.empresas.length || $('#mbox').innerHTML.trim()) return;
+      if (empresaDoSite()) criarEmpresaDoSite(); else { S.tab = 'empresa'; render(); formEmpresa(); }
+    };
+    setTimeout(tentar, 800);
+  }
 }
 async function carregarPapel(id){
   if (S.demo){ const f = !!S.demoComo; S.papel = f ? 'operador' : 'gerente'; S.isAdmin = !f; S.papelEmp = f ? 'operador' : 'dono'; S.meuId = S.demoComo || S.demoMeuId; return; } // modo de teste do Painel: dono da empresa de exemplo, ou "ver como" um funcionário
