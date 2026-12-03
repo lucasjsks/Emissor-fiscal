@@ -456,6 +456,37 @@ details.dsh-det summary{cursor:pointer;font-weight:600;color:#0A1630;padding:6px
 .mf-g{display:flex;align-items:flex-end;gap:6px;height:220px;padding-top:6px}.mf-g .c{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;height:100%}.mf-g .b{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:3px}.mf-g .b i{display:block;width:42%;max-width:18px;border-radius:5px 5px 0 0}.mf-g span{font-size:11px;color:#5a6478;margin-top:4px}.mf-g em{font-style:normal;font-size:10px;font-weight:700;white-space:nowrap}.mf-g em.p{color:#13804a}.mf-g em.n{color:#c2362f}
 .mf-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.mf-2>.card{margin:0 0 12px;min-width:0}@media(max-width:760px){.mf-2{grid-template-columns:1fr}.mf-g em{display:none}}
 .mf-metas{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}.mf-meta{border:1px solid #e3e7ef;border-radius:14px;padding:12px 14px}.mf-meta .t{display:flex;justify-content:space-between;gap:8px;align-items:center}.mf-meta .t b{font-family:'Space Grotesk',sans-serif;font-size:16px}.mf-meta .v{display:flex;align-items:baseline;gap:6px;margin:6px 0}.mf-meta .v b{font-family:'Space Grotesk',sans-serif;font-size:22px}.mf-meta .v em{margin-left:auto;font-style:normal;font-weight:700}.mf-meta .bar{position:relative;height:10px;border-radius:6px;background:#edf0f5}.mf-meta .bar i{display:block;height:100%;border-radius:6px}.mf-meta .bar s{position:absolute;top:-3px;width:2px;height:16px;background:#0A1630;opacity:.55}.mf-meta p{margin:8px 0}.mf-bts{display:flex;gap:6px;flex-wrap:wrap}.mf-bts .btn{flex:1 1 auto;width:auto;margin:0}
+/* entrada de nota de compra (XML) — compacta, com os dados da nota (pedido do Lucas, 03/12/2026) */
+#modal .box.largo{max-width:880px}
+.ci-cab{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 8px;background:#fff}
+.ci-cab .f1{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.ci-cab .f1 b{font-size:15px}
+.ci-cab .mt{font-size:12px;color:#5b6678}
+.ci-dados{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 12px;margin-top:8px;font-size:12.5px}
+.ci-dados small,.ci-tot small{display:block;font-size:10.5px;color:#7a8597;text-transform:uppercase;letter-spacing:.3px}
+.ci-dados .ch{grid-column:span 2;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;word-break:break-all}
+.ci-tot{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:0;margin-top:8px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.ci-tot>div{padding:5px 7px;border-right:1px solid var(--line);font-size:12.5px;white-space:nowrap}
+.ci-tot>div:last-child{border-right:0;background:#0A1630;color:#fff}.ci-tot>div:last-child small{color:#C6F432}
+.ci-dup{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.ci-dup span{font-size:11.5px;background:#F4F6FA;border:1px solid var(--line);border-radius:99px;padding:2px 8px}
+.ci-cab details{margin-top:6px;font-size:12px}.ci-cab details summary{cursor:pointer;color:#5b6678}
+.ci-modo{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}
+.ci-modo button{text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:7px 10px;cursor:pointer;font-size:13px;line-height:1.25}
+.ci-modo button span{display:block;font-size:11px;color:#7a8597;font-weight:400}
+.ci-modo button.on{border-color:#0A1630;background:#0A1630;color:#fff}.ci-modo button.on span{color:#C6F432}
+.ci-it{border:1px solid var(--line);border-radius:12px;padding:7px 10px;margin:0 0 6px}
+.ci-it .nm{font-weight:600;font-size:13.5px}
+.ci-it .row2{display:grid;grid-template-columns:1fr 92px 130px;gap:8px;align-items:end;margin-top:4px}
+.ci-it .row2.sem-p{grid-template-columns:1fr 92px}
+.ci-it .row2 label{margin:0 0 2px !important}
+.ci-lista{border:1px solid var(--line);border-radius:12px;overflow:auto}
+.ci-lista table{width:100%;border-collapse:collapse;font-size:12.5px}
+.ci-lista th{background:#F4F6FA;text-align:left;font-size:11px;color:#5b6678;padding:5px 8px;white-space:nowrap}
+.ci-lista td{padding:5px 8px;border-top:1px solid var(--line)}.ci-lista td.n{text-align:right;white-space:nowrap}
+@media(max-width:699px){.ci-dados{grid-template-columns:1fr 1fr}.ci-tot{grid-template-columns:repeat(4,minmax(0,1fr))}.ci-tot>div:nth-child(4n){border-right:0}.ci-tot>div:nth-child(-n+4){border-bottom:1px solid var(--line)}
+  .ci-tot>div{white-space:normal;font-size:11.5px;padding:4px 5px}
+  .ci-it .row2,.ci-it .row2.sem-p{grid-template-columns:1fr 1fr}.ci-it .row2>div:first-child{grid-column:1/-1}.ci-modo{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -1461,7 +1492,7 @@ function vEmpresa(){
 }
 
 /* ================== formulários (modal) ================== */
-function openModal(html){ $('#mbox').classList.remove('compacto'); $('#mbox').innerHTML = html; $('#modal').classList.add('on'); }
+function openModal(html){ $('#mbox').classList.remove('compacto', 'largo'); $('#mbox').innerHTML = html; $('#modal').classList.add('on'); }
 function closeModal(){ $('#modal').classList.remove('on'); $('#mbox').innerHTML = ''; if (S.tab === 'venda' && typeof ponteiroFino === 'function' && ponteiroFino()) setTimeout(() => { const b = $('#busca'); if (b) b.focus(); }, 30); }
 const fld = (id, label, v, extra = '') => `<div><label for="${id}">${label}</label><input id="${id}" value="${esc(v ?? '')}" ${extra}></div>`;
 const sel = (id, label, v, opts) => `<div><label for="${id}">${label}</label><select id="${id}">${opts.map(([c, t]) => `<option value="${esc(c)}" ${String(v) === String(c) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`;
@@ -4256,7 +4287,14 @@ function parseCompraXml(txt){
     totais:{ vBC:n(tot, 'vBC'), vICMS:n(tot, 'vICMS'), vBCST:n(tot, 'vBCST'), vST:n(tot, 'vST'), vProd:n(tot, 'vProd'), vFrete:n(tot, 'vFrete'), vSeg:n(tot, 'vSeg'),
       vDesc:n(tot, 'vDesc'), vIPI:n(tot, 'vIPI'), vOutro:n(tot, 'vOutro'), vNF:n(tot, 'vNF') },
     duplicatas:[...(cobr ? cobr.getElementsByTagName('dup') : [])].map(x => ({ n:g(x, 'nDup'), venc:g(x, 'dVenc'), valor:n(x, 'vDup') })),
-    obs:g(adic, 'infCpl'), itens };
+    obs:g(adic, 'infCpl'), fisco:g(adic, 'infAdFisco'), transp:transpDoXml(d), itens };
+}
+function transpDoXml(d){
+  const t = d.getElementsByTagName('transp')[0]; if (!t) return null;
+  const g = (el, n) => { const x = el && el.getElementsByTagName(n)[0]; return x ? x.textContent.trim() : ''; };
+  const tr = t.getElementsByTagName('transporta')[0], vols = [...t.getElementsByTagName('vol')];
+  const soma = k => vols.reduce((a, v) => a + (+g(v, k) || 0), 0);
+  return { mod:g(t, 'modFrete'), nome:g(tr, 'xNome'), doc:g(tr, 'CNPJ') || g(tr, 'CPF'), placa:g(t, 'placa'), qvol:soma('qVol'), esp:vols.length ? g(vols[0], 'esp') : '', peso:soma('pesoB') };
 }
 
 /* ---------- aba Compras ---------- */
@@ -4297,7 +4335,7 @@ function vNotasCompra(){
       <div class="fin-d"><b>${esc(r.emitente_nome || fmtDoc(r.emitente_doc))} <span style="font-weight:400;color:#7a8597;font-size:12px">nº ${+r.chave.slice(25, 34)}</span></b><span>${fmtDoc(r.emitente_doc)} · chegou da SEFAZ${pend && prazoRec(r) > 7 ? ` · <b style="color:var(--warn)">há ${prazoRec(r)} dias</b>` : ''}</span></div>
       <div class="fin-r"><b class="num">${brl(r.valor || 0)}</b>${pend ? '<span class="tag w">aguardando aceite</span>' : aceita ? '<span class="tag g">✓ aceita</span>' : '<span class="tag b">recusada</span>'}</div></div>`; };
   const linhaC = c => `<div class="fin-l nt-l ${c.status !== 'estornada' && !situacaoDev(c) ? 'cp-ok' : ''}" data-act="verCompra" data-id="${esc(c.id)}">${dt(String(c.data_emissao || ''))}
-      <div class="fin-d"><b>${esc(c.fornecedor_nome || 'Sem fornecedor')} <span style="font-weight:400;color:#7a8597;font-size:12px">nº ${esc(c.numero || '—')}${c.serie ? ' / ' + esc(c.serie) : ''}</span></b><span>${(c.itens || []).length} item(ns) · ${c.origem === 'xml' ? 'XML' : 'manual'}${c.tem_xml ? ' · XML guardado' : ''}</span></div>
+      <div class="fin-d"><b>${esc(c.fornecedor_nome || 'Sem fornecedor')} <span style="font-weight:400;color:#7a8597;font-size:12px">nº ${esc(c.numero || '—')}${c.serie ? ' / ' + esc(c.serie) : ''}</span></b><span>${(c.itens || []).length} item(ns) · ${c.origem === 'xml' ? 'XML' : 'manual'}${c.tem_xml ? ' · XML guardado' : ''}${c.sem_estoque ? ' · <b>sem estoque</b>' : ''}</span></div>
       <div class="fin-r"><b class="num">${brl(c.total_nota || 0)}</b>${tagC(c)}</div></div>`;
   return `${pode('produto') ? `<div class="actions" style="margin:0 0 12px"><label class="btn pri" style="flex:1">⤓ Importar XML (pode escolher vários)<input type="file" id="compraXml" accept=".xml" multiple hidden></label>
       <button class="btn" data-act="novaCompra">+ Lançar nota manualmente</button></div>` : ''}
@@ -4449,30 +4487,59 @@ function linhaEntrada(it){
   const un = it.produto_id === 'novo' ? (num(it.fator) > 1 ? 'UN' : it.uCom) : (S.produtos.find(p => p.id === it.produto_id) || {}).unidade || 'UN';
   return `Entra no estoque: <b>${qtdTxt(q)} ${esc(un)}</b> a <b>${brl(cu)}</b> cada`;
 }
+const FRETE_COMPRA = { '0':'por conta do fornecedor (CIF)', '1':'por conta do destinatário (FOB)', '2':'por conta de terceiros', '3':'próprio do fornecedor', '4':'próprio do destinatário', '9':'sem frete' };
+// cabeçalho da entrada: fornecedor, dados da nota, totais, parcelas, transporte e observações (pedido do Lucas: mais informações da nota)
+function cabNotaCompraHtml(x){
+  const f = x.fornecedor, t = x.totais, tr = x.transp;
+  const cel = (l, v, sempre) => (v || sempre) ? `<div><small>${l}</small>${brl(v || 0)}</div>` : '';
+  return `<div class="ci-cab">
+    <div class="f1"><b>${esc(f.fantasia || f.nome)}</b><span class="mt">${fmtDoc(f.cnpj)}${f.ie ? ' · IE ' + esc(f.ie) : ''}${f.municipio ? ' · ' + esc(f.municipio) + '/' + esc(f.uf) : ''}</span></div>
+    ${f.fantasia && f.nome && f.fantasia !== f.nome ? `<div class="mt">${esc(f.nome)}</div>` : ''}
+    <div class="ci-dados">
+      <div><small>${x.modelo === '65' ? 'NFC-e' : 'NF-e'} nº / série</small><b>${esc(x.numero)}</b> / ${esc(x.serie)}</div>
+      <div><small>Emissão</small>${dataBR(x.data_emissao)}</div>
+      <div style="grid-column:span 2"><small>Natureza da operação</small>${esc(x.natureza || '—')}</div>
+      ${x.chave ? `<div class="ch"><small>Chave de acesso</small>${fmtChave(x.chave)}</div>` : ''}
+      <div><small>Itens</small>${x.itens.length} produto(s)</div>
+      <div><small>Pagamento</small>${x.duplicatas.length ? x.duplicatas.length + ' parcela(s)' : 'à vista'}</div>
+      ${tr ? `<div style="grid-column:span 2"><small>Frete</small>${esc(FRETE_COMPRA[tr.mod] || '—')}${tr.nome ? ' · ' + esc(tr.nome) : ''}${tr.placa ? ' · placa ' + esc(tr.placa) : ''}</div>
+        ${tr.qvol || tr.peso ? `<div style="grid-column:span 2"><small>Volumes</small>${tr.qvol ? qtdTxt(tr.qvol) + ' ' + esc((tr.esp || 'vol.').toLowerCase()) : ''}${tr.peso ? (tr.qvol ? ' · ' : '') + qtdTxt(tr.peso) + ' kg' : ''}</div>` : ''}` : ''}
+    </div>
+    <div class="ci-tot">${cel('Produtos', t.vProd, 1)}${cel('Desconto', t.vDesc, 1)}${cel('Frete', t.vFrete, 1)}${cel('Seg./outras', r2((t.vSeg || 0) + (t.vOutro || 0)), 1)}${cel('IPI', t.vIPI, 1)}${cel('ICMS', t.vICMS, 1)}${cel('ICMS-ST', t.vST, 1)}<div><small>Total da nota</small><b>${brl(t.vNF)}</b></div></div>
+    ${x.duplicatas.length ? `<div class="ci-dup">${x.duplicatas.map((d, k) => `<span>${esc(d.n || k + 1)} · ${dataBR(d.venc)} · <b>${brl(d.valor)}</b></span>`).join('')}</div>` : ''}
+    ${x.obs || x.fisco ? `<details><summary>Informações complementares</summary>${esc(x.obs || '')}${x.fisco ? `<br><i>Fisco:</i> ${esc(x.fisco)}` : ''}</details>` : ''}
+  </div>`;
+}
 function renderCompraImport(){
   const x = S.compraImport, prods = [...S.produtos].sort((a, b) => (a.descricao || '').localeCompare(b.descricao || ''));
-  const novos = x.itens.filter(i => i.produto_id === 'novo').length, pos = S.filaTotal > 1 ? ` (${S.filaTotal - S.filaXml.length} de ${S.filaTotal})` : '';
-  openModal(`${mhead('Entrada de nota de compra' + pos)}
-  <div class="card" style="margin:0 0 10px"><b>${esc(x.fornecedor.fantasia || x.fornecedor.nome)}</b> <span class="small">${fmtDoc(x.fornecedor.cnpj)}</span><br>
-    <span class="small">NF-e nº ${esc(x.numero)} série ${esc(x.serie)} · emissão ${dataBR(x.data_emissao)} · ${esc(x.natureza)}</span><br>
-    <span class="small">Produtos ${brl(x.totais.vProd)}${x.totais.vIPI ? ' · IPI ' + brl(x.totais.vIPI) : ''}${x.totais.vST ? ' · ICMS-ST ' + brl(x.totais.vST) : ''}${x.totais.vFrete ? ' · frete ' + brl(x.totais.vFrete) : ''}${x.totais.vDesc ? ' · desconto ' + brl(x.totais.vDesc) : ''} · <b>total ${brl(x.totais.vNF)}</b>${x.duplicatas.length ? ' · ' + x.duplicatas.length + ' parcela(s)' : ''}</span></div>
-  ${x.erros.length ? `<div class="msg err">${x.erros.join('<br>')}</div>` : ''}
-  <p class="small">Confira o produto de cada item. Os reconhecidos vêm marcados; para os demais, escolha um produto que você já tem ou deixe "cadastrar como novo". O sistema lembra a escolha nas próximas compras deste fornecedor. O custo inclui IPI, ST, frete e outras despesas, menos descontos.</p>
-  ${x.itens.map((it, i) => `<div class="card" style="margin:0 0 8px;padding:10px">
-    <div class="t" style="font-weight:600">${esc(it.xProd)}</div>
-    <div class="small">cód. ${esc(it.cProd)} · NCM ${fmtNcm(it.ncm)} · CFOP ${esc(it.cfop)} · ${qtdTxt(it.qCom)} ${esc(it.uCom)} × ${brl(it.vUnCom)} · custo total ${brl(it.custoTotal)}${it.como ? ` · <span style="color:var(--ok)">✓ reconhecido pelo ${it.como}</span>` : ''}</div>
-    <label>Produto no meu cadastro</label>
-    <select data-ci="${i}"><option value="novo" ${it.produto_id === 'novo' ? 'selected' : ''}>➕ Cadastrar como produto novo</option>${prods.map(p => `<option value="${esc(p.id)}" ${p.id === it.produto_id ? 'selected' : ''}>${esc(p.descricao)}</option>`).join('')}</select>
-    <div class="row" style="align-items:flex-end">
-      <div><label>Conversão: 1 ${esc(it.uCom)} =</label><input data-cf="${i}" inputmode="decimal" value="${v2(it.fator)}"></div>
-      ${it.produto_id === 'novo' ? `<div><label>Preço de venda (R$)</label><input data-cp="${i}" data-rs inputmode="decimal" placeholder="obrigatório para vender" value="${esc(it.preco)}"></div>` : ''}
+  const soNota = x.modo === 'nota', novos = soNota ? 0 : x.itens.filter(i => i.produto_id === 'novo').length, pos = S.filaTotal > 1 ? ` (${S.filaTotal - S.filaXml.length} de ${S.filaTotal})` : '';
+  const itensEstoque = () => x.itens.map((it, i) => `<div class="ci-it">
+    <div class="nm">${esc(it.xProd)}</div>
+    <div class="small">cód. ${esc(it.cProd)} · NCM ${fmtNcm(it.ncm)} · CFOP ${esc(it.cfop)} · ${qtdTxt(it.qCom)} ${esc(it.uCom)} × ${brl(it.vUnCom)} · custo total <b>${brl(it.custoTotal)}</b>${it.como ? ` · <span style="color:var(--ok)">✓ reconhecido pelo ${it.como}</span>` : ''}</div>
+    <div class="row2 ${it.produto_id === 'novo' ? '' : 'sem-p'}">
+      <div><label>Produto no meu cadastro</label><select data-ci="${i}"><option value="novo" ${it.produto_id === 'novo' ? 'selected' : ''}>➕ Cadastrar como produto novo</option>${prods.map(p => `<option value="${esc(p.id)}" ${p.id === it.produto_id ? 'selected' : ''}>${esc(p.descricao)}</option>`).join('')}</select></div>
+      <div><label>1 ${esc(it.uCom)} =</label><input data-cf="${i}" inputmode="decimal" value="${v2(it.fator)}" title="Conversão: quantas unidades do seu cadastro vêm em 1 ${esc(it.uCom)} do fornecedor"></div>
+      ${it.produto_id === 'novo' ? `<div><label>Preço de venda</label><input data-cp="${i}" data-rs inputmode="decimal" placeholder="R$ 0,00" value="${esc(it.preco)}"></div>` : ''}
     </div>
-    <div class="small" id="cix-${i}" style="margin-top:6px">${linhaEntrada(it)}</div></div>`).join('')}
-  ${novos ? `${S.perfis.length ? sel('ciPerf', `Perfil de tributação para os ${novos} produto(s) novo(s)`, S.ciPerf || '', [['','— padrão do regime —'], ...S.perfis.map(f => [f.id, f.nome])]) : ''}
-    <p class="small">Produtos novos entram com NCM, CEST e código de barras da nota. Confira a tributação deles depois na aba Produtos.</p>` : ''}
+    <div class="small" id="cix-${i}">${linhaEntrada(it)}</div></div>`).join('');
+  const itensNota = () => `<div class="ci-lista"><table><tr><th>Cód.</th><th>Descrição</th><th>NCM</th><th>CFOP</th><th class="n">Qtd</th><th class="n">V. unit.</th><th class="n">Total</th></tr>
+    ${x.itens.map(it => `<tr><td>${esc(it.cProd)}</td><td>${esc(it.xProd)}</td><td>${fmtNcm(it.ncm)}</td><td>${esc(it.cfop)}</td><td class="n">${qtdTxt(it.qCom)} ${esc(it.uCom)}</td><td class="n">${brl(it.vUnCom)}</td><td class="n">${brl(it.vProd)}</td></tr>`).join('')}</table></div>`;
+  openModal(`${mhead('Entrada de nota de compra' + pos)}
+  ${cabNotaCompraHtml(x)}
+  ${x.erros.length ? `<div class="msg err">${x.erros.join('<br>')}</div>` : ''}
+  <div class="ci-modo">
+    <button class="${soNota ? '' : 'on'}" data-act="ciModo" data-id="estoque">📦 Dar entrada no estoque<span>Os produtos entram no estoque com o custo da nota.</span></button>
+    <button class="${soNota ? 'on' : ''}" data-act="ciModo" data-id="nota">📄 Só lançar a nota<span>Registra a nota e as parcelas, sem mexer no estoque.</span></button>
+  </div>
+  ${soNota ? `<p class="small">A nota fica registrada em Compras (com as parcelas no Financeiro e o XML guardado), mas <b>nenhum produto entra no estoque</b>. Use para material de uso e consumo, bens do ativo, serviços ou mercadoria que você não controla no estoque.</p>${itensNota()}`
+    : `<p class="small">Confira o produto de cada item. Os reconhecidos vêm marcados; para os demais, escolha um produto que você já tem ou deixe "cadastrar como novo". O sistema lembra a escolha nas próximas compras deste fornecedor. O custo inclui IPI, ST, frete e outras despesas, menos descontos.</p>
+    ${itensEstoque()}
+    ${novos ? `${S.perfis.length ? sel('ciPerf', `Perfil de tributação para os ${novos} produto(s) novo(s)`, S.ciPerf || '', [['','— padrão do regime —'], ...S.perfis.map(f => [f.id, f.nome])]) : ''}
+      <p class="small">Produtos novos entram com NCM, CEST e código de barras da nota. Confira a tributação deles depois na aba Produtos.</p>` : ''}`}
   <div id="errM"></div>
   <div class="actions"><button class="btn" data-act="cancelarFila">Cancelar${S.filaXml && S.filaXml.length ? ' todas' : ''}</button>${S.filaXml && S.filaXml.length ? '<button class="btn" data-act="pularXml">Pular esta nota</button>' : ''}
-    <button class="btn pri" data-act="lancarCompraXml" ${x.erros.length ? 'disabled' : ''}>Dar entrada no estoque</button></div>`);
+    <button class="btn pri" data-act="lancarCompraXml" ${x.erros.length ? 'disabled' : ''}>${soNota ? 'Lançar só a nota' : 'Dar entrada no estoque'}</button></div>`);
+  $('#mbox').classList.add('compacto', 'largo');
 }
 async function garantirFornecedor(f){
   const c = dig(f.cnpj); if (!c) return null;
@@ -4503,22 +4570,24 @@ async function gravarCompra(compra, novos, xmlTexto){
   return cid;
 }
 async function lancarCompraXml(btn){
-  const x = S.compraImport, errs = [];
-  x.itens.forEach(it => { if (!(num(it.fator) > 0)) errs.push(`Conversão inválida em ${esc(it.xProd)}.`); });
+  const x = S.compraImport, errs = [], soNota = x.modo === 'nota';
+  if (!soNota) x.itens.forEach(it => { if (!(num(it.fator) > 0)) errs.push(`Conversão inválida em ${esc(it.xProd)}.`); });
   if (errs.length) return $('#errM').innerHTML = `<div class="msg err">${errs.join('<br>')}</div>`;
   btn.disabled = true; $('#errM').innerHTML = '<div class="msg info">Lançando…</div>';
   try {
     const fornecedor_id = await garantirFornecedor(x.fornecedor);
-    const itens = x.itens.map(it => ({ ...it, vinc_chave:chaveVinc(x.fornecedor.cnpj, it.cProd) }));
-    const novos = itens.filter(it => it.produto_id === 'novo');
+    // só a nota: os itens ficam registrados sem produto do cadastro (nada entra no estoque nem vira vínculo)
+    const itens = soNota ? x.itens.map(it => ({ ...it, produto_id:'', fator:1, como:'', preco:'' })) : x.itens.map(it => ({ ...it, vinc_chave:chaveVinc(x.fornecedor.cnpj, it.cProd) }));
+    const novos = soNota ? [] : itens.filter(it => it.produto_id === 'novo');
     const compra = { origem:'xml', modelo:x.modelo, chave:x.chave, numero:x.numero, serie:x.serie, natureza:x.natureza, data_emissao:x.data_emissao, data_entrada:hoje(),
       fornecedor_id, fornecedor_cnpj:dig(x.fornecedor.cnpj), fornecedor_nome:(x.fornecedor.fantasia || x.fornecedor.nome || '').toUpperCase(), fornecedor:x.fornecedor,
       destinatario:x.destinatario, totais:x.totais, total_produtos:x.totais.vProd, total_nota:x.totais.vNF, duplicatas:x.duplicatas,
-      pagamento:x.duplicatas.length ? 'prazo' : 'avista', obs:x.obs, arquivo:x.arquivo, itens };
+      pagamento:x.duplicatas.length ? 'prazo' : 'avista', obs:x.obs, arquivo:x.arquivo, transp:x.transp || null, itens };
+    if (soNota) compra.sem_estoque = true;
     await gravarCompra(compra, novos, x.xmlTexto);
     const semPreco = novos.filter(i => !(numIn(i.preco) > 0)).length;
     S.filaFeitas = (S.filaFeitas || 0) + 1; closeModal();
-    toast(`Nota ${x.numero} lançada: ${itens.length} item(ns) no estoque.${semPreco ? ' Defina o preço dos produtos novos.' : ''}`);
+    toast(soNota ? `Nota ${x.numero} lançada (sem entrada no estoque).` : `Nota ${x.numero} lançada: ${itens.length} item(ns) no estoque.${semPreco ? ' Defina o preço dos produtos novos.' : ''}`);
     if (x.chave && S.recebidas.some(r => r.chave === x.chave)) confirmarRecebidaLancada(x.chave);
     proximoXml();
   } catch(err){ btn.disabled = false; $('#errM').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
@@ -4650,8 +4719,8 @@ function danfeCompraHtml(c){
   ${(c.itens || []).map(i => `<tr><td>${esc(i.cProd || '')}</td><td>${esc(i.xProd || nomeProd(i.produto_id))}</td><td>${esc(i.ncm || '')}</td><td>${esc(i.cst || '')}</td><td>${esc(i.cfop || '')}</td><td>${esc(i.uCom || '')}</td>
     <td>${qtdTxt(i.qCom)}</td><td>${brl(i.vUnCom)}</td><td>${brl(i.vProd)}</td><td>${brl(i.vBC)}</td><td>${brl(i.vICMS)}</td><td>${v2(i.pICMS || 0)}</td><td>${brl(i.vIPI)}</td></tr>`).join('')}</table></div>
   ${c.obs ? `<div class="bx"><div class="lb">Informações complementares</div>${esc(c.obs)}</div>` : ''}
-  <div class="bx" style="overflow-x:auto"><div class="lb">Entrada no estoque (controle interno)</div><table><tr><th>Item da nota</th><th>Produto no cadastro</th><th>Conversão</th><th>Qtd. no estoque</th><th>Custo unit.</th></tr>
-  ${(c.itens || []).map(i => `<tr><td>${esc(i.xProd || '')}</td><td>${esc(nomeProd(i.produto_id))}</td><td>${num(i.fator) !== 1 ? '1 ' + esc(i.uCom) + ' = ' + qtdTxt(i.fator) : '—'}</td><td>${qtdTxt(i.qtd_estoque)}</td><td>${brl(i.custo_unit)}</td></tr>`).join('')}</table></div>
+  ${c.sem_estoque ? '<div class="bx"><div class="lb">Entrada no estoque (controle interno)</div>Nota lançada <b>sem entrada no estoque</b> (só a nota).</div>' : `<div class="bx" style="overflow-x:auto"><div class="lb">Entrada no estoque (controle interno)</div><table><tr><th>Item da nota</th><th>Produto no cadastro</th><th>Conversão</th><th>Qtd. no estoque</th><th>Custo unit.</th></tr>
+  ${(c.itens || []).map(i => `<tr><td>${esc(i.xProd || '')}</td><td>${esc(nomeProd(i.produto_id))}</td><td>${num(i.fator) !== 1 ? '1 ' + esc(i.uCom) + ' = ' + qtdTxt(i.fator) : '—'}</td><td>${qtdTxt(i.qtd_estoque)}</td><td>${brl(i.custo_unit)}</td></tr>`).join('')}</table></div>`}
   <div class="small" style="margin-top:6px">Documento auxiliar gerado pelo NotaOne${c.origem === 'xml' ? ' a partir do XML da nota' : ' a partir do lançamento manual'} · lançada em ${fmtData(c.lancado_em)}.</div></div>`;
 }
 const fornDaCompra = c => S.fornecedores.find(f => f.id === c.fornecedor_id) || S.fornecedores.find(f => f.cnpj && f.cnpj === dig(c.fornecedor_cnpj || ''));
@@ -4663,14 +4732,15 @@ function verCompra(id){
   <div class="actions" style="margin-top:0">
     <button class="btn pri" data-act="imprimirCompra" data-id="${esc(id)}">📄 Gerar PDF (DANFE)</button>
     ${c.tem_xml ? `<button class="btn" data-act="baixarXmlCompra" data-id="${esc(id)}">⤓ Baixar XML</button>` : ''}
-    ${ativa && ger && situacaoDev(c) !== 'total' ? `<button class="btn" data-act="devCompra" data-id="${esc(id)}">↩ Devolver ao fornecedor</button>` : ''}
+    ${ativa && ger && !c.sem_estoque && situacaoDev(c) !== 'total' ? `<button class="btn" data-act="devCompra" data-id="${esc(id)}">↩ Devolver ao fornecedor</button>` : ''}
     ${ger && fornDaCompra(c) ? `<button class="btn" data-act="editFornecedor" data-id="${esc(fornDaCompra(c).id)}">Dados do fornecedor</button>` : ''}
-    ${ativa && ger && !devsDaCompra(id).length ? `<button class="btn" data-act="corrigirCompra" data-id="${esc(id)}">Corrigir</button>` : ''}
+    ${ativa && ger && !c.sem_estoque && !devsDaCompra(id).length ? `<button class="btn" data-act="corrigirCompra" data-id="${esc(id)}">Corrigir</button>` : ''}
   </div>
   ${devsDaCompra(id).length ? `<div class="card" style="margin:10px 0"><b>Devoluções desta compra</b>${devsDaCompra(id).map(n => `<div class="it" data-act="verNota" data-id="${esc(n.id)}" style="cursor:pointer;display:flex;gap:8px;padding:8px 0"><div style="flex:1">NF-e nº ${n.numero} · ${fmtData(n.data)}</div>${tagStatus(n)} <b class="num">${brl(n.total)}</b></div>`).join('')}</div>` : ''}
   <p class="small">O PDF sai no modelo oficial do DANFE. Na janela que abrir, escolha <b>Salvar como PDF</b> no destino (ou a impressora, para imprimir).</p>
   ${danfeCompraHtml(c)}
-  ${ativa && ger ? `<h3>Estornar</h3><p class="small">Desfaz a entrada no estoque (por exemplo, nota lançada por engano ou devolvida inteira).</p>
+  ${c.sem_estoque ? '<div class="msg info" style="margin-top:8px">Esta nota foi lançada <b>sem entrada no estoque</b>. Para dar entrada nos produtos, estorne e importe o XML de novo escolhendo "Dar entrada no estoque".</div>' : ''}
+  ${ativa && ger ? `<h3>Estornar</h3><p class="small">${c.sem_estoque ? 'Desfaz o lançamento desta nota (as parcelas saem do Financeiro).' : 'Desfaz a entrada no estoque (por exemplo, nota lançada por engano ou devolvida inteira).'}</p>
     <input id="motEst" placeholder="Motivo do estorno"><div id="errM"></div>
     <div class="actions"><button class="btn bad" data-act="confEstornar" data-id="${esc(c.id)}">Estornar compra</button></div>` : '<div id="errM"></div>'}`);
 }
@@ -4684,7 +4754,7 @@ async function confEstornar(id, motivoFixo){
   if (m.length < 5){ $('#errM').innerHTML = '<div class="msg err">Escreva o motivo do estorno.</div>'; return false; }
   const { error } = await SB.rpc('estornar_compra', { e:S.empId, cid:id, motivo:m });
   if (error){ $('#errM').innerHTML = `<div class="msg err">${esc(error.message)}</div>`; return false; }
-  if (!motivoFixo){ closeModal(); toast('Compra estornada: os itens saíram do estoque.'); }
+  if (!motivoFixo){ const c = S.compras.find(x => x.id === id); closeModal(); toast(c && c.sem_estoque ? 'Lançamento da nota estornado.' : 'Compra estornada: os itens saíram do estoque.'); }
   return true;
 }
 function formCorrigir(id){
@@ -5183,6 +5253,7 @@ async function acoesEstoque(a, t, id){
     case 'recManif': await recManif(id, t.dataset.t, t); return true;
     case 'recDanfe': await recDanfe(id, t); return true;
     case 'recXml': await recXml(id, t); return true;
+    case 'ciModo': if (S.compraImport){ S.compraImport.modo = id === 'nota' ? 'nota' : 'estoque'; renderCompraImport(); } return true;
     case 'cancelarFila': S.filaXml = []; S.compraImport = null; closeModal(); return true;
     case 'novaCompra': novaCompra(); return true;
     case 'devCompra': formDevCompra(id); return true;

@@ -38,6 +38,12 @@ select public.ajustar_estoque(:'e','P1',30,'inventário') as ajustado;
 select public.estornar_compra(:'e', :'c1', 'erro de lançamento');
 select public.estornar_compra(:'e', :'c1', 'de novo'); -- falha
 select data->>'estoque' final_6 from docs where path='empresas/'||:'e'||'/produtos/P1';
+-- só lançar a nota (sem estoque): grava a compra, não mexe no saldo nem cria vínculo; estorno também não mexe
+select public.lancar_compra(:'e', '{"chave":"9991","numero":"20","sem_estoque":true,"fornecedor_cnpj":"11444777000161","itens":[{"xProd":"PNEU","cProd":"Z9","qCom":4,"vinc_chave":"11444777000161_Z9"}]}') as c9 \gset
+select data->>'estoque' sem_estoque_continua_6, (select count(*) from docs where path='empresas/'||:'e'||'/vinculos/11444777000161_Z9') vinculo_0 from docs where path='empresas/'||:'e'||'/produtos/P1';
+select data->>'status' status_lancada from docs where path='empresas/'||:'e'||'/compras/'||:'c9';
+select public.estornar_compra(:'e', :'c9', 'teste sem estoque');
+select data->>'estoque' estorno_sem_estoque_continua_6 from docs where path='empresas/'||:'e'||'/produtos/P1';
 select data->>'tipo' tipo, data->>'qtd' qtd, data->>'saldo' saldo from docs where col='empresas/'||:'e'||'/movimentos' order by atualizado_em, data->>'em';
 delete from docs where path='empresas/'||:'e'; -- tem nota: nao apaga
 select count(*) empresa_continua from docs where path='empresas/'||:'e';

@@ -743,6 +743,8 @@ create or replace function public.lancar_compra(e text, compra jsonb) returns te
 language plpgsql security definer set search_path = public as $$
 declare cid text := gen_random_uuid()::text; it jsonb; pid text; q numeric; cu numeric; p jsonb; est numeric; cm numeric;
         caminho text; chave text := nullif(compra->>'chave', ''); vk text;
+        -- "Só lançar a nota" (pedido do Lucas, 03/12/2026): grava a compra (financeiro, relatórios, XML) sem mexer no estoque
+        sem_est boolean := coalesce((compra->>'sem_estoque')::boolean, false);
 begin
   if coalesce(public.meu_papel(e), '') not in ('dono','gerente') then raise exception 'Só gerente ou dono pode lançar compras.'; end if;
   if jsonb_array_length(coalesce(compra->'itens', '[]'::jsonb)) = 0 then raise exception 'A compra não tem itens.'; end if;
@@ -752,6 +754,7 @@ begin
   end if;
   perform set_config('app.estoque', '1', true);
   for it in select value from jsonb_array_elements(compra->'itens') loop
+    exit when sem_est;
     pid := nullif(it->>'produto_id', ''); q := (it->>'qtd_estoque')::numeric; cu := coalesce((it->>'custo_unit')::numeric, 0);
     if pid is null then raise exception 'Item sem produto vinculado: %', it->>'xProd'; end if;
     if q is null or q <= 0 then raise exception 'Quantidade inválida em: %', it->>'xProd'; end if;
@@ -789,6 +792,7 @@ begin
   if c is null then raise exception 'Compra não encontrada.'; end if;
   if c->>'status' = 'estornada' then raise exception 'Esta compra já foi estornada.'; end if;
   for it in select value from jsonb_array_elements(c->'itens') loop
+    exit when coalesce((c->>'sem_estoque')::boolean, false); -- lançada sem estoque: nada para tirar
     perform public._mover(e, it->>'produto_id', -((it->>'qtd_estoque')::numeric), 'estorno_compra', cid, c->>'numero', null, auth.uid());
   end loop;
   update public.docs set data = data || jsonb_build_object('status', 'estornada', 'estornado_em', public._agora(),
