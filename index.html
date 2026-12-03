@@ -4374,25 +4374,48 @@ async function autoRecebidas(){
   try { await recBuscar(null, true); } finally { recAutoRodando = false; }
 }
 setInterval(autoRecebidas, 60e3);
+// nota trazida pelo buscador automático (MD-e): mesmo cabeçalho completo da entrada por XML e as duas opções
+// "Aceitar e dar entrada no estoque" / "Aceitar e só lançar a nota" (pedido do Lucas, 03/12/2026)
+function itensNotaTabela(itens){
+  return `<div class="ci-lista"><table><tr><th>Cód.</th><th>Descrição</th><th>NCM</th><th>CFOP</th><th class="n">Qtd</th><th class="n">V. unit.</th><th class="n">Total</th></tr>
+    ${itens.map(it => `<tr><td>${esc(it.cProd)}</td><td>${esc(it.xProd)}</td><td>${fmtNcm(it.ncm)}</td><td>${esc(it.cfop)}</td><td class="n">${qtdTxt(it.qCom)} ${esc(it.uCom)}</td><td class="n">${brl(it.vUnCom)}</td><td class="n">${brl(it.vProd)}</td></tr>`).join('')}</table></div>`;
+}
 function verRecebida(chave){
   const r = S.recebidas.find(x => x.chave === chave); if (!r) return;
   const c = compraDaChave(chave), [ml] = MANIF[r.manifestacao] || MANIF.nulo, aberta = r.situacao !== 'cancelada', resp = ['confirmacao','desconhecimento','nao_realizada'].includes(r.manifestacao);
+  const podeAceitar = aberta && !c && !['desconhecimento','nao_realizada'].includes(r.manifestacao);
+  const temXml = r.completa || (r.manifestacao || 'nulo') !== 'nulo'; // com a ciência dada, a nota completa já pode ser lida sem responder nada à SEFAZ
+  const cache = (S.recXml || {})[chave];
   openModal(`${mhead('Nota recebida')}
-  <div class="card" style="margin:0 0 10px"><b>${esc(r.emitente_nome)}</b> <span class="small">${fmtDoc(r.emitente_doc)}</span><br>
-    <span class="small">Emitida em ${dataBR(r.data_emissao)} · valor <b>${brl(r.valor)}</b><br>Chave ${fmtChave(r.chave)}</span><br>
-    <span class="small">Situação na SEFAZ: <b>${r.situacao === 'cancelada' ? 'cancelada pelo fornecedor' : esc(r.situacao)}</b> · sua resposta: <b>${ml}</b>${r.manifestado_em ? ' em ' + fmtData(r.manifestado_em) : ''}${r.ciencia_auto && r.manifestacao === 'ciencia' ? ' (dada pelo sistema)' : ''}</span></div>
-  ${c ? `<div class="msg ok">Esta nota já deu entrada no estoque (compra nº ${esc(c.numero)}).</div><div class="actions" style="margin-top:0"><button class="btn" data-act="verCompra" data-id="${esc(c.id)}">Ver a compra</button></div>` : ''}
+  <div id="recDet">${cache ? cabNotaCompraHtml(cache) : `<div class="ci-cab"><div class="f1"><b>${esc(r.emitente_nome)}</b><span class="mt">${fmtDoc(r.emitente_doc)}</span></div>
+    <div class="ci-dados"><div><small>NF-e nº</small><b>${+r.chave.slice(25, 34)}</b></div><div><small>Emissão</small>${dataBR(r.data_emissao)}</div><div><small>Valor</small><b>${brl(r.valor)}</b></div><div></div>
+      <div class="ch"><small>Chave de acesso</small>${fmtChave(r.chave)}</div></div>
+    ${temXml ? '<div class="small" style="margin-top:6px">Carregando os dados completos da nota…</div>' : '<div class="small" style="margin-top:6px">Os dados completos (produtos, parcelas, frete) aparecem depois da ciência, que é dada ao aceitar.</div>'}</div>`}</div>
+  <div class="mt" style="font-size:12px;margin:0 0 6px">Situação na SEFAZ: <b>${r.situacao === 'cancelada' ? 'cancelada pelo fornecedor' : esc(r.situacao)}</b> · sua resposta: <b>${ml}</b>${r.manifestado_em ? ' em ' + fmtData(r.manifestado_em) : ''}${r.ciencia_auto && r.manifestacao === 'ciencia' ? ' (dada pelo sistema)' : ''}</div>
+  ${c ? `<div class="msg ok">Esta nota já foi lançada (compra nº ${esc(c.numero)}${c.sem_estoque ? ', sem estoque' : ''}).</div><div class="actions" style="margin-top:0"><button class="btn" data-act="verCompra" data-id="${esc(c.id)}">Ver a compra</button></div>` : ''}
   ${!aberta ? '<div class="msg warn">O fornecedor cancelou esta nota. Não há o que fazer com ela.</div>' : ''}
-  ${aberta && !c && !['desconhecimento','nao_realizada'].includes(r.manifestacao) ? `<h3>Aceitar</h3>
-    <button class="btn pri block" data-act="recAceitar" data-id="${esc(chave)}">✓ Aceitar e dar entrada no estoque</button>
-    <p class="small">O sistema avisa a SEFAZ (ciência), baixa a nota completa e abre a conferência dos itens. Ao lançar, a operação é confirmada na SEFAZ.</p>
-    ${r.manifestacao !== 'confirmacao' ? `<button class="btn block" data-act="recRecusar" data-t="confirmacao" data-id="${esc(chave)}">Confirmar sem dar entrada no estoque</button>
-    <p class="small">Para compras de uso e consumo (material de limpeza, escritório) que não vão para o estoque.</p>` : ''}` : ''}
-  ${aberta && !resp ? `<h3>Recusar</h3>
-    <button class="btn bad block" data-act="recRecusar" data-t="nao_realizada" data-id="${esc(chave)}">A compra não aconteceu (devolvi ou recusei a mercadoria)</button>
-    <button class="btn bad block" data-act="recRecusar" data-t="desconhecimento" data-id="${esc(chave)}" style="margin-top:8px">Não reconheço esta nota (não comprei deste fornecedor)</button>` : ''}
-  ${r.completa || r.manifestacao !== 'nulo' ? `<div class="actions"><button class="btn" data-act="recDanfe" data-id="${esc(chave)}">📄 Ver nota (DANFE)</button><button class="btn" data-act="recXml" data-id="${esc(chave)}">⤓ Baixar XML</button></div>` : ''}
+  <div id="recItens">${cache ? itensNotaTabela(cache.itens) : ''}</div>
+  ${podeAceitar ? `<div class="ci-modo" style="margin-top:8px">
+    <button data-act="recAceitar" data-id="${esc(chave)}" class="on">📦 Aceitar e dar entrada no estoque<span>Confere os produtos e eles entram no estoque.</span></button>
+    <button data-act="recAceitar" data-t="nota" data-id="${esc(chave)}">📄 Aceitar e só lançar a nota<span>Registra a nota e as parcelas, sem mexer no estoque.</span></button></div>
+    <p class="small">O sistema avisa a SEFAZ (ciência), baixa a nota completa e abre a conferência. Ao lançar, a operação é confirmada na SEFAZ.</p>` : ''}
+  ${aberta && (!resp || (podeAceitar && r.manifestacao !== 'confirmacao')) ? `<div class="actions" style="margin-top:6px">
+    ${podeAceitar && r.manifestacao !== 'confirmacao' ? `<button class="btn sm" data-act="recRecusar" data-t="confirmacao" data-id="${esc(chave)}" title="Só confirma na SEFAZ, sem registrar a nota no sistema">Só confirmar na SEFAZ</button>` : ''}
+    ${!resp ? `<button class="btn sm bad" data-act="recRecusar" data-t="nao_realizada" data-id="${esc(chave)}">Compra não aconteceu</button>
+    <button class="btn sm bad" data-act="recRecusar" data-t="desconhecimento" data-id="${esc(chave)}">Não reconheço esta nota</button>` : ''}</div>` : ''}
+  ${temXml ? `<div class="actions" style="margin-top:6px"><button class="btn sm" data-act="recDanfe" data-id="${esc(chave)}">📄 Ver nota (DANFE)</button><button class="btn sm" data-act="recXml" data-id="${esc(chave)}">⤓ Baixar XML</button></div>` : ''}
   <div id="errM"></div>`);
+  $('#mbox').classList.add('compacto', 'largo');
+  if (temXml && !cache) carregarDetRecebida(chave);
+}
+// lê a nota completa (sem manifestar nada) e mostra o cabeçalho e os produtos na janela aberta
+async function carregarDetRecebida(chave){
+  try {
+    const x = await api('recebidas', { empresa_id:S.empId, acao:'xml', chave }); if (!x.ok) throw new Error(x.mensagem || '');
+    const d = parseCompraXml(x.xml); (S.recXml = S.recXml || {})[chave] = d;
+    const det = $('#recDet'), its = $('#recItens'); if (!det || !its || !det.closest('#mbox') || !$('#mbox [data-id="' + chave + '"]')) return;
+    det.innerHTML = cabNotaCompraHtml(d); its.innerHTML = itensNotaTabela(d.itens);
+  } catch(_){ const det = $('#recDet .small'); if (det) det.textContent = 'Os dados completos ainda não foram liberados pela SEFAZ. Tente de novo em alguns minutos.'; }
 }
 async function manifestar(chave, tipo, justificativa){
   const r = await api('recebidas', { empresa_id:S.empId, acao:'manifestar', chave, tipo, justificativa });
@@ -4408,8 +4431,9 @@ async function xmlRecebida(chave){
 }
 // Aceitar: dá ciência e baixa a nota completa. Logo depois da ciência a SEFAZ ainda não liberou a nota completa:
 // a janela avisa que a ciência foi registrada e tenta de novo sozinha a cada 30 s por até 10 min (enquanto estiver aberta).
-async function recAceitar(chave, btn){
-  btn.disabled = true; $('#errM').innerHTML = '<div class="msg info">Avisando a SEFAZ e baixando a nota completa…</div>';
+async function recAceitar(chave, btn, modo){
+  S.ciModoInicial = modo === 'nota' ? 'nota' : 'estoque';
+  document.querySelectorAll('#mbox .ci-modo button').forEach(b => { b.disabled = true; }); btn.disabled = true; $('#errM').innerHTML = '<div class="msg info">Avisando a SEFAZ e baixando a nota completa…</div>';
   const tok = S.recEspera = Date.now();
   for (let k = 0; ; k++){
     try {
@@ -4418,8 +4442,8 @@ async function recAceitar(chave, btn){
       importarXmls([{ name:`NFe${chave}.xml`, text:async () => xml }]); return;
     } catch(e){
       if (S.recEspera !== tok || !$('#errM')) return;
-      if (!e.pendente || k >= 20){ btn.disabled = false;
-        $('#errM').innerHTML = e.pendente ? `<div class="msg warn"><b>Ciência registrada na SEFAZ ✓</b><br>A SEFAZ ainda não liberou a nota completa (em algumas notas demora mais de meia hora). Pode fechar esta janela: depois é só abrir a nota de novo e tocar em <b>Aceitar e dar entrada no estoque</b>.</div>`
+      if (!e.pendente || k >= 20){ btn.disabled = false; document.querySelectorAll('#mbox .ci-modo button').forEach(b => { b.disabled = false; });
+        $('#errM').innerHTML = e.pendente ? `<div class="msg warn"><b>Ciência registrada na SEFAZ ✓</b><br>A SEFAZ ainda não liberou a nota completa (em algumas notas demora mais de meia hora). Pode fechar esta janela: depois é só abrir a nota de novo e escolher de novo uma das opções de <b>Aceitar</b>.</div>`
           : `<div class="msg err">${esc(e.message)}</div>`; return; }
       $('#errM').innerHTML = `<div class="msg info"><b>Ciência registrada na SEFAZ ✓</b><br>Agora a SEFAZ libera a nota completa, o que leva alguns minutos. O sistema está tentando sozinho a cada 30 segundos (tentativa ${k + 1}) — pode deixar esta janela aberta.
         <div class="actions" style="margin-top:6px"><button class="btn sm" data-act="recTentar" data-id="${esc(chave)}">Tentar agora</button></div></div>`;
@@ -4480,6 +4504,7 @@ async function proximoXml(){
     it.como = v ? 'lembrado' : porGtin ? 'código de barras' : '';
     it.fator = v ? num(v.fator) || 1 : 1; it.preco = '';
   });
+  x.modo = S.ciModoInicial === 'nota' ? 'nota' : 'estoque'; S.ciModoInicial = null;
   S.compraImport = x; renderCompraImport();
 }
 function linhaEntrada(it){
@@ -5247,7 +5272,7 @@ async function acoesEstoque(a, t, id){
     case 'recBuscar': await recBuscar(t); return true;
     case 'recFiltro': S.recFiltro = t.dataset.f; S.recLim = 30; render(); return true;
     case 'verRecebida': verRecebida(id); return true;
-    case 'recAceitar': await recAceitar(id, t); return true;
+    case 'recAceitar': await recAceitar(id, t, t.dataset.t); return true;
     case 'recTentar': if (S.recAgora) S.recAgora(); t.disabled = true; return true;
     case 'recRecusar': formRecusar(id, t.dataset.t); return true;
     case 'recManif': await recManif(id, t.dataset.t, t); return true;
