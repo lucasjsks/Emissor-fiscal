@@ -5,9 +5,11 @@
 //                                                       o servidor gera um e-mail interno (domínio reservado example.com, nunca recebe nada)
 //   acao 'senha'   {empresa_id, user_id, senha}       → troca a senha do funcionário
 //   acao 'remover' {empresa_id, user_id}              → tira o acesso (e apaga o login, se ele não tiver outro acesso)
+//   acao 'renomear' {empresa_id, user_id, nome}       → muda o nome (o módulo Protocolos chama de "executor"; pedido do Lucas, 03/12/2026)
+//                                                       e atualiza o nome do executor nas demandas dele
 // Limite do plano: empresa.limite_funcionarios (padrão 2; só o suporte muda — definir_limite_funcionarios no banco).
 import { randomBytes } from 'node:crypto';
-import { rota, Falha, env, usuario, papelDe, getDoc, sb, rpc } from './_lib.js';
+import { rota, Falha, env, usuario, papelDe, getDoc, sb, rpc, putDocs } from './_lib.js';
 
 export const LIMITE_PADRAO = 2;
 export const emailInterno = empresa_id => `func-${String(empresa_id).replace(/[^a-z0-9]/gi, '').slice(0, 8).toLowerCase()}-${randomBytes(5).toString('hex')}@funcionarios.notaone.example.com`;
@@ -78,6 +80,21 @@ export default rota(async (req, b) => {
     const r = await authAdmin('PUT', '/users/' + b.user_id, { password:senha });
     if (!r.ok) throw new Falha('Não foi possível trocar a senha: ' + (r.body.msg || r.body.message || 'HTTP ' + r.status), 502);
     return { ok:true };
+  }
+
+  if (acao === 'renomear'){
+    await confereFuncionario(empresa_id, b.user_id);
+    const nome = String(b.nome || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (nome.length < 2) throw new Falha('Informe o nome.');
+    if ((e.funcionarios || []).some(x => x.user_id !== b.user_id && (x.nome || '').toLowerCase() === nome.toLowerCase())) throw new Falha('Já existe outra pessoa com este nome. Use um nome diferente (ex.: com o sobrenome).');
+    const atual = await authAdmin('GET', '/users/' + b.user_id);
+    const r = await authAdmin('PUT', '/users/' + b.user_id, { user_metadata:{ ...((atual.body || {}).user_metadata || {}), nome } });
+    if (!r.ok) throw new Falha('Não foi possível mudar o nome: ' + (r.body.msg || r.body.message || 'HTTP ' + r.status), 502);
+    await gravarLista(empresa_id, (e.funcionarios || []).map(x => x.user_id === b.user_id ? { ...x, nome } : x));
+    // demandas do módulo Protocolos guardam o nome do executor: atualiza as que são dele
+    const docs = await sb(`/rest/v1/docs?select=path,data&col=eq.${encodeURIComponent('empresas/' + empresa_id + '/pr_protocolos')}&data->>executor_id=eq.${b.user_id}`) || [];
+    if (docs.length) await putDocs(docs.map(d => ({ path:d.path, data:{ ...d.data, executor_nome:nome } })), u.id);
+    return { ok:true, nome, demandas:docs.length };
   }
 
   if (acao === 'remover'){

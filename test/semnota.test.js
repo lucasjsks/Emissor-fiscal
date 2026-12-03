@@ -34,6 +34,9 @@ beforeEach(() => {
     if (u.pathname === '/rest/v1/rpc/proximo_numero'){ const d = docs['empresas/' + body.e]; const n = d[body.campo] || 1; d[body.campo] = n + 1; return json(n); }
     if (u.pathname === '/rest/v1/rpc/gravar_campo_empresa'){ docs['empresas/' + body.e][body.caminho[0]] = body.valor; return json(null); }
     if (u.pathname.startsWith('/rest/v1/rpc/')) return json(null);
+    if (u.pathname === '/rest/v1/docs' && method === 'GET' && u.searchParams.get('col')){ // demandas do executor (módulo Protocolos)
+      const col = u.searchParams.get('col').slice(3), ex = (u.searchParams.get('data->>executor_id') || '').slice(3);
+      return json(Object.entries(docs).filter(([k, d]) => k.replace(/\/[^/]+$/, '') === col && d.executor_id === ex).map(([path, data]) => ({ path, data }))); }
     if (u.pathname === '/rest/v1/docs' && method === 'GET'){ const p = u.searchParams.get('path'); const d = p && docs[p.slice(3)]; return json(d ? [{ data:d }] : []); }
     if (u.pathname === '/rest/v1/docs' && method === 'POST'){ [].concat(body).forEach(b => { docs[b.path] = b.data; }); return json(null, 201); }
     if (u.pathname.startsWith('/auth/v1/admin/users')){
@@ -42,7 +45,7 @@ beforeEach(() => {
       if (method === 'POST'){ if (Object.values(usuarios).some(x => x.email === body.email)) return json({ msg:'A user with this email address has already been registered' }, 422);
         const n = { id:'00000000-0000-0000-0000-00000000000' + (Object.keys(usuarios).length + 4), email:body.email, user_metadata:body.user_metadata }; usuarios[n.id] = n; return json(n); }
       if (method === 'GET') return usuarios[id] ? json(usuarios[id]) : json({}, 404);
-      if (method === 'PUT'){ usuarios[id].senha = body.password; return json(usuarios[id]); }
+      if (method === 'PUT'){ if (body.password) usuarios[id].senha = body.password; if (body.user_metadata) usuarios[id].user_metadata = body.user_metadata; return json(usuarios[id]); }
       if (method === 'DELETE'){ delete usuarios[id]; return json({}); }
     }
     if (u.pathname === '/auth/v1/admin/generate_link'){ return json({ properties:{ hashed_token:'tok-' + body.email } }); }
@@ -170,4 +173,23 @@ test('plano: dono escolhe; vale só para o tipo da empresa; limite de caixas aco
   r = await chamar(plano, 't1', { empresa_id:'E2', plano:'academia' });
   assert.equal(r.code, 400); assert.match(r.body.erro, /só para academias/);
   delete docs['empresas/E1'].modulo; delete docs['empresas/E1'].servico;
+});
+
+test('executores (Protocolos): o dono muda o nome; vale no quadro, no login e nas demandas dele', async () => {
+  docs['empresas/E1'].funcionarios = [{ user_id:'U3', nome:'Ana', email:'ana@loja.com' }, { user_id:'U9', nome:'Joana', email:'j@x' }];
+  docs['empresas/E1/pr_protocolos/P1'] = { executor_id:'U3', executor_nome:'Ana', cliente_nome:'Maria' };
+  docs['empresas/E1/pr_protocolos/P2'] = { executor_id:'U9', executor_nome:'Joana' };
+  const uid = '33333333-3333-3333-3333-333333333333';
+  membros['E1|' + uid] = 'operador'; usuarios[uid] = { id:uid, email:'ana@loja.com', user_metadata:{ nome:'Ana', funcionario:true } };
+  docs['empresas/E1'].funcionarios[0].user_id = uid; docs['empresas/E1/pr_protocolos/P1'].executor_id = uid;
+  assert.equal((await chamar(equipe, 't3', { empresa_id:'E1', acao:'renomear', user_id:uid, nome:'Ana Paula' })).code, 403, 'funcionário não muda nome');
+  assert.match((await chamar(equipe, 't1', { empresa_id:'E1', acao:'renomear', user_id:uid, nome:'joana' })).body.erro, /outra pessoa com este nome/);
+  assert.match((await chamar(equipe, 't1', { empresa_id:'E1', acao:'renomear', user_id:uid, nome:' ' })).body.erro, /Informe o nome/);
+  const r = await chamar(equipe, 't1', { empresa_id:'E1', acao:'renomear', user_id:uid, nome:'  Ana   Paula ' });
+  assert.equal(r.code, 200, JSON.stringify(r.body)); assert.equal(r.body.demandas, 1);
+  assert.equal(usuarios[uid].user_metadata.nome, 'Ana Paula'); assert.equal(usuarios[uid].user_metadata.funcionario, true);
+  assert.equal(docs['empresas/E1'].funcionarios.find(x => x.user_id === uid).nome, 'Ana Paula');
+  assert.equal(docs['empresas/E1/pr_protocolos/P1'].executor_nome, 'Ana Paula');
+  assert.equal(docs['empresas/E1/pr_protocolos/P2'].executor_nome, 'Joana', 'demanda de outro executor não muda');
+  assert.equal((await chamar(equipe, 't1', { empresa_id:'E1', acao:'renomear', user_id:'U1', nome:'Outro' })).code, 404, 'não renomeia quem não é executor');
 });
