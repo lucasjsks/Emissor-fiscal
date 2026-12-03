@@ -3894,6 +3894,14 @@ function baixarArquivo({ filename, data }){
 }
 
 // sessão e papéis
+// "Entrar no sistema" da página de e-mail confirmado (/?entrar=1&email=…): sempre abre a tela de login,
+// sem aproveitar nenhuma sessão guardada no navegador; o e-mail já vem preenchido
+function entrarPeloLink(){
+  const q = new URLSearchParams(location.search); if (!q.has('entrar')) return;
+  try { Object.keys(localStorage).filter(k => /^sb-.*-auth-token/.test(k)).forEach(k => localStorage.removeItem(k)); sessionStorage.removeItem('notaone.perfil'); } catch(_){}
+  const em = (q.get('email') || '').trim().toLowerCase(); if (em) S.lgEmail = em;
+  history.replaceState(null, '', location.pathname);
+}
 async function iniciarProducao(){
   render();
   try {
@@ -3901,6 +3909,7 @@ async function iniciarProducao(){
     if (!r.ok || !cfg.supabaseUrl) throw new Error(cfg.erro || 'configuração ausente');
     S.ambiente = cfg.ambiente; S.mensal = cfg.mensalidade || null; if (Array.isArray(cfg.planos) && cfg.planos.length) S.planos = cfg.planos;
     const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+    entrarPeloLink();
     SB = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
   } catch(e){ S.falha = 'Não foi possível iniciar o sistema: ' + e.message; S.carregando = false; render(); return; }
   S.dl = { save:baixarArquivo };

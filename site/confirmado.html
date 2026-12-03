@@ -51,10 +51,13 @@ let email = '';
 try { const t = h.get('access_token'); if (t) email = JSON.parse(decodeURIComponent(escape(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))))).email || ''; } catch(_){}
 // apaga o token/código do endereço (não fica no histórico do navegador)
 history.replaceState(null, '', location.pathname);
+// e apaga qualquer login que estivesse guardado neste navegador (esta página fica no mesmo endereço do sistema):
+// assim "Entrar no sistema" sempre abre a tela de e-mail e senha
+try { Object.keys(localStorage).filter(k => /^sb-.*-auth-token/.test(k)).forEach(k => localStorage.removeItem(k)); sessionStorage.removeItem('notaone.perfil'); } catch(_){}
 
 const ok = `<svg viewBox="0 0 24 24" fill="none" stroke="#13804a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`;
 const aviso = `<svg viewBox="0 0 24 24" fill="none" stroke="#b07800" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>`;
-const entrar = `<a class="bt" href="${SISTEMA}/">Entrar no sistema <span>→</span></a>`;
+const entrar = `<a class="bt" href="${SISTEMA}/?entrar=1${email ? '&email=' + encodeURIComponent(email) : ''}">Entrar no sistema <span>→</span></a>`;
 const suporte = `<a class="sec" target="_blank" rel="noopener" href="https://wa.me/${WHATS}?text=${encodeURIComponent('Olá! Preciso de ajuda com a confirmação do meu cadastro no NotaOne.')}">Precisa de ajuda? Fale com o suporte no WhatsApp</a>`;
 
 if (erro){
