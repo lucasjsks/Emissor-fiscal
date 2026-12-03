@@ -35,7 +35,7 @@
   const souAdmin = () => !souExecutor() && pode('empresa'); // dono/gerente = administrador
   const eu = () => S.meuId || null;
   // executores: os funcionários da empresa (Empresa → Funcionários) e o próprio administrador
-  const executores = () => ((emp() || {}).funcionarios || []).map(f => ({ id:f.user_id, nome:f.nome || 'Funcionário' }));
+  const executores = () => ((emp() || {}).funcionarios || []).map(f => ({ id:f.user_id, nome:f.nome || 'Executor' }));
   const nomeExec = id => !id ? 'A definir' : id === eu() && !souExecutor() ? 'Eu (administrador)' : (executores().find(x => x.id === id) || {}).nome || 'Administrador';
   // a demanda é "minha" (executor): mandada para mim, ou nova sem executor definido (qualquer um pode pegar)
   const minha = p => p.executor_id === eu() || (!p.executor_id && p.etapa === 'nova');
@@ -106,7 +106,7 @@
       : (() => { const ps = prazoSit(p); return `Protocolo <b>${esc(p.codigo)}</b>${ps ? ' · ' + ps.txt : p.concluido_em ? ' · concluída em ' + dataBR(p.concluido_em) : ''}${(p.anexos || []).length ? ` · 📎 ${(p.anexos || []).length}` : ''}`; })();
     const cls = p => { if (p.etapa === 'nova') return 'hoje'; if (restrita(p)) return ''; const ps = prazoSit(p); return ps && ps.k === 'atrasado' ? 'vencido' : ps && ps.k === 'vencendo' ? 'hoje' : ''; };
     return `<div class="row" style="align-items:center"><h2 style="flex:1">${ex ? 'Minhas demandas' : 'Demandas'}</h2>${souAdmin() ? '<button class="btn pri" data-act="prNovo" style="flex:0 0 auto">+ Nova demanda</button>' : ''}</div>
-    ${!ex && !EX.length ? '<div class="msg info">Para mandar demandas para outra pessoa, cadastre os executores em <b>Empresa → Funcionários</b>. Cada executor entra com o próprio nome e senha e vê só as demandas dele.</div>' : ''}
+    ${!ex && !EX.length ? '<div class="msg info">Para mandar demandas para outra pessoa, cadastre os executores em <b>Empresa → Executores</b>. Cada executor entra com o próprio nome e senha e vê só as demandas dele.</div>' : ''}
     ${!ex ? '<p class="small" style="margin:-4px 0 10px">Depois que o executor pega a demanda, o protocolo é gerado e quem acompanha o andamento é o cliente, pelo nº do protocolo.</p>' : ''}
     <div class="card"><div class="row" style="margin:0"><input id="prBusca" placeholder="Buscar por nº do protocolo, cliente, CPF, telefone ou serviço…" value="${esc(S.prBusca || '')}" autocomplete="off" style="flex:3">
       ${!ex && EX.length ? `<select id="prExec" style="flex:1;min-width:160px"><option value="">Todos os executores</option>${EX.map(x => `<option value="${esc(x.id)}" ${fe === x.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}<option value="${esc(eu() || '')}" ${fe && fe === eu() ? 'selected' : ''}>Eu (administrador)</option><option value="-" ${fe === '-' ? 'selected' : ''}>Sem executor</option></select>` : ''}</div>
@@ -133,7 +133,7 @@
       <div class="row">${sel('prExecSel', 'Executor responsável', p.executor_id || '', opExec)}<div></div></div>
       ${fld('prDesc', 'O que precisa ser feito', p.descricao, 'placeholder="ex.: CPF suspenso por falta de declaração; regularizar junto à Receita"')}
       ${fld('prInterna', 'Anotação interna (opcional)', p.obs_interna)}
-      ${!EX.length ? '<p class="small">Ainda não há executores. Cadastre em <b>Empresa → Funcionários</b>; enquanto isso, você mesmo pode executar.</p>' : ''}
+      ${!EX.length ? '<p class="small">Ainda não há executores. Cadastre em <b>Empresa → Executores</b>; enquanto isso, você mesmo pode executar.</p>' : ''}
       <div id="errM"></div>
       <div class="actions">${!novo ? `<button class="btn bad" data-act="prExcluir" data-id="${esc(p.id)}">Excluir</button>` : ''}<button class="btn pri" data-act="prSalvar" data-id="${esc(p.id || '')}">${novo ? 'Criar demanda' : 'Salvar'}</button></div>`);
   }
@@ -351,7 +351,7 @@
       <p class="small">Cadastre os serviços e o prazo normal de cada um. Ao criar uma demanda, o serviço aparece na lista e o prazo previsto é preenchido sozinho.</p>
       ${SV.length ? `<div class="list">${SV.map(s => `<div class="it"><div class="grow"><div class="t">${esc(s.nome)}</div><div class="s">${num(s.prazo_dias) ? 'prazo normal: ' + num(s.prazo_dias) + ' dia(s)' : 'sem prazo padrão'}</div></div><button class="btn sm" data-act="prEditServ" data-id="${esc(s.id)}">Editar</button></div>`).join('')}</div>` : ''}
       <div class="actions"><button class="btn pri" data-act="prNovoServ">+ Novo serviço</button></div>
-      <h3>Executores</h3><p class="small">Quem executa as demandas são os <b>funcionários</b> da empresa (quadro <b>Funcionários</b>, aqui na aba Empresa). Cada um entra com o próprio nome e senha, vê só as demandas dele e cuida do andamento até concluir.${executores().length ? ' Executores: <b>' + executores().map(x => esc(x.nome)).join(', ') + '</b>.' : ''}</p>
+      <h3>Executores</h3><p class="small">Quem executa as demandas são os <b>executores</b> (quadro <b>Executores</b>, aqui na aba Empresa). Cada um entra com o próprio nome e senha, vê só as demandas dele e cuida do andamento até concluir.${executores().length ? ' Executores: <b>' + executores().map(x => esc(x.nome)).join(', ') + '</b>.' : ''}</p>
       <label class="chk"><input type="checkbox" id="prPublico" ${e.protocolo_publico !== false ? 'checked' : ''}> O cliente acompanha on-line pelo nº do protocolo</label>
       <p class="small">Quando o executor pega a demanda, o protocolo é gerado e ele manda o nº ao cliente pelo WhatsApp. O cliente vê as etapas em <b>/acompanhar</b> (sem anotação interna). O comprovante sai com QR Code.</p></div>`;
   }
@@ -479,6 +479,9 @@
       prPegar:'cliente', prEtapa:'cliente', prSalvarEtapa:'cliente', prEntregar:'cliente',
       prNovoServ:'empresa', prEditServ:'empresa', prSalvarServ:'empresa', prDelServ:'empresa', prRelPer:'relatorio' },
     acoes, inicioHtml, empresaHtml,
+    // quadro "Funcionários" da aba Empresa vira "Executores", com o botão Mudar nome (pedido do Lucas, 03/12/2026)
+    equipeTextos:() => ({ titulo:'Executores', um:'executor', Um:'Executor', varios:'executores', renomear:true,
+      texto:'O executor entra pelo quadro com o nome dele e a senha dele (sem e-mail), vê <b>só as demandas dele</b>, pega cada uma (gera o nº do protocolo), muda as etapas e cuida dos documentos até concluir. Ele não vê o financeiro, os relatórios nem os dados da empresa.' }),
     _teste:{ novoCodigo, normCodigo, prazoSit, msgWhats, ETAPAS, minha } // usado pelos testes automáticos
   };
 });
