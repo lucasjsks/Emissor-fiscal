@@ -99,7 +99,10 @@
     openModal(`${mhead('Nova NFS-e')}<div class="ns-form">
       ${ambiente() !== 'producao' ? '<div class="msg warn">Ambiente de teste: a nota não tem valor fiscal.</div>' : ''}
       <h3>1. Quem presta o serviço</h3>
-      ${sel('nsfCli', 'Empresa (prestador) *', c.id, A.map(x => [x.id, nomeCli(x) + ' · ' + fmtDoc(x.doc)]))}
+      <div><label for="nsfCliBusca">Empresa (prestador) * <span class="small" style="font-weight:400">· digite o nome ou o CNPJ</span></label>
+        <input id="nsfCliBusca" list="nsfCliLista" value="${esc(rotuloCli(c))}" autocomplete="off" placeholder="buscar empresa pelo nome ou CNPJ">
+        <datalist id="nsfCliLista">${A.map(x => `<option value="${esc(rotuloCli(x))}">`).join('')}</datalist>
+        <input type="hidden" id="nsfCli" value="${esc(c.id)}"></div>
       <div id="nsfCert">${avisoCert(c)}</div>
       <h3>2. Tomador (quem contratou)</h3>
       <div class="ns-r3"><div><label for="nsfTomBusca">Buscar tomador já usado</label><input id="nsfTomBusca" list="nsfTomLista" placeholder="nome ou CPF/CNPJ" autocomplete="off">
@@ -150,6 +153,26 @@
     const o = { pis_cst:val('nsfPisCst'), aliq_pis:num(val('nsfAPis')), aliq_cofins:num(val('nsfACof')),
       ret_irrf:rs(val('nsfRIr')), ret_cp:rs(val('nsfRCp')), ret_csll:rs(val('nsfRCsll')), ret_pis:rs(val('nsfRPis')), ret_cofins:rs(val('nsfRCof')) };
     return Object.values(o).some(x => x) ? o : null;
+  }
+  // busca do prestador ao digitar (pedido do Lucas, 03/12/2026): nome ou CNPJ, com ou sem pontuação
+  const rotuloCli = x => nomeCli(x) + ' · ' + fmtDoc(x.doc);
+  function acharCli(txt){
+    const t = String(txt || '').trim(); if (!t) return null;
+    const A = ativos(), exato = A.find(x => rotuloCli(x) === t); if (exato) return exato;
+    const sem = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const d = dig(t), q = sem(t);
+    const ach = A.filter(x => (d.length >= 3 && dig(x.doc).includes(d)) || sem(nomeCli(x) + ' ' + (x.razao || '')).includes(q));
+    return ach.length === 1 ? ach[0] : null;
+  }
+  function trocarCli(c){
+    const p = (c || {}).padrao || {};
+    $('#nsfCli').value = c ? c.id : '';
+    $('#nsfCert').innerHTML = c ? avisoCert(c) : '<p class="small" style="margin:2px 0 0;color:#b45309">Escolha a empresa na lista.</p>';
+    if (!c) return;
+    if (p.codigo) $('#nsfCod').value = p.codigo; if (p.aliquota !== '' && p.aliquota !== undefined) $('#nsfAliq').value = String(p.aliquota).replace('.', ',');
+    if (p.descricao && !val('nsfDesc')) $('#nsfDesc').value = p.descricao;
+    const tb = $('#nsfTrib'); if (tb){ const aberto = tb.open; tb.outerHTML = blocoTributos(c, {}); if (aberto) $('#nsfTrib').open = true; calcRetencoes(true); }
+    resumoForm();
   }
   function avisoCert(c){
     if (!c) return '';
@@ -660,12 +683,18 @@
       const t = ev.target; if (!meu()) return;
       if (t.id === 'nsBusca'){ S.nsBusca = t.value; S.nsLim = 30; render(); const c = $('#nsBusca'); if (c){ c.focus(); c.setSelectionRange(c.value.length, c.value.length); } }
       else if (t.id === 'nsTomBusca'){ S.nsTomBusca = t.value; render(); const c = $('#nsTomBusca'); if (c){ c.focus(); c.setSelectionRange(c.value.length, c.value.length); } }
+      else if (t.id === 'nsfCliBusca'){ const c = acharCli(t.value); if (c && rotuloCli(c) === t.value.trim() && c.id !== val('nsfCli')) trocarCli(c); }
       else if (['nsfValor', 'nsfDescNt'].includes(t.id)){ calcRetencoes(); resumoForm(); }
       else if (['nsfAliq', 'nsfAPis', 'nsfACof'].includes(t.id)) resumoForm();
       else if (t.dataset && t.dataset.ret !== undefined){ S.nsRetAuto = false; resumoForm(); }
       else if (t.id === 'nseDoc' || t.id === 'nseCep') autoEmpresa(t);
       else if (CAMPOS_SUG.includes(t.id)) mostrarSug(t);
     });
+    // ao clicar no campo da empresa, limpa para a lista toda aparecer; saiu sem escolher, volta a empresa de antes
+    document.addEventListener('focusin', ev => { const t = ev.target; if (t.id === 'nsfCliBusca'){ t.dataset.antes = t.value; t.value = ''; } });
+    document.addEventListener('focusout', ev => { const t = ev.target; if (t.id !== 'nsfCliBusca') return;
+      const c = acharCli(t.value) || cliDe(val('nsfCli')); // não achou uma só: fica a empresa que já estava escolhida
+      if (c){ t.value = rotuloCli(c); if (c.id !== val('nsfCli')) trocarCli(c); } });
     document.addEventListener('focusin', ev => { if (meu() && CAMPOS_SUG.includes(ev.target.id)) mostrarSug(ev.target); });
     document.addEventListener('focusout', ev => { if (CAMPOS_SUG.includes(ev.target.id)) setTimeout(() => esconderSug(true), 150); });
     // mousedown (e não click) para escolher antes do campo perder o foco
@@ -679,12 +708,7 @@
       else if (t.dataset && t.dataset.ret !== undefined) resumoForm();
       else if (t.id === 'nsfRetido' || t.id === 'nsfValor' || t.id === 'nsfDescNt'){ if (t.id !== 'nsfRetido') calcRetencoes(); resumoForm(); }
       else if (t.id === 'nsfTomBusca') usarTomador(t.value);
-      else if (t.id === 'nsfCli'){ const c = cliDe(t.value), p = (c || {}).padrao || {};
-        $('#nsfCert').innerHTML = avisoCert(c);
-        if (p.codigo) $('#nsfCod').value = p.codigo; if (p.aliquota !== '' && p.aliquota !== undefined) $('#nsfAliq').value = String(p.aliquota).replace('.', ',');
-        if (p.descricao && !val('nsfDesc')) $('#nsfDesc').value = p.descricao;
-        const tb = $('#nsfTrib'); if (tb && c){ const aberto = tb.open; tb.outerHTML = blocoTributos(c, {}); if (aberto) $('#nsfTrib').open = true; calcRetencoes(true); }
-        resumoForm(); }
+      else if (t.id === 'nsfCliBusca'){ const c = acharCli(t.value); if (c){ t.value = rotuloCli(c); if (c.id !== val('nsfCli')) trocarCli(c); } }
     });
   }
 
