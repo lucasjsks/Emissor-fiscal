@@ -194,7 +194,7 @@
         ${valida(n) && tom.email ? `<button class="btn" data-act="nsEmail" data-id="${esc(n.id)}">Enviar por e-mail</button>` : ''}
         ${['processando', 'cancelando'].includes(n.status) ? `<button class="btn" data-act="nsAtualizar" data-id="${esc(n.id)}">Atualizar situação</button>` : ''}
         ${problema(n) && pode('emitir') ? `<button class="btn pri" data-act="nsCorrigir" data-id="${esc(n.id)}">Corrigir e emitir de novo</button>` : ''}
-        ${valida(n) && pode('emitir') ? `<button class="btn" data-act="nsCopiar" data-id="${esc(n.id)}">Emitir outra igual</button>` : ''}
+        ${valida(n) && pode('emitir') ? `<button class="btn" data-act="nsCopiar" data-id="${esc(n.id)}">Duplicar nota</button>` : ''}
         ${valida(n) && pode('empresa') ? `<button class="btn bad" data-act="nsCancelar" data-id="${esc(n.id)}">Cancelar nota</button>` : ''}</div>`);
   }
   async function abrirDoc(id, tipo){
