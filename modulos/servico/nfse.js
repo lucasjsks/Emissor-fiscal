@@ -664,8 +664,8 @@
     cols:['ns_empresas', 'ns_notas', 'ns_tomadores'],
     // [chave, rótulo, funcionário vê?]
     abas:[['ns_notas', 'Notas emitidas', true], ['ns_empresas', 'Prestadores de serviço', true], ['ns_tomadores', 'Tomadores de serviço', true]],
-    // escritório que só emite NFS-e: fica Início, Notas emitidas, Empresas clientes, Tomadores, Financeiro, Relatórios e Empresa
-    esconder:['nfe', 'clientes', 'venda', 'notas', 'compras', 'produtos', 'caixa'],
+    // escritório que só emite NFS-e: fica Início, Notas emitidas, Prestadores de serviço, Tomadores de serviço, Relatórios e Empresa
+    esconder:['nfe', 'clientes', 'venda', 'notas', 'compras', 'produtos', 'caixa', 'financeiro'], // sem Financeiro (pedido do Lucas, 03/12/2026)
     views:{ ns_notas:vNotas, ns_empresas:vEmpresas, ns_tomadores:vTomadores, relatorios:vRelNfse },
     icones:{ ns_notas:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h6"/>', ns_empresas:'<path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 10h1M14 10h1M9 14h1M14 14h1"/>', ns_tomadores:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>' },
     // emitir: qualquer pessoa da equipe; empresas, certificado, ambiente e cancelamento: gerente/dono
