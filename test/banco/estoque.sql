@@ -292,3 +292,11 @@ select pg_temp.como('99999999-9999-9999-9999-999999999999','semtermos@x.com'); s
 select public.criar_empresa('{"razao":"COM TERMOS","cnpj":"45723174000110"}') as etermos \gset
 select data->'termos'->>'versao' as termos_na_empresa_2026_12_03 from docs where path='empresas/'||:'etermos';
 reset role;
+-- avisos aos clientes: só o administrador grava; qualquer usuário logado lê
+select pg_temp.como('55555555-5555-5555-5555-555555555555','adm@x.com'); set role authenticated;
+insert into docs(path,col,data) values ('avisos/A1','avisos','{"titulo":"Manutenção"}');
+reset role; select pg_temp.como('99999999-9999-9999-9999-999999999999','semtermos@x.com'); set role authenticated;
+select count(*) cliente_le_aviso_1 from docs where col='avisos';
+insert into docs(path,col,data) values ('avisos/A2','avisos','{"titulo":"x"}'); -- cliente: falha (RLS)
+update docs set data='{"titulo":"hack"}' where path='avisos/A1' returning 1 as cliente_nao_altera_nada;
+reset role;

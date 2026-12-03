@@ -457,6 +457,18 @@ details.dsh-det summary{cursor:pointer;font-weight:600;color:#0A1630;padding:6px
 .mf-g{display:flex;align-items:flex-end;gap:6px;height:220px;padding-top:6px}.mf-g .c{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;height:100%}.mf-g .b{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:3px}.mf-g .b i{display:block;width:42%;max-width:18px;border-radius:5px 5px 0 0}.mf-g span{font-size:11px;color:#5a6478;margin-top:4px}.mf-g em{font-style:normal;font-size:10px;font-weight:700;white-space:nowrap}.mf-g em.p{color:#13804a}.mf-g em.n{color:#c2362f}
 .mf-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.mf-2>.card{margin:0 0 12px;min-width:0}@media(max-width:760px){.mf-2{grid-template-columns:1fr}.mf-g em{display:none}}
 .mf-metas{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}.mf-meta{border:1px solid #e3e7ef;border-radius:14px;padding:12px 14px}.mf-meta .t{display:flex;justify-content:space-between;gap:8px;align-items:center}.mf-meta .t b{font-family:'Space Grotesk',sans-serif;font-size:16px}.mf-meta .v{display:flex;align-items:baseline;gap:6px;margin:6px 0}.mf-meta .v b{font-family:'Space Grotesk',sans-serif;font-size:22px}.mf-meta .v em{margin-left:auto;font-style:normal;font-weight:700}.mf-meta .bar{position:relative;height:10px;border-radius:6px;background:#edf0f5}.mf-meta .bar i{display:block;height:100%;border-radius:6px}.mf-meta .bar s{position:absolute;top:-3px;width:2px;height:16px;background:#0A1630;opacity:.55}.mf-meta p{margin:8px 0}.mf-bts{display:flex;gap:6px;flex-wrap:wrap}.mf-bts .btn{flex:1 1 auto;width:auto;margin:0}
+/* aviso aos clientes no centro da tela (manutenção, instabilidade — pedido do Lucas, 03/12/2026) */
+#modal.centro{align-items:center !important;padding:16px}
+#modal.centro .box{max-width:470px;border-radius:22px !important;text-align:center;padding:26px 24px 20px !important}
+.av-ic{width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:30px;margin:0 auto 10px}
+.av-ic.manutencao{background:#fff4d6}.av-ic.instabilidade{background:#fde4e1}.av-ic.geral{background:#e5efff}
+.av-tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.6px;padding:3px 10px;border-radius:99px;margin-bottom:6px}
+.av-tag.manutencao{background:#fff4d6;color:#8a5a00}.av-tag.instabilidade{background:#fde4e1;color:#b42318}.av-tag.geral{background:#e5efff;color:#1d4ed8}
+.av-box h2{margin:2px 0 8px;font-size:21px}
+.av-per{background:#F4F6FA;border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:13.5px;margin:0 0 10px}
+.av-txt{font-size:14px;line-height:1.5;color:#3b4557;white-space:pre-line;text-align:left;margin:0 0 14px}
+.av-rod{font-size:12px;color:#7a8597;margin-top:10px}
+.av-l{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #eef1f5}.av-l:last-child{border-bottom:0}
 /* lista de Compras compacta (pedido do Lucas, 03/12/2026): uma linha por nota */
 .cp-top{padding-top:12px !important;padding-bottom:12px !important}
 .cp-top label{margin:0 0 3px !important;font-size:12px}.cp-top input,.cp-top select{padding:7px 10px !important;font-size:14px}
@@ -1506,8 +1518,8 @@ function vEmpresa(){
 }
 
 /* ================== formulários (modal) ================== */
-function openModal(html){ $('#mbox').classList.remove('compacto', 'largo'); $('#mbox').innerHTML = html; $('#modal').classList.add('on'); }
-function closeModal(){ $('#modal').classList.remove('on'); $('#mbox').innerHTML = ''; if (S.tab === 'venda' && typeof ponteiroFino === 'function' && ponteiroFino()) setTimeout(() => { const b = $('#busca'); if (b) b.focus(); }, 30); }
+function openModal(html){ $('#mbox').classList.remove('compacto', 'largo'); $('#modal').classList.remove('centro'); $('#mbox').innerHTML = html; $('#modal').classList.add('on'); }
+function closeModal(){ $('#modal').classList.remove('on', 'centro'); $('#mbox').innerHTML = ''; if (S.tab === 'venda' && typeof ponteiroFino === 'function' && ponteiroFino()) setTimeout(() => { const b = $('#busca'); if (b) b.focus(); }, 30); }
 const fld = (id, label, v, extra = '') => `<div><label for="${id}">${label}</label><input id="${id}" value="${esc(v ?? '')}" ${extra}></div>`;
 const sel = (id, label, v, opts) => `<div><label for="${id}">${label}</label><select id="${id}">${opts.map(([c, t]) => `<option value="${esc(c)}" ${String(v) === String(c) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`;
 const val = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
@@ -1864,6 +1876,7 @@ function verFila(){
 }
 window.addEventListener('offline', () => { if (S.logado) render(); });
 setInterval(() => { if (navigator.onLine && lerFila().length) processarFila(); }, 30000);
+setInterval(() => { if (S.logado && !S.adminPlat) carregarAvisos(); }, 5 * 60e3); // aviso novo aparece mesmo com o sistema já aberto
 
 // venda sem nota (empresa com CPF): comprovante não fiscal, número próprio, baixa o estoque e entra no caixa/relatórios
 async function registrarVendaSemNota(){
@@ -3027,6 +3040,96 @@ function cardUsoSite(hoje){
   return `<div class="card"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px"><h3 style="margin:0;flex:1">📄 DANFEs gerados no site dos contadores</h3><a class="btn sm" href="/contadores" target="_blank" rel="noopener" style="flex:0 0 auto">Abrir a página</a></div>
     <div class="dsh-kpis" style="margin:0">${dKpi('Hoje', n(dias[hoje]), '', '#0A1630')}${dKpi('Últimos 7 dias', n(ult7), '', '#257de0')}${dKpi('Este mês', n(meses[mes]), `mês passado: ${n(meses[ant])}`, '#13804a')}${dKpi('Total', n(u.total), u.ultimo ? 'último em ' + dataBR(u.ultimo) + ' ' + String(u.ultimo).slice(11, 16) : 'nenhum ainda', '#6a4ce2')}</div></div>`;
 }
+/* ---------- avisos aos clientes (pedido do Lucas, 03/12/2026) ----------
+   O administrador cria no Painel NotaOne um aviso (manutenção programada, instabilidade ou aviso geral) para todos os clientes
+   ou só para um grupo; enquanto o aviso valer, ele aparece numa caixa no centro da tela sempre que o cliente abre o sistema. */
+const AV_TIPOS = {
+  manutencao:{ rot:'Manutenção programada', ic:'🛠️', tit:'Manutenção programada na emissão de notas',
+    txt:'O sistema do governo que autoriza as notas vai passar por manutenção. Nesse horário não será possível emitir notas fiscais.\n\nSe puder, emita as notas antes do horário. As notas enviadas durante a manutenção ficam aguardando e saem sozinhas assim que o serviço voltar.' },
+  instabilidade:{ rot:'Instabilidade', ic:'⚠️', tit:'Instabilidade na emissão de notas',
+    txt:'O serviço do governo que autoriza as notas está instável neste momento. Algumas notas podem demorar ou não ser autorizadas.\n\nNossa equipe está acompanhando e avisa assim que normalizar. As notas enviadas ficam aguardando e saem sozinhas quando o serviço voltar.' },
+  geral:{ rot:'Aviso geral', ic:'📢', tit:'Aviso do NotaOne', txt:'' } };
+const AV_PUBLICO = { todos:'Todos os clientes', nfse:'Só escritórios do Emissor de NFS-e', notas:'Só quem emite NF-e / NFC-e (comércio e indústria)' };
+const avData = iso => { if (!iso) return ''; const d = new Date(iso); return d.toLocaleDateString('pt-BR', { weekday:'short', day:'2-digit', month:'2-digit' }).replace('.', '') + ' às ' + d.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' }); };
+const avSit = a => { const n = Date.now(); if (a.encerrado_em || (a.fim && Date.parse(a.fim) <= n)) return 'encerrado'; if (a.inicio && Date.parse(a.inicio) > n) return 'agendado'; return 'andamento'; };
+const avParaEmpresa = (a, e) => !e ? false : a.publico === 'nfse' ? e.modulo === 'servico' && e.servico === 'nfse' : a.publico === 'notas' ? ['comercio','industria'].includes(ramoDe(e)) : true;
+function avPeriodo(a){
+  if (a.inicio && a.fim) return `📅 De <b>${avData(a.inicio)}</b> até <b>${avData(a.fim)}</b>`;
+  if (a.inicio) return `📅 A partir de <b>${avData(a.inicio)}</b>`;
+  return a.fim ? `📅 Até <b>${avData(a.fim)}</b>` : '';
+}
+function avisoHtml(a, previa){
+  const t = AV_TIPOS[a.tipo] || AV_TIPOS.geral, k = AV_TIPOS[a.tipo] ? a.tipo : 'geral';
+  return `<div class="av-box">${previa ? '<div class="msg info" style="text-align:left;margin:0 0 12px">Prévia: é assim que o cliente vai ver ao abrir o sistema.</div>' : ''}
+    <div class="av-ic ${k}">${t.ic}</div><div class="av-tag ${k}">${esc(t.rot.toUpperCase())}${avSit(a) === 'andamento' && a.inicio ? ' · AGORA' : ''}</div>
+    <h2>${esc(a.titulo || t.tit)}</h2>
+    ${avPeriodo(a) ? `<div class="av-per">${avPeriodo(a)}</div>` : ''}
+    ${a.texto ? `<div class="av-txt">${esc(a.texto)}</div>` : ''}
+    <button class="btn pri block" data-act="${previa ? 'avFecharPrevia' : 'avEntendi'}" data-id="${esc(a.id || '')}">Entendi</button>
+    <div class="av-rod">Equipe NotaOne · dúvidas? Fale com o suporte pelo WhatsApp</div></div>`;
+}
+async function carregarAvisos(){
+  if (!SB || !S.logado) return;
+  try { const { data } = await SB.from('docs').select('path,data').eq('col', 'avisos'); S.avisos = (data || []).map(r => ({ ...r.data, id:r.path.split('/')[1] })); } catch(_){ return; }
+  mostrarAvisoSePreciso(0);
+}
+// mostra o próximo aviso que vale para a empresa aberta (uma vez a cada vez que o sistema é aberto — sessionStorage)
+function mostrarAvisoSePreciso(k){
+  if (S.demo || !S.logado || !(S.avisos || []).length) return;
+  const e = emp();
+  if (!e || !S.empId || S.empId === 'DEMO' || $('#modal').classList.contains('on')){ if (k < 40) setTimeout(() => mostrarAvisoSePreciso(k + 1), 1500); return; }
+  const visto = a => { try { return sessionStorage.getItem('notaone.aviso.' + a.id + '.' + (a.versao || '')) === '1'; } catch(_){ return false; } };
+  const a = S.avisos.filter(a => avSit(a) !== 'encerrado' && avParaEmpresa(a, e) && !visto(a)).sort((x, y) => String(x.inicio || x.criado_em).localeCompare(String(y.inicio || y.criado_em)))[0];
+  if (!a) return;
+  openModal(avisoHtml(a)); $('#modal').classList.add('centro');
+}
+function cardAvisos(){
+  const L = (S.avisos || []).slice().sort((a, b) => String(b.criado_em || '').localeCompare(String(a.criado_em || '')));
+  const ativos = L.filter(a => avSit(a) !== 'encerrado'), velhos = L.filter(a => avSit(a) === 'encerrado').slice(0, 3);
+  const tag = a => ({ andamento:'<span class="tag" style="background:#fde4e1;color:#b42318">no ar agora</span>', agendado:'<span class="tag w">agendado · já aparece</span>', encerrado:'<span class="tag b">encerrado</span>' })[avSit(a)];
+  const lin = a => `<div class="av-l"><div style="font-size:20px">${(AV_TIPOS[a.tipo] || AV_TIPOS.geral).ic}</div><div style="flex:1;min-width:0"><b>${esc(a.titulo)}</b> ${tag(a)}<div class="small">${avPeriodo(a).replace('📅 ', '') || 'sem horário'} · ${esc(AV_PUBLICO[a.publico] || AV_PUBLICO.todos)}</div></div>
+    <button class="btn sm" data-act="avPrevia" data-id="${esc(a.id)}">Ver</button>${avSit(a) !== 'encerrado' ? `<button class="btn sm" data-act="avEditar" data-id="${esc(a.id)}">Editar</button><button class="btn sm bad" data-act="avEncerrar" data-id="${esc(a.id)}">Encerrar</button>` : ''}</div>`;
+  return `<div class="card"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:220px"><h3 style="margin:0">📢 Avisos aos clientes</h3>
+    <div class="small">Manutenção ou instabilidade na emissão? O aviso aparece numa caixa no centro da tela quando o cliente abre o sistema, até o fim do horário.</div></div>
+    <button class="btn pri" data-act="avNovo">+ Novo aviso</button></div>
+    ${ativos.length ? ativos.map(lin).join('') : '<div class="small" style="margin-top:8px">Nenhum aviso no ar.</div>'}
+    ${velhos.length ? `<details style="margin-top:6px"><summary class="small">Últimos encerrados</summary>${velhos.map(lin).join('')}</details>` : ''}</div>`;
+}
+const avLocal = iso => { if (!iso) return ''; const d = new Date(iso); const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+function formAviso(id){
+  const a = id ? (S.avisos || []).find(x => x.id === id) : null;
+  S.avForm = a ? { ...a } : { tipo:'manutencao', publico:'nfse', titulo:AV_TIPOS.manutencao.tit, texto:AV_TIPOS.manutencao.txt, inicio:'', fim:'' };
+  renderFormAviso();
+}
+function renderFormAviso(){
+  const f = S.avForm;
+  openModal(`${mhead(f.id ? 'Editar aviso' : 'Novo aviso aos clientes')}
+  <label>Tipo</label><div class="seg">${Object.entries(AV_TIPOS).map(([k, t]) => `<button data-act="avTipo" data-id="${k}" class="${f.tipo === k ? 'on' : ''}">${t.ic} ${t.rot}</button>`).join('')}</div>
+  ${sel('avPub', 'Quem vai ver', f.publico, Object.entries(AV_PUBLICO))}
+  ${fld('avTit', 'Título', f.titulo)}
+  <div class="row"><div><label for="avIni">Começa em</label><input id="avIni" type="datetime-local" value="${avLocal(f.inicio)}"></div><div><label for="avFim">Termina em</label><input id="avFim" type="datetime-local" value="${avLocal(f.fim)}"></div></div>
+  <p class="small">O aviso já aparece para os clientes a partir de agora (para eles se prepararem) e some sozinho quando passar o horário de término. Sem término, fica no ar até você clicar em Encerrar.</p>
+  <label for="avTxt">Mensagem</label><textarea id="avTxt" rows="6">${esc(f.texto)}</textarea>
+  <div id="errM"></div>
+  <div class="actions"><button class="btn" data-act="fechar">Cancelar</button><button class="btn" data-act="avVerForm">Ver prévia</button><button class="btn pri" data-act="avSalvar">${f.id ? 'Salvar' : 'Publicar aviso'}</button></div>`);
+  $('#mbox').classList.add('compacto');
+}
+function lerFormAviso(){
+  const f = S.avForm, iso = v => v ? v + ':00-03:00' : '';
+  Object.assign(f, { publico:val('avPub') || 'todos', titulo:val('avTit'), texto:($('#avTxt') || {}).value || '', inicio:iso(val('avIni')), fim:iso(val('avFim')) });
+  return f;
+}
+async function salvarAviso(btn){
+  const f = lerFormAviso();
+  if (!f.titulo) return $('#errM').innerHTML = '<div class="msg err">Escreva o título do aviso.</div>';
+  if (f.inicio && f.fim && Date.parse(f.fim) <= Date.parse(f.inicio)) return $('#errM').innerHTML = '<div class="msg err">O término precisa ser depois do começo.</div>';
+  if (f.fim && Date.parse(f.fim) <= Date.now()) return $('#errM').innerHTML = '<div class="msg err">O horário de término já passou.</div>';
+  btn.disabled = true;
+  const id = f.id || uid(), d = { tipo:f.tipo, publico:f.publico, titulo:f.titulo, texto:f.texto.trim(), inicio:f.inicio || null, fim:f.fim || null,
+    criado_em:f.criado_em || isoNow(), versao:isoNow(), por:S.meuEmail };
+  try { await db.collection('avisos').doc(id).set(d); closeModal(); toast(f.id ? 'Aviso atualizado.' : 'Aviso publicado: os clientes vão ver ao abrir o sistema.'); await carregarAvisos(); render(); }
+  catch(e){ btn.disabled = false; $('#errM').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+}
 function vAdmin(){
   if (!S.adm){ admCarregar(); return `<div class="card empty">${S.admErro ? esc(S.admErro) : 'Carregando o painel…'}</div>`; }
   setTimeout(() => admCarregar(), 0);
@@ -3054,6 +3157,7 @@ function vAdmin(){
   const valMens = e => e.sem_mensalidade ? 'cortesia' : e.plano && e.plano.id ? brl(valorMensEmp(e)) + '<small style="font-weight:400;font-size:11px">/mês</small>' + (mensEsp(e) ? '<div><span class="tag" style="font-size:10px;background:#efe9ff;color:#5a3fc0">valor especial</span></div>' : '') : '<span class="small">sem plano</span>';
   const sitMens = e => { const x = sitNotaone(e); return `<span class="tag ${x.cls}">${esc(x.txt)}</span>`; };
   return `<div class="card" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1"><h2 style="margin:0">Painel NotaOne</h2><div class="small">Todas as empresas do sistema · atualizado ${new Date(S.adm.em).toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' })}</div></div><button class="btn" data-act="admAtualizar">Atualizar</button></div>
+  ${cardAvisos()}
   ${cardDemo()}
   ${cardCadastros()}
   ${(() => { const L = ((S.adm || {}).lista || []).filter(precisaGerarAsaas); return L.length ? `<div class="card" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-left:4px solid #C6F432"><div style="flex:1;min-width:240px"><b>${L.length} empresa(s) ainda sem cobrança no Asaas</b><div class="small">${esc(L.map(nomeEmp).join(', '))}. Gerar cria a assinatura e o boleto/PIX do próximo vencimento de cada uma (o vencimento que já aparece na lista).</div></div><button class="btn pri" data-act="admGerarTodas">Gerar cobranças de todas</button></div>` : ''; })()}
@@ -3507,6 +3611,19 @@ document.addEventListener('change', ev => {
 });
 
 async function acoesAdmin(a, t, id){
+  if (a === 'avEntendi'){ const v = (S.avisos || []).find(x => x.id === id); try { sessionStorage.setItem('notaone.aviso.' + id + '.' + ((v || {}).versao || ''), '1'); } catch(_){} closeModal(); setTimeout(() => mostrarAvisoSePreciso(0), 300); return true; }
+  if (['avNovo','avEditar','avTipo','avSalvar','avPrevia','avVerForm','avFecharPrevia','avEncerrar'].includes(a)){
+    if (!S.adminPlat) return true;
+    if (a === 'avNovo'){ formAviso(); return true; }
+    if (a === 'avEditar'){ formAviso(id); return true; }
+    if (a === 'avTipo'){ const f = lerFormAviso(), velho = AV_TIPOS[f.tipo] || {}; if (!f.titulo || f.titulo === velho.tit) f.titulo = AV_TIPOS[id].tit; if (!f.texto.trim() || f.texto === velho.txt) f.texto = AV_TIPOS[id].txt; f.tipo = id; renderFormAviso(); return true; }
+    if (a === 'avSalvar'){ await salvarAviso(t); return true; }
+    if (a === 'avPrevia'){ const v = (S.avisos || []).find(x => x.id === id); if (v){ S.avVoltar = null; openModal(avisoHtml(v, true)); $('#modal').classList.add('centro'); } return true; }
+    if (a === 'avVerForm'){ const f = lerFormAviso(); S.avVoltar = true; openModal(avisoHtml({ ...f }, true)); $('#modal').classList.add('centro'); return true; }
+    if (a === 'avFecharPrevia'){ if (S.avVoltar){ S.avVoltar = null; renderFormAviso(); } else closeModal(); return true; }
+    if (a === 'avEncerrar'){ const v = (S.avisos || []).find(x => x.id === id); if (!v || !confirm('Encerrar este aviso? Ele deixa de aparecer para os clientes.')) return true;
+      try { const { id:_i, ...d } = v; await db.collection('avisos').doc(id).set({ ...d, encerrado_em:isoNow() }); toast('Aviso encerrado.'); await carregarAvisos(); render(); } catch(e){ toast(e.message); } return true; }
+  }
   if (!['admAtualizar','admAbrir','admSair','admMais','admPlanilha','admBaixa','admBaixaOk','admDesfazer','admValor','admValorOk','admValorPlano','admExcluir','admExcluirOk','admGerar','admGerarTodas','demoAbrir','demoSair','demoReiniciar','demoComo','admCadF','admCadMais','admCadReenviar','admCadConfirmar'].includes(a)) return false;
   if (a === 'demoSair'){ demoSair(); return true; }
   if (a === 'demoComo'){ if (S.demo){ S.demoComo = t.dataset.u || null; S.prVistos = null; await carregarPapel(S.empId); S.tab = S.demoComo ? (abas()[0] || ['inicio'])[0] : 'inicio'; render(); toast(S.demoComo ? 'Agora você está vendo como ' + t.textContent + ' (executor).' : 'De volta como administrador.'); } return true; }
@@ -3975,7 +4092,7 @@ async function aoMudarSessao(session){
   const { data:adm } = await SB.rpc('eh_admin'); S.adminPlat = !!adm; S.suporte = null; S.minhas = null;
   // administrador da plataforma lê todas as empresas (Painel NotaOne), mas o sistema dele continua mostrando só as suas
   if (S.adminPlat){ const { data:ms } = await SB.from('membros').select('empresa_id').eq('user_id', uidAtual); S.minhas = new Set((ms || []).map(x => x.empresa_id)); }
-  startDb(); carregarNcm(); render(); renderBadge();
+  startDb(); carregarNcm(); carregarAvisos(); render(); renderBadge();
   // cadastro feito pelo site: no primeiro acesso a empresa é criada sozinha com os dados digitados lá (pedido do Lucas, 03/12/2026);
   // faltando algum dado (cadastro antigo do site), abre o cadastro da empresa já preenchido
   if (S.meuMeta && (dig(S.meuMeta.cnpj).length === 14 || (S.meuMeta.tipo === 'cpf' && dig(S.meuMeta.cpf).length === 11))){
