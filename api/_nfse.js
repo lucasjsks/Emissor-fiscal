@@ -114,15 +114,33 @@ export function montarEnvio(cli, d){
   if (txt(s.info)) servico.informacoesComplementares = txt(s.info, 2000);
   const valores = { total:r2(v.total), aliquotaIss:r2(v.aliquota), issRetido:!!v.iss_retido };
   if (r2(v.desconto) > 0) valores.descontoIncondicionado = r2(v.desconto);
-  // IBS/CBS (pedido do Lucas, 02/12/2026): vai explícito com o padrão da empresa cliente; vazio = a Notaas resolve pelo projeto/Anexo VIII
-  const P = cli.padrao || {}, ibscbs = {};
-  if (dig(P.cst_ibscbs)) ibscbs.cst = dig(P.cst_ibscbs);
-  if (dig(P.cclasstrib)) ibscbs.classificacaoTributaria = dig(P.cclasstrib);
-  if (dig(P.indop)) ibscbs.indicadorOperacao = dig(P.indop);
+  // IBS/CBS (pedido do Lucas, 02/12/2026): vai explícito com o padrão da empresa cliente; vazio = a Notaas resolve pelo projeto/Anexo VIII.
+  // A nota pode trocar o padrão (v.ibscbs, pedido do Lucas, 03/12/2026)
+  const P = cli.padrao || {}, N = v.ibscbs || {}, ibscbs = {};
+  const cst = dig(N.cst || P.cst_ibscbs), cct = dig(N.cclasstrib || P.cclasstrib), iop = dig(N.indop || P.indop);
+  if (cst) ibscbs.cst = cst;
+  if (cct) ibscbs.classificacaoTributaria = cct;
+  if (iop) ibscbs.indicadorOperacao = iop;
   if (Object.keys(ibscbs).length) valores.ibscbs = ibscbs;
+  // tributos federais (pedido do Lucas, 03/12/2026): PIS/COFINS de apuração própria (empresa do regime normal) e retenções na fonte
+  const f = v.federais || {}, baseFed = r2(r2(v.total) - r2(v.desconto));
+  const aP = r2(f.aliq_pis), aC = r2(f.aliq_cofins), pcst = dig(f.pis_cst).slice(0, 2);
+  if (pcst || aP > 0 || aC > 0){
+    valores.pisCofins = { ...(pcst ? { cst:pcst.padStart(2, '0') } : {}), baseCalculo:baseFed };
+    if (aP > 0){ valores.pisCofins.aliquotaPis = aP; valores.pisCofins.valorPis = r2(baseFed * aP / 100); }
+    if (aC > 0){ valores.pisCofins.aliquotaCofins = aC; valores.pisCofins.valorCofins = r2(baseFed * aC / 100); }
+  }
+  [['ret_irrf', 'retencaoIrrf'], ['ret_cp', 'retencaoCp'], ['ret_csll', 'retencaoCsll'], ['ret_pis', 'retencaoPis'], ['ret_cofins', 'retencaoCofins']]
+    .forEach(([k, campo]) => { if (r2(f[k]) > 0) valores[campo] = r2(f[k]); });
   const body = { referencia:d.ref, tomador, servico, valores };
   if (/^\d{4}-\d{2}$/.test(d.competencia || '')) body.competencia = d.competencia;
   return body;
+}
+// resumo dos tributos federais que foram na nota (para mostrar e duplicar)
+export function fedDaNota(val = {}){
+  const pc = val.pisCofins || {}, o = { pis_cst:pc.cst || '', aliq_pis:pc.aliquotaPis || 0, aliq_cofins:pc.aliquotaCofins || 0, valor_pis:pc.valorPis || 0, valor_cofins:pc.valorCofins || 0,
+    ret_irrf:val.retencaoIrrf || 0, ret_cp:val.retencaoCp || 0, ret_csll:val.retencaoCsll || 0, ret_pis:val.retencaoPis || 0, ret_cofins:val.retencaoCofins || 0 };
+  return Object.values(o).some(x => x) ? o : null;
 }
 export function conferirNota(cli, d){
   const e = [], s = d.servico || {}, v = d.valores || {}, td = dig((d.tomador || {}).doc);
@@ -136,6 +154,10 @@ export function conferirNota(cli, d){
   const cod = dig(s.codigo || ((cli || {}).padrao || {}).codigo);
   if (cod && cod.length !== 6) e.push('O código do serviço (tributação nacional) tem 6 dígitos.');
   if (d.competencia && !/^\d{4}-\d{2}$/.test(d.competencia)) e.push('Competência inválida.');
+  const f = v.federais || {}, base = r2(v.total) - r2(v.desconto);
+  if (r2(f.aliq_pis) < 0 || r2(f.aliq_pis) > 20 || r2(f.aliq_cofins) < 0 || r2(f.aliq_cofins) > 20) e.push('Confira as alíquotas de PIS/COFINS.');
+  const ret = ['ret_irrf', 'ret_cp', 'ret_csll', 'ret_pis', 'ret_cofins'].reduce((a, k) => a + Math.max(0, r2(f[k])), 0);
+  if (ret > 0 && ret >= base) e.push('As retenções federais não podem passar do valor do serviço.');
   return e;
 }
 
@@ -216,7 +238,10 @@ export async function acaoNfse(req, b, u, papel){
     const cli = { ...(antigo || {}), id, doc:d, razao:txt(c.razao, 150).toUpperCase(), fantasia:txt(c.fantasia, 80), im:txt(c.im, 20), regime:String(c.regime),
       email:txt(c.email, 80), telefone:txt(c.telefone, 20), cep:dig(c.cep), logradouro:txt(c.logradouro, 120), numero:txt(c.numero, 10), bairro:txt(c.bairro, 60),
       municipio:txt(c.municipio, 60), uf:txt(c.uf, 2).toUpperCase(), ibge:dig(c.ibge),
-      padrao:{ codigo:dig((c.padrao || {}).codigo), codigo_municipal:txt((c.padrao || {}).codigo_municipal, 20), nbs:dig((c.padrao || {}).nbs), cst_ibscbs:dig((c.padrao || {}).cst_ibscbs), cclasstrib:dig((c.padrao || {}).cclasstrib), indop:dig((c.padrao || {}).indop), descricao:txt((c.padrao || {}).descricao, 2000), aliquota:(c.padrao || {}).aliquota === '' || (c.padrao || {}).aliquota == null ? '' : r2((c.padrao || {}).aliquota) },
+      padrao:{ codigo:dig((c.padrao || {}).codigo), codigo_municipal:txt((c.padrao || {}).codigo_municipal, 20), nbs:dig((c.padrao || {}).nbs), cst_ibscbs:dig((c.padrao || {}).cst_ibscbs), cclasstrib:dig((c.padrao || {}).cclasstrib), indop:dig((c.padrao || {}).indop), descricao:txt((c.padrao || {}).descricao, 2000), aliquota:(c.padrao || {}).aliquota === '' || (c.padrao || {}).aliquota == null ? '' : r2((c.padrao || {}).aliquota),
+        // tributos federais padrão (pedido do Lucas, 03/12/2026): PIS/COFINS próprios e % de retenção
+        ...Object.fromEntries(['aliq_pis', 'aliq_cofins', 'pr_irrf', 'pr_cp', 'pr_csll', 'pr_pis', 'pr_cofins'].map(k => [k, Math.min(30, Math.max(0, r2((c.padrao || {})[k])))])),
+        pis_cst:dig((c.padrao || {}).pis_cst).slice(0, 2) },
       ativo:antigo ? antigo.ativo !== false : true, atualizado_em:isoBR(), ...(antigo ? {} : { criado_em:isoBR(), criado_por:u.id }) };
     const corpo = projetoDe(cli, amb);
     let pid = (cli.notaas || {}).project_id;
@@ -317,7 +342,8 @@ export async function acaoNfse(req, b, u, papel){
       tomador:{ doc:dig(tom.doc), nome:txt(tom.nome, 150), email:txt(tom.email, 80), telefone:txt(tom.telefone, 20) },
       servico:{ descricao:envio.servico.descricao, codigo:envio.servico.codigo || '', info:envio.servico.informacoesComplementares || '' },
       valor:r2(v.total), desconto:r2(v.desconto), aliquota:r2(v.aliquota), iss:r2((r2(v.total) - r2(v.desconto)) * r2(v.aliquota) / 100), iss_retido:!!v.iss_retido,
-      competencia:envio.competencia || isoBR().slice(0, 7), criada_em:isoBR(), emitida_por:u.id, envio };
+      competencia:envio.competencia || isoBR().slice(0, 7), criada_em:isoBR(), emitida_por:u.id, envio,
+      federais:fedDaNota(envio.valores), ibscbs:envio.valores.ibscbs || null };
     if (r.status === 202 || r.status === 200 || r.status === 201){
       Object.assign(nota, { invoice_id:r.body.invoiceId || r.body.id, status:'processando', notaas_status:r.body.status || 'queued' });
     } else {

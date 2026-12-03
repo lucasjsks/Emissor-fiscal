@@ -20,6 +20,14 @@
   const mesNome = m => m ? MES[+m.slice(5, 7) - 1] + '/' + m.slice(0, 4) : '';
   const fone = t => { const d = dig(t); return d.length >= 10 ? (d.startsWith('55') ? d : '55' + d) : ''; };
   const docOk = d => { d = dig(d); return d.length === 14 ? cnpjOk(d) : d.length === 11 ? cpfOk(d) : false; };
+  // CST do PIS/COFINS (tabela da Receita) — para empresa do regime normal
+  const CST_PIS = [['', '— não informar —'], ['01', '01 · Tributável (alíquota básica)'], ['02', '02 · Tributável (alíquota diferenciada)'], ['03', '03 · Tributável (por unidade)'], ['04', '04 · Monofásica (alíquota zero)'],
+    ['05', '05 · Substituição tributária'], ['06', '06 · Alíquota zero'], ['07', '07 · Isenta'], ['08', '08 · Sem incidência'], ['09', '09 · Com suspensão'], ['49', '49 · Outras saídas'], ['99', '99 · Outras operações']];
+  const fmtPct = v => v ? String(v).replace('.', ',') : '';
+  // nota antiga/rejeitada: lê os tributos federais do que foi enviado
+  const fedEnvio = n => { const v = (n.envio || {}).valores || {}, pc = v.pisCofins || {};
+    const o = { pis_cst:pc.cst || '', aliq_pis:pc.aliquotaPis || 0, aliq_cofins:pc.aliquotaCofins || 0, ret_irrf:v.retencaoIrrf || 0, ret_cp:v.retencaoCp || 0, ret_csll:v.retencaoCsll || 0, ret_pis:v.retencaoPis || 0, ret_cofins:v.retencaoCofins || 0 };
+    return Object.values(o).some(x => x) ? o : null; };
   const REGIME = { '1':'Simples Nacional / MEI', '2':'Simples — excesso de sublimite', '3':'Regime normal (Lucro Presumido/Real)' };
 
   const clientes = () => (S.ns_empresas || []).slice().sort((a, b) => (a.fantasia || a.razao || '').localeCompare(b.fantasia || b.razao || ''));
@@ -106,11 +114,42 @@
       <div class="ns-r3">${fld('nsfCod', 'Código do serviço (nacional)', S_.codigo || p.codigo || '', 'inputmode="numeric" maxlength="6" placeholder="6 dígitos"')}${fld('nsfComp', 'Competência', base.competencia || mesAtual(), 'type="month"')}${fld('nsfInfo', 'Informações complementares', S_.info || '', 'placeholder="opcional"')}</div>
       <h3>4. Valores</h3>
       <div class="ns-r4">${fld('nsfValor', 'Valor do serviço *', base.valor ? fmtRS(base.valor) : '', 'data-rs inputmode="decimal"')}${fld('nsfDescNt', 'Desconto', base.desconto ? fmtRS(base.desconto) : '', 'data-rs inputmode="decimal"')}${fld('nsfAliq', 'Alíquota ISS (%)', aliq, 'inputmode="decimal" placeholder="ex.: 2"')}<div><label>&nbsp;</label><label class="chk"><input type="checkbox" id="nsfRetido" ${base.iss_retido ? 'checked' : ''}> ISS retido</label></div></div>
+      ${blocoTributos(c, base)}
       <div id="nsfResumo" class="ns-resumo"></div>
       <div id="errM"></div>
       <div class="actions"><button class="btn pri" data-act="nsEmitir">Emitir NFS-e</button></div></div>`);
     $('#mbox').classList.add('compacto');
     resumoForm();
+  }
+  // 5. Tributos federais e IBS/CBS (pedido do Lucas, 03/12/2026: o DANFSe tem esses quadros e a empresa do regime normal precisa preencher)
+  function blocoTributos(c, base){
+    const p = c.padrao || {}, F = base.federais || null, I = base.ibscbs || {};
+    const temPadrao = p.pis_cst || p.aliq_pis || p.aliq_cofins || ['pr_irrf', 'pr_cp', 'pr_csll', 'pr_pis', 'pr_cofins'].some(k => p[k]);
+    const aberto = !!F || c.regime === '3' || temPadrao;
+    const vR = k => F ? (F[k] ? fmtRS(F[k]) : '') : '';
+    S.nsRetAuto = !F; // nota nova: as retenções acompanham o valor pelos % do padrão (enquanto ninguém mexer nelas)
+    return `<details class="ns-det" id="nsfTrib" ${aberto ? 'open' : ''}><summary><b>5. Tributos federais e IBS/CBS</b> <span class="small">${c.regime === '3' ? '· empresa do regime normal: confira' : '· Simples: normalmente fica em branco'}</span></summary>
+      <p class="small" style="margin:6px 0 2px"><b>PIS/COFINS — débito de apuração própria</b></p>
+      <div class="ns-r4">${sp2(sel('nsfPisCst', 'CST PIS/COFINS', F ? F.pis_cst || '' : p.pis_cst || '', CST_PIS))}${fld('nsfAPis', 'Alíquota PIS (%)', fmtPct(F ? F.aliq_pis : p.aliq_pis), 'inputmode="decimal"')}${fld('nsfACof', 'Alíquota COFINS (%)', fmtPct(F ? F.aliq_cofins : p.aliq_cofins), 'inputmode="decimal"')}</div>
+      <p class="small" style="margin:8px 0 2px"><b>Retenções na fonte</b> (R$) <label class="chk" style="display:inline-flex;margin:0 0 0 10px"><input type="checkbox" id="nsfRetFed" ${F ? (['ret_irrf', 'ret_cp', 'ret_csll', 'ret_pis', 'ret_cofins'].some(k => F[k]) ? 'checked' : '') : ['pr_irrf', 'pr_cp', 'pr_csll', 'pr_pis', 'pr_cofins'].some(k => p[k]) ? 'checked' : ''}> Tomador retém (calcula pelos % do prestador)</label></p>
+      <div class="ns-r4 ns-r5">${fld('nsfRIr', 'IRRF', vR('ret_irrf'), 'data-rs data-ret inputmode="decimal"')}${fld('nsfRCp', 'INSS / CP', vR('ret_cp'), 'data-rs data-ret inputmode="decimal"')}${fld('nsfRCsll', 'CSLL', vR('ret_csll'), 'data-rs data-ret inputmode="decimal"')}${fld('nsfRPis', 'PIS retido', vR('ret_pis'), 'data-rs data-ret inputmode="decimal"')}${fld('nsfRCof', 'COFINS retida', vR('ret_cofins'), 'data-rs data-ret inputmode="decimal"')}</div>
+      <p class="small" style="margin:8px 0 2px"><b>IBS/CBS</b> · vem do cadastro do prestador; mude só se esta nota for diferente</p>
+      <div class="ns-r4">${fld('nsfCst', 'CST IBS/CBS', I.cst || p.cst_ibscbs || '', 'inputmode="numeric" maxlength="3" placeholder="padrão"')}${fld('nsfClass', 'cClassTrib', I.classificacaoTributaria || p.cclasstrib || '', 'inputmode="numeric" maxlength="6" placeholder="padrão"')}${fld('nsfIndOp', 'cIndOp', I.indicadorOperacao || p.indop || '', 'inputmode="numeric" maxlength="6" placeholder="padrão"')}<div></div></div>
+      <p class="small" style="margin:4px 0 0">Os valores do IBS e da CBS (base, alíquotas e valor apurado) são calculados pelo Emissor Nacional a partir do CST e do cClassTrib.</p></details>`;
+  }
+  // retenções pelos % do prestador (só enquanto o usuário não mexeu nelas)
+  function calcRetencoes(forcar){
+    const c = cliDe(val('nsfCli')); if (!c || !$('#nsfRetFed')) return;
+    const p = c.padrao || {}, on = $('#nsfRetFed').checked, base = Math.max(0, rs(val('nsfValor')) - rs(val('nsfDescNt')));
+    if (!forcar && !S.nsRetAuto) return;
+    [['nsfRIr', 'pr_irrf'], ['nsfRCp', 'pr_cp'], ['nsfRCsll', 'pr_csll'], ['nsfRPis', 'pr_pis'], ['nsfRCof', 'pr_cofins']].forEach(([id, k]) => {
+      const el = $('#' + id); const v = on && num(p[k]) > 0 ? r2(base * num(p[k]) / 100) : 0; el.value = v > 0 ? fmtRS(v) : ''; });
+  }
+  function federaisForm(){
+    if (!$('#nsfTrib')) return null;
+    const o = { pis_cst:val('nsfPisCst'), aliq_pis:num(val('nsfAPis')), aliq_cofins:num(val('nsfACof')),
+      ret_irrf:rs(val('nsfRIr')), ret_cp:rs(val('nsfRCp')), ret_csll:rs(val('nsfRCsll')), ret_pis:rs(val('nsfRPis')), ret_cofins:rs(val('nsfRCof')) };
+    return Object.values(o).some(x => x) ? o : null;
   }
   function avisoCert(c){
     if (!c) return '';
@@ -121,7 +160,9 @@
   function resumoForm(){
     const el = $('#nsfResumo'); if (!el) return;
     const v = rs(val('nsfValor')), d = rs(val('nsfDescNt')), a = num(val('nsfAliq')), base = Math.max(0, v - d), iss = r2(base * a / 100), ret = $('#nsfRetido') && $('#nsfRetido').checked;
-    el.innerHTML = v > 0 ? `<div><span>Base de cálculo</span><b>${brl(base)}</b></div><div><span>ISS (${pct(a)})</span><b>${brl(iss)}</b></div><div><span>${ret ? 'Tomador paga (com ISS retido)' : 'Valor líquido'}</span><b>${brl(ret ? base - iss : base)}</b></div>` : '';
+    const f = federaisForm() || {}, retFed = r2(['ret_irrf', 'ret_cp', 'ret_csll', 'ret_pis', 'ret_cofins'].reduce((x, k) => x + (f[k] || 0), 0));
+    const pisCof = r2(base * (f.aliq_pis || 0) / 100 + base * (f.aliq_cofins || 0) / 100);
+    el.innerHTML = v > 0 ? `<div><span>Base de cálculo</span><b>${brl(base)}</b></div><div><span>ISS (${pct(a)})</span><b>${brl(iss)}</b></div>${pisCof ? `<div><span>PIS/COFINS próprios</span><b>${brl(pisCof)}</b></div>` : ''}${retFed ? `<div><span>Retenções federais</span><b>${brl(retFed)}</b></div>` : ''}<div><span>${ret || retFed ? 'Valor líquido (com retenções)' : 'Valor líquido'}</span><b>${brl(base - (ret ? iss : 0) - retFed)}</b></div>` : '';
   }
   // campos em reais (data-rs): o núcleo formata "R$ 1.250,00"; numRS do núcleo lê de volta (vazio = 0)
   const rs = v => { const n = numRS(v); return isNaN(n) ? 0 : r2(n); };
@@ -131,7 +172,8 @@
       tomador:{ doc:dig(val('nsfTomDoc')), nome:val('nsfTomNome'), email:val('nsfTomEmail'), telefone:val('nsfTomFone'),
         endereco:{ cep:dig(val('nsfTomCep')), logradouro:val('nsfTomLog'), numero:val('nsfTomNum'), bairro:val('nsfTomBai'), cidade:val('nsfTomCid'), uf:val('nsfTomUf').toUpperCase() } },
       servico:{ descricao:val('nsfDesc'), codigo:dig(val('nsfCod')), info:val('nsfInfo') },
-      valores:{ total:rs(val('nsfValor')), desconto:rs(val('nsfDescNt')), aliquota:num(val('nsfAliq')), iss_retido:$('#nsfRetido').checked },
+      valores:{ total:rs(val('nsfValor')), desconto:rs(val('nsfDescNt')), aliquota:num(val('nsfAliq')), iss_retido:$('#nsfRetido').checked,
+        federais:federaisForm(), ibscbs:$('#nsfCst') ? { cst:dig(val('nsfCst')), cclasstrib:dig(val('nsfClass')), indop:dig(val('nsfIndOp')) } : null },
       competencia:val('nsfComp') };
   }
   function conferir(d){
@@ -144,6 +186,12 @@
     if (d.tomador.doc && !docOk(d.tomador.doc)) e.push('CPF/CNPJ do tomador inválido.');
     if (d.tomador.doc.length === 14 && d.tomador.nome.length < 2) e.push('Informe a razão social do tomador.');
     if (d.servico.codigo && d.servico.codigo.length !== 6) e.push('O código do serviço tem 6 dígitos.');
+    const I = d.valores.ibscbs || {};
+    if (I.cst && I.cst.length !== 3) e.push('O CST do IBS/CBS tem 3 dígitos (ex.: 000).');
+    if (I.cclasstrib && I.cclasstrib.length !== 6) e.push('O cClassTrib tem 6 dígitos (ex.: 000001).');
+    if (I.indop && I.indop.length !== 6) e.push('O cIndOp tem 6 dígitos.');
+    const f = d.valores.federais || {}, retFed = ['ret_irrf', 'ret_cp', 'ret_csll', 'ret_pis', 'ret_cofins'].reduce((x, k) => x + (f[k] || 0), 0);
+    if (retFed > 0 && retFed >= d.valores.total - d.valores.desconto) e.push('As retenções federais não podem passar do valor do serviço.');
     return e;
   }
   async function emitir(t){
@@ -185,7 +233,7 @@
       <div class="ns-g"><div><small>Prestador</small><b>${esc(nomeCli(c) || n.cliente_nome)}</b><span>${fmtDoc(n.cliente_doc || c.doc || '')}</span></div>
         <div><small>Tomador</small><b>${esc(tom.nome || 'Não identificado')}</b><span>${tom.doc ? fmtDoc(tom.doc) : ''}${tom.email ? ' · ' + esc(tom.email) : ''}</span></div></div>
       <p><b>Serviço:</b> ${esc((n.servico || {}).descricao || '')}${(n.servico || {}).codigo ? `<br><span class="small">Código ${esc(n.servico.codigo)}</span>` : ''}</p>
-      <div class="ns-resumo"><div><span>Valor</span><b>${brl(n.valor)}</b></div>${num(n.desconto) ? `<div><span>Desconto</span><b>${brl(n.desconto)}</b></div>` : ''}<div><span>ISS (${pct(n.aliquota)})${n.iss_retido ? ' retido' : ''}</span><b>${brl(n.iss)}</b></div></div>
+      <div class="ns-resumo"><div><span>Valor</span><b>${brl(n.valor)}</b></div>${num(n.desconto) ? `<div><span>Desconto</span><b>${brl(n.desconto)}</b></div>` : ''}<div><span>ISS (${pct(n.aliquota)})${n.iss_retido ? ' retido' : ''}</span><b>${brl(n.iss)}</b></div>${fedResumo(n)}</div>
       ${n.chave ? `<p class="small" style="word-break:break-all">Chave de acesso: ${esc(n.chave)}</p>` : ''}
       <p class="small">Emitida em ${dataBR(n.criada_em)} às ${String(n.criada_em || '').slice(11, 16)}${n.cancelada_em ? ' · cancelada em ' + dataBR(String(n.cancelada_em).slice(0, 10)) : ''}${(n.cancel || {}).motivo ? ' · motivo: ' + esc(n.cancel.motivo) : ''}</p>
       <div class="actions ns-acoes" style="justify-content:flex-start;flex-wrap:wrap">
@@ -196,6 +244,13 @@
         ${problema(n) && pode('emitir') ? `<button class="btn pri" data-act="nsCorrigir" data-id="${esc(n.id)}">Corrigir e emitir de novo</button>` : ''}
         ${valida(n) && pode('emitir') ? `<button class="btn" data-act="nsCopiar" data-id="${esc(n.id)}">Duplicar nota</button>` : ''}
         ${valida(n) && pode('empresa') ? `<button class="btn bad" data-act="nsCancelar" data-id="${esc(n.id)}">Cancelar nota</button>` : ''}</div>`);
+  }
+  function fedResumo(n){
+    const f = n.federais || fedEnvio(n); if (!f) return '';
+    const ret = [['ret_irrf', 'IRRF'], ['ret_cp', 'INSS'], ['ret_csll', 'CSLL'], ['ret_pis', 'PIS ret.'], ['ret_cofins', 'COFINS ret.']].filter(([k]) => f[k] > 0);
+    const base = r2(num(n.valor) - num(n.desconto)), pis = f.valor_pis || r2(base * (f.aliq_pis || 0) / 100), cof = f.valor_cofins || r2(base * (f.aliq_cofins || 0) / 100);
+    return (pis ? `<div><span>PIS (${pct(f.aliq_pis)})</span><b>${brl(pis)}</b></div>` : '') + (cof ? `<div><span>COFINS (${pct(f.aliq_cofins)})</span><b>${brl(cof)}</b></div>` : '')
+      + ret.map(([k, t]) => `<div><span>${t} retido</span><b>${brl(f[k])}</b></div>`).join('');
   }
   async function abrirDoc(id, tipo){
     const n = notas().find(x => x.id === id); if (!n) return;
@@ -279,6 +334,11 @@
       <h3>IBS/CBS <span class="small" style="font-weight:400">· vão em todas as notas desta empresa</span></h3>
       <div class="ns-r4">${fld('nsePCst', 'CST IBS/CBS', p.cst_ibscbs || '000', 'inputmode="numeric" maxlength="3"')}${fld('nsePClass', 'cClassTrib', p.cclasstrib || '000001', 'autocomplete="off" placeholder="código ou nome"')}${fld('nsePIndOp', 'cIndOp', p.indop, 'autocomplete="off" placeholder="código ou nome"')}${fld('nsePNbs', 'NBS', p.nbs ? fmtNbs(p.nbs) : '', 'autocomplete="off" placeholder="código ou nome"')}</div>
       <p class="small" style="margin:4px 0 0">💡 Comece a digitar o código ou o nome: o sistema mostra as opções da tabela oficial (Anexo VIII). Escolhendo o código do serviço e a NBS, o cIndOp e o cClassTrib vêm sozinhos.</p>
+      <h3>Tributos federais <span class="small" style="font-weight:400">· empresa do regime normal (Lucro Presumido/Real). No Simples, deixe em branco</span></h3>
+      <div class="ns-r4">${sp2(sel('nsePPisCst', 'CST PIS/COFINS', p.pis_cst || '', CST_PIS))}${fld('nsePAPis', 'Alíquota PIS (%)', fmtPct(p.aliq_pis), 'inputmode="decimal" placeholder="ex.: 0,65"')}${fld('nsePACof', 'Alíquota COFINS (%)', fmtPct(p.aliq_cofins), 'inputmode="decimal" placeholder="ex.: 3"')}</div>
+      <div class="actions" style="justify-content:flex-start;margin:4px 0 0"><button class="btn sm" style="flex:0 0 auto" data-act="nsPisPadrao" data-id="presumido">Lucro Presumido (0,65% e 3%)</button><button class="btn sm" style="flex:0 0 auto" data-act="nsPisPadrao" data-id="real">Lucro Real (1,65% e 7,6%)</button></div>
+      <p class="small" style="margin:8px 0 2px"><b>Retenções na fonte</b> quando o tomador é empresa (%). Na nota elas vêm calculadas e dá para mudar ou tirar.</p>
+      <div class="ns-r4 ns-r5">${fld('nsePRIr', 'IRRF (%)', fmtPct(p.pr_irrf), 'inputmode="decimal" placeholder="ex.: 1,5"')}${fld('nsePRCp', 'INSS / CP (%)', fmtPct(p.pr_cp), 'inputmode="decimal" placeholder="ex.: 11"')}${fld('nsePRCsll', 'CSLL (%)', fmtPct(p.pr_csll), 'inputmode="decimal" placeholder="ex.: 1"')}${fld('nsePRPis', 'PIS retido (%)', fmtPct(p.pr_pis), 'inputmode="decimal" placeholder="ex.: 0,65"')}${fld('nsePRCof', 'COFINS retida (%)', fmtPct(p.pr_cofins), 'inputmode="decimal" placeholder="ex.: 3"')}</div>
       <div id="errM"></div>
       <div class="actions"><button class="btn pri" data-act="nsEmpSalvar" data-id="${esc(c.id || '')}">${novo ? 'Cadastrar empresa' : 'Salvar'}</button></div></div>`);
     $('#mbox').classList.add('compacto');
@@ -290,7 +350,9 @@
     const c = { doc:antigo ? antigo.doc : dig(val('nseDoc')), im:val('nseIm'), razao:val('nseRazao'), fantasia:val('nseFant'), regime:val('nseReg'), email:val('nseEmail'),
       cep:dig(val('nseCep')), logradouro:val('nseLog'), numero:val('nseNum'), bairro:val('nseBai'), municipio:val('nseMun'), uf:val('nseUf').toUpperCase(), ibge:dig(val('nseIbge')), telefone:val('nseFone'),
       padrao:{ codigo:dig(val('nsePCod')), aliquota:val('nsePAliq') === '' ? '' : num(val('nsePAliq')), descricao:val('nsePDesc'),
-        cst_ibscbs:dig(val('nsePCst')), cclasstrib:dig(val('nsePClass')), indop:dig(val('nsePIndOp')), nbs:dig(val('nsePNbs')) } };
+        cst_ibscbs:dig(val('nsePCst')), cclasstrib:dig(val('nsePClass')), indop:dig(val('nsePIndOp')), nbs:dig(val('nsePNbs')),
+        pis_cst:val('nsePPisCst'), aliq_pis:num(val('nsePAPis')), aliq_cofins:num(val('nsePACof')),
+        pr_irrf:num(val('nsePRIr')), pr_cp:num(val('nsePRCp')), pr_csll:num(val('nsePRCsll')), pr_pis:num(val('nsePRPis')), pr_cofins:num(val('nsePRCof')) } };
     const e = [];
     if (!docOk(c.doc)) e.push('CNPJ/CPF inválido.');
     if (c.razao.length < 3) e.push('Informe a razão social.');
@@ -586,7 +648,8 @@
       #nsSug .f{padding:6px 11px;font-size:11px;color:#8a93a6}.ns-acoes .btn{flex:0 0 auto;padding:9px 14px}
       .ns-tab>div{display:grid;grid-template-columns:2.2fr .7fr 1fr 1fr 1fr 92px;gap:8px;padding:8px 2px;border-bottom:1px solid #eef1f6;font-size:14px;align-items:center}.ns-tab small{display:block;font-size:11px;color:#5a6478}
       .ns-tab .h{font-size:11px;color:#5a6478;text-transform:uppercase}.ns-tab .t{font-weight:700;border-bottom:0;background:#f4f6fa;border-radius:10px;padding:8px 6px}
-      @media(max-width:760px){.ns-r3,.ns-r4{grid-template-columns:repeat(2,minmax(0,1fr))}.ns-stats{grid-template-columns:repeat(2,1fr)}.ns-g{grid-template-columns:1fr}.ns-tab>div{grid-template-columns:2fr .6fr 1.2fr 84px;font-size:13px}.ns-tab>div>span:nth-child(n+4):not(:last-child){display:none}}`;
+      .ns-r5{grid-template-columns:repeat(5,minmax(0,1fr))}#nsfTrib summary b{font-family:'Space Grotesk',sans-serif}
+      @media(max-width:760px){.ns-r3,.ns-r4,.ns-r5{grid-template-columns:repeat(2,minmax(0,1fr))}.ns-stats{grid-template-columns:repeat(2,1fr)}.ns-g{grid-template-columns:1fr}.ns-tab>div{grid-template-columns:2fr .6fr 1.2fr 84px;font-size:13px}.ns-tab>div>span:nth-child(n+4):not(:last-child){display:none}}`;
     document.head.appendChild(s);
   }
 
@@ -597,7 +660,9 @@
       const t = ev.target; if (!meu()) return;
       if (t.id === 'nsBusca'){ S.nsBusca = t.value; S.nsLim = 30; render(); const c = $('#nsBusca'); if (c){ c.focus(); c.setSelectionRange(c.value.length, c.value.length); } }
       else if (t.id === 'nsTomBusca'){ S.nsTomBusca = t.value; render(); const c = $('#nsTomBusca'); if (c){ c.focus(); c.setSelectionRange(c.value.length, c.value.length); } }
-      else if (['nsfValor', 'nsfDescNt', 'nsfAliq'].includes(t.id)) resumoForm();
+      else if (['nsfValor', 'nsfDescNt'].includes(t.id)){ calcRetencoes(); resumoForm(); }
+      else if (['nsfAliq', 'nsfAPis', 'nsfACof'].includes(t.id)) resumoForm();
+      else if (t.dataset && t.dataset.ret !== undefined){ S.nsRetAuto = false; resumoForm(); }
       else if (t.id === 'nseDoc' || t.id === 'nseCep') autoEmpresa(t);
       else if (CAMPOS_SUG.includes(t.id)) mostrarSug(t);
     });
@@ -610,12 +675,16 @@
       if (t.id === 'nsMes'){ S.nsMes = t.value; S.nsLim = 30; render(); }
       else if (t.id === 'nsCli'){ S.nsCli = t.value; S.nsLim = 30; render(); }
       else if (t.id === 'nsRelMes'){ S.nsRelMes = t.value; render(); }
-      else if (t.id === 'nsfRetido' || t.id === 'nsfValor' || t.id === 'nsfDescNt') resumoForm();
+      else if (t.id === 'nsfRetFed'){ S.nsRetAuto = true; calcRetencoes(true); resumoForm(); }
+      else if (t.dataset && t.dataset.ret !== undefined) resumoForm();
+      else if (t.id === 'nsfRetido' || t.id === 'nsfValor' || t.id === 'nsfDescNt'){ if (t.id !== 'nsfRetido') calcRetencoes(); resumoForm(); }
       else if (t.id === 'nsfTomBusca') usarTomador(t.value);
       else if (t.id === 'nsfCli'){ const c = cliDe(t.value), p = (c || {}).padrao || {};
         $('#nsfCert').innerHTML = avisoCert(c);
         if (p.codigo) $('#nsfCod').value = p.codigo; if (p.aliquota !== '' && p.aliquota !== undefined) $('#nsfAliq').value = String(p.aliquota).replace('.', ',');
-        if (p.descricao && !val('nsfDesc')) $('#nsfDesc').value = p.descricao; resumoForm(); }
+        if (p.descricao && !val('nsfDesc')) $('#nsfDesc').value = p.descricao;
+        const tb = $('#nsfTrib'); if (tb && c){ const aberto = tb.open; tb.outerHTML = blocoTributos(c, {}); if (aberto) $('#nsfTrib').open = true; calcRetencoes(true); }
+        resumoForm(); }
     });
   }
 
@@ -630,7 +699,8 @@
       case 'nsXml': await abrirDoc(id, 'xml'); return true;
       case 'nsZap': { const n = notas().find(x => x.id === id); if (n) window.open(`https://wa.me/${fone((n.tomador || {}).telefone)}?text=${encodeURIComponent(msgNota(n))}`, '_blank'); return true; }
       case 'nsEmail': { const n = notas().find(x => x.id === id); if (n) location.href = `mailto:${encodeURIComponent((n.tomador || {}).email || '')}?subject=${encodeURIComponent('Nota fiscal de serviço' + (n.numero ? ' nº ' + n.numero : ''))}&body=${encodeURIComponent(msgNota(n))}`; return true; }
-      case 'nsCorrigir': case 'nsCopiar': { const n = notas().find(x => x.id === id); if (n) formNota({ ...n, servico:{ ...(n.servico || {}) } }); return true; }
+      case 'nsCorrigir': case 'nsCopiar': { const n = notas().find(x => x.id === id); if (n) formNota({ ...n, servico:{ ...(n.servico || {}) }, federais:n.federais || fedEnvio(n), ibscbs:n.ibscbs || ((n.envio || {}).valores || {}).ibscbs || null }); return true; }
+      case 'nsPisPadrao': { const [pp, cc] = id === 'real' ? ['1,65', '7,6'] : ['0,65', '3']; $('#nsePAPis').value = pp; $('#nsePACof').value = cc; if (!val('nsePPisCst')) $('#nsePPisCst').value = '01'; return true; }
       case 'nsCancelar': formCancelar(id); return true;
       case 'nsCancelarOk': await cancelar(id, t); return true;
       case 'nsSit': S.nsSit = t.dataset.s; S.nsLim = 30; render(); return true;
