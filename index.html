@@ -1468,30 +1468,43 @@ const sel = (id, label, v, opts) => `<div><label for="${id}">${label}</label><se
 const val = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
 const mhead = t => `<div class="mhead"><h2>${t}</h2><button class="x" data-act="fechar" aria-label="Fechar">×</button></div>`;
 
+// conta criada pelo site: tipo (CNPJ/CPF), documento, ramo e plano escolhidos lá ficam travados na primeira gravação da empresa
+// (pedido do Lucas, 03/12/2026; o banco também força — criar_empresa lê o cadastro do site e api/plano.js confere o plano)
+function cadSite(){
+  const m = S.meuMeta || {};
+  if (m.origem !== 'site') return null;
+  const tipo = m.tipo === 'cpf' && dig(m.cpf).length === 11 ? 'cpf' : dig(m.cnpj).length === 14 ? 'cnpj' : null;
+  return tipo ? { tipo, ramo:!!m.modulo, plano:m.plano || null } : null;
+}
 // cadastro da empresa: CNPJ (emite nota fiscal) ou CPF (loja sem CNPJ: vende sem nota, com estoque, financeiro e relatórios)
 function formEmpresa(e, tipo){
-  const meta = S.meuMeta || {}, doSite = !e && !tipo && dig(meta.cnpj).length === 14;
+  const meta = S.meuMeta || {}, site = !e && !S.empresas.length ? cadSite() : null, doSite = !e && !tipo && dig(meta.cnpj).length === 14;
+  if (site) tipo = site.tipo;
   e = e || { uf:'PI', regime:'1', ambiente:'homologacao', serie_nfce:'1', prox_nfce:'1', serie_nfe:'1', prox_nfe:'1',
     cnpj:dig(meta.cnpj), cpf:dig(meta.cpf), razao:meta.tipo === 'cpf' ? (meta.nome || '') : '', fantasia:meta.empresa || '', telefone:meta.telefone || '',
     ...((meta.modulo === 'servico' || meta.modulo === 'industria') && meta.servico ? { modulo:meta.modulo, servico:meta.servico } : {}) }; // ramo escolhido no cadastro do site
   tipo = tipo || (e.id ? (e.doc_tipo === 'cpf' ? 'cpf' : 'cnpj') : meta.tipo === 'cpf' ? 'cpf' : 'cnpj');
-  S.empForm = { e, tipo, plano:(S.empForm || {}).plano };
+  S.empForm = { e, tipo, plano:(S.empForm || {}).plano, site };
   const blocoPlano = `<div id="empPlanoBox">${blocoPlanoEmp(grupoPlano(e.modulo, e.servico, tipo))}</div>`;
   const ramoAtual = e.modulo === 'servico' ? 'servico:' + (e.servico || SERVICOS[0][0]) : e.modulo === 'industria' ? 'industria:' + (e.servico || INDUSTRIAS[0][0]) : 'comercio';
   // o ramo é escolhido no cadastro e depois não muda mais pela tela (pedido do Lucas, 26/11/2026; o banco também trava — gatilho proteger_ramo)
-  const ramoFixo = !!(e.id && S.empresas.some(x => x.id === e.id));
+  const ramoFixo = !!(e.id && S.empresas.some(x => x.id === e.id)) || !!(site && site.ramo);
   const ramo = sel('eRamo', 'Ramo de atividade', ramoAtual, [['comercio','Comércio (loja, mercado, distribuidora…)'], ...INDUSTRIAS.map(([k, l]) => ['industria:' + k, l]), ...SERVICOS.map(([k, l]) => ['servico:' + k, 'Serviço — ' + l])]).replace('<select id="eRamo"', ramoFixo ? '<select id="eRamo" disabled' : '<select id="eRamo"')
-    + (ramoFixo ? `<p class="small" style="margin-top:2px">O ramo de atividade é definido no cadastro e não pode ser mudado. Precisa mudar? <a href="${esc(linkSuporte('Preciso mudar o ramo de atividade da empresa.'))}" target="_blank" rel="noopener">Fale com o suporte</a>.</p>` : '');
+    + (ramoFixo && !e.id ? '<p class="small" style="margin-top:2px">Ramo de atividade escolhido no cadastro do site.</p>' : '')
+    + (ramoFixo && e.id ? `<p class="small" style="margin-top:2px">O ramo de atividade é definido no cadastro e não pode ser mudado. Precisa mudar? <a href="${esc(linkSuporte('Preciso mudar o ramo de atividade da empresa.'))}" target="_blank" rel="noopener">Fale com o suporte</a>.</p>` : '');
   // depois do cadastro o tipo (CNPJ/CPF) fica fixo e só a opção escolhida aparece (pedido do Lucas, 26/11/2026);
   // o suporte libera a troca com: select public.liberar_troca_cadastro('CNPJ ou CPF', true);
-  const orig = e.id ? S.empresas.find(x => x.id === e.id) : null, tipoFixo = !!(orig && !orig.liberar_tipo);
+  const orig = e.id ? S.empresas.find(x => x.id === e.id) : null, tipoFixo = !!(orig && !orig.liberar_tipo) || !!site;
+  // CNPJ/CPF: depois de cadastrado (ou vindo do cadastro do site) não muda pela tela; o suporte libera com liberar_troca_cadastro
+  const docFixo = tipoFixo, docRO = docFixo ? ' readonly style="background:#F1F4F9;cursor:not-allowed"' : '';
+  const docAviso = docFixo ? `<p class="small" style="margin-top:2px">${site ? 'Informado no cadastro do site' : 'Informado no cadastro'}: não pode ser alterado. Está errado? <a href="${esc(linkSuporte('Preciso corrigir o CNPJ/CPF da minha empresa.'))}" target="_blank" rel="noopener">Fale com o suporte</a>.</p>` : '';
   const seg = `<label>Tipo de cadastro</label><div class="seg" style="margin-bottom:6px">${(ramoAtual.startsWith('servico:') ? [['cnpj','CNPJ'],['cpf','CPF']] : [['cnpj','CNPJ — emite nota fiscal'],['cpf','CPF — sem nota fiscal']]).filter(([k]) => !tipoFixo || k === tipo).map(([k, l]) => `<button data-act="empTipo" data-t="${k}" class="${tipo === k ? 'on' : ''}"${tipoFixo ? ' disabled style="cursor:default;opacity:1"' : ''}>${l}</button>`).join('')}</div>`;
   if (tipo === 'cpf'){
     openModal(`${mhead(e.id ? 'Editar empresa' : 'Nova empresa')}${seg}
     ${ramo}
     ${ramoAtual.startsWith('servico:') ? '' : `<p class="small">Para quem ainda não tem CNPJ: vende no caixa e no PDV com <b>comprovante de venda (não é documento fiscal)</b>, controla estoque, financeiro e relatórios. ${tipoFixo ? `Abriu o CNPJ? <a href="${esc(linkSuporte('Abri o CNPJ e quero passar a emitir nota fiscal.'))}" target="_blank" rel="noopener">Fale com o suporte</a> para liberar a troca — nada se perde.` : 'Quando abrir o CNPJ, é só trocar aqui para <b>CNPJ</b> — nada se perde.'}</p>`}
     <div class="row">${fld('eRazao','Nome do dono *',e.razao)}${fld('eFant','Nome da loja *',e.fantasia)}</div>
-    <div class="row">${fld('eCpf','CPF do dono *',fmtDoc(e.cpf),'inputmode="numeric" autocomplete="off"')}${fld('eFone','Telefone',e.telefone,'inputmode="tel"')}</div>
+    <div class="row">${fld('eCpf','CPF do dono *',fmtDoc(e.cpf),'inputmode="numeric" autocomplete="off"' + docRO)}${fld('eFone','Telefone',e.telefone,'inputmode="tel"')}</div>${docAviso}
     <div class="row">${fld('eLog','Endereço (rua) *',e.logradouro)}${fld('eNum','Número *',e.numero)}</div>
     <div class="row">${fld('eBai','Bairro *',e.bairro)}${fld('eCep','CEP (preenche o endereço)',e.cep,'inputmode="numeric" autocomplete="off"')}</div>
     <div class="row">${fld('eMun','Município *',e.municipio)}${sel('eUf','UF',e.uf,UFS.map(u => [u,u]))}</div>
@@ -1506,7 +1519,7 @@ function formEmpresa(e, tipo){
   ${ramo}
   ${e.doc_tipo === 'cpf' && !serv ? '<div class="msg info">Abriu o CNPJ? Preencha os dados abaixo e salve: a loja passa a emitir nota fiscal. As vendas, o estoque e o financeiro continuam.</div>' : ''}
   <div class="row">${fld('eRazao','Razão social *',e.razao)}${fld('eFant','Nome fantasia',e.fantasia)}</div>
-  <div class="row">${fld('eCnpj','CNPJ * (preenche o resto sozinho)',fmtDoc(e.cnpj),'inputmode="numeric" autocomplete="off"')}${fisc(fld('eIe','Inscrição estadual *',e.ie,'inputmode="numeric"'))}</div>
+  <div class="row">${fld('eCnpj',docFixo ? 'CNPJ *' : 'CNPJ * (preenche o resto sozinho)',fmtDoc(e.cnpj),'inputmode="numeric" autocomplete="off"' + docRO)}${fisc(fld('eIe','Inscrição estadual *',e.ie,'inputmode="numeric"'))}</div>${docAviso}
   <div id="eAutoInfo" class="small" style="margin-top:4px">${e.id ? '' : 'Digite o CNPJ: razão social, endereço e município vêm da Receita Federal.'}</div>
   <div class="row">${fisc(sel('eReg','Regime tributário',e.regime,[['1','Simples Nacional'],['2','Simples — excesso de sublimite'],['3','Regime Normal (Presumido/Real)']]))}${fld('eFone','Telefone',e.telefone,'inputmode="tel"')}</div>
   <div class="row">${fld('eLog','Logradouro *',e.logradouro)}${fld('eNum','Número *',e.numero)}</div>
@@ -1529,7 +1542,9 @@ function formEmpresa(e, tipo){
 function blocoPlanoEmp(grupo){
   const f = S.empForm || {}, orig = f.e && f.e.id ? S.empresas.find(x => x.id === f.e.id) : null, meta = S.meuMeta || {};
   const escolheAgora = !orig || docEmp(orig) !== grupo, plOk = id => planosDoc(grupo).some(p => p.id === id) ? id : null;
-  f.plano = escolheAgora ? (plOk(f.plano) || plOk(meta.plano) || (planosDoc(grupo)[0] || {}).id || null) : null;
+  const doSite = escolheAgora && !orig && f.site && plOk(f.site.plano); // plano escolhido no site: fica só ele
+  f.plano = escolheAgora ? (doSite || plOk(f.plano) || plOk(meta.plano) || (planosDoc(grupo)[0] || {}).id || null) : null;
+  if (doSite) return `<h3>Plano</h3>${planosHtml(grupo, f.plano, 'empPlano').replace(/<button type="button" class="plano(?! on)[\s\S]*?<\/button>/g, '')}<p class="small">Plano escolhido no cadastro do site. A primeira mensalidade só vence 30 dias depois.</p>`;
   return escolheAgora && f.plano ? `<h3>Plano</h3>${planosHtml(grupo, f.plano, 'empPlano')}<p class="small">A primeira mensalidade só vence 30 dias depois. Dá para mudar de plano quando quiser, em Empresa → Plano.</p>` : '';
 }
 document.addEventListener('change', ev => {
@@ -5396,6 +5411,7 @@ async function acoesLoja(a, t, id){
       catch(e){ t.disabled = false; $('#errM').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
       return true; }
     case 'empPlano': { // escolha do plano no cadastro da empresa (sem redesenhar, para não perder o que foi digitado)
+      if (S.empForm && S.empForm.site && S.empForm.site.plano) return true; // plano do cadastro do site não muda
       if (S.empForm) S.empForm.plano = t.dataset.p;
       t.parentNode.querySelectorAll('.plano').forEach(b => b.classList.toggle('on', b === t)); return true; }
     case 'trocarPlano': {
@@ -5408,6 +5424,7 @@ async function acoesLoja(a, t, id){
       return true; }
     case 'empTipo': { // troca CPF ↔ CNPJ no cadastro da empresa, mantendo o que já foi digitado
       const f = S.empForm || {}, e = { ...(f.e || {}) };
+      if (f.site) return true; // conta do site: tipo escolhido lá
       { const o = e.id ? S.empresas.find(x => x.id === e.id) : null; if (o && !o.liberar_tipo) return; } // tipo fixo depois do cadastro
       [['eRazao','razao'],['eFant','fantasia'],['eFone','telefone'],['eLog','logradouro'],['eNum','numero'],['eBai','bairro'],['eCep','cep'],['eMun','municipio'],['eUf','uf']].forEach(([i, k]) => { if ($('#' + i)) e[k] = val(i); });
       if ($('#eCpf')) e.cpf = dig(val('eCpf')); if ($('#eCnpj')) e.cnpj = dig(val('eCnpj'));
