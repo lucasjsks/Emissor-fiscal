@@ -167,6 +167,14 @@ test('nfse: funções de apoio', () => {
   assert.deepEqual(e2.valores.ibscbs, { cst:'000', classificacaoTributaria:'000001', indicadorOperacao:'100301' }); assert.equal(e2.servico.nbs, '114012100');
   assert.deepEqual(e.tomador, {}, 'consumidor não identificado'); assert.equal(e.servico.codigo, '171901');
   assert.ok(conferirNota(CLI, { servico:{ descricao:'Serviço ok' }, valores:{ total:10, aliquota:2 }, tomador:{ doc:'123' } }).some(x => /tomador inválido/.test(x)));
+  // tributos federais e IBS/CBS da nota (pedido do Lucas, 03/12/2026)
+  const e3 = montarEnvio({ ...CLI, padrao:{ ...CLI.padrao, cst_ibscbs:'000', cclasstrib:'000001' } }, { ref:'r3', tomador:{}, servico:{ descricao:'Serviço' },
+    valores:{ total:1000, desconto:100, aliquota:2, ibscbs:{ cst:'200', cclasstrib:'200001' }, federais:{ pis_cst:'1', aliq_pis:0.65, aliq_cofins:3, ret_irrf:13.5, ret_csll:9, ret_cp:0 } } });
+  assert.deepEqual(e3.valores.pisCofins, { cst:'01', baseCalculo:900, aliquotaPis:0.65, valorPis:5.85, aliquotaCofins:3, valorCofins:27 });
+  assert.equal(e3.valores.retencaoIrrf, 13.5); assert.equal(e3.valores.retencaoCsll, 9); assert.ok(!('retencaoCp' in e3.valores), 'retenção zerada não vai');
+  assert.deepEqual(e3.valores.ibscbs, { cst:'200', classificacaoTributaria:'200001' }, 'a nota troca o padrão do prestador');
+  assert.ok(!e.valores.pisCofins && !('retencaoIrrf' in e.valores), 'Simples sem nada informado: em branco');
+  assert.ok(conferirNota(CLI, { servico:{ descricao:'Serviço ok' }, valores:{ total:10, aliquota:2, federais:{ ret_irrf:6, ret_cp:5 } }, tomador:{} }).some(x => /retenções/.test(x)));
   assert.equal(projetoDe({ ...CLI, doc:'52998224725' }, 'producao').cpf, '52998224725');
   assert.match(erroNotaas({ status:422, body:{ code:'PROXY_CERTIFICATE_UNSUPPORTED_ENGINE' } }), /Emissor Nacional/);
 });
