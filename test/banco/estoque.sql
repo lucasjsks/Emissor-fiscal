@@ -266,3 +266,13 @@ select public.liberar_troca_cadastro('34028316000103', true);
 select pg_temp.como('88888888-8888-8888-8888-888888888888','site@x.com'); set role authenticated;
 update docs set data = data || '{"cnpj":"47960950000121"}' where path='empresas/'||:'esite' returning data->>'cnpj' as liberado_troca_47960950000121;
 reset role;
+-- Painel: administrador exclui uma empresa (confere o CNPJ; apaga dados, membros e, se pedido, o login do dono)
+reset role; select pg_temp.como('88888888-8888-8888-8888-888888888888','site@x.com'); set role authenticated;
+select public.admin_excluir_empresa(:'esite', '47960950000121', true); -- não é admin: falha
+reset role; select pg_temp.como('22222222-2222-2222-2222-222222222222','op@x.com'); set role authenticated;
+select public.admin_excluir_empresa(:'esite', '11111111111111', true); -- CNPJ errado: falha
+select public.admin_excluir_empresa(:'esite', '47.960.950/0001-21', true) as excluiu;
+reset role;
+select count(*) as docs_zero from docs where empresa_id = :'esite';
+select count(*) as membros_zero from membros where empresa_id = :'esite';
+select count(*) as login_zero from auth.users where id = '88888888-8888-8888-8888-888888888888';

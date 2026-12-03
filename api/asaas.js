@@ -158,6 +158,17 @@ const rotaTela = rota(async (req, b) => {
     if (!precisaAssinar(e)) return { ok:true, ja:true, assinatura:await atualizar(empresa_id, e) };
     return { ok:true, assinatura:await assinar(empresa_id, e, await emailDoDono(empresa_id)) };
   }
+  // Painel NotaOne: antes de excluir a empresa, o administrador cancela a assinatura dela no Asaas (pedido do Lucas, 03/12/2026)
+  if (acao === 'admin_cancelar'){
+    const adm = await sb('/rest/v1/admins?select=user_id&user_id=eq.' + encodeURIComponent(u.id));
+    if (!(Array.isArray(adm) && adm.length)) throw new Falha('Só o administrador do NotaOne pode fazer isso.', 403);
+    const e = await getDoc('empresas/' + empresa_id); if (!e) throw new Falha('Empresa não encontrada.', 404);
+    const a = e.assinatura || {};
+    if (!a.id || a.situacao === 'cancelada' || (a.ambiente || 'sandbox') !== ambienteAsaas() || !process.env.ASAAS_API_KEY) return { ok:true, asaas:false };
+    try { await asaas('DELETE', `/subscriptions/${encodeURIComponent(a.id)}`); }
+    catch(err){ if (!/not found|não encontrad|removid/i.test(err.message)) throw err; } // já removida no Asaas: segue
+    return { ok:true, asaas:true };
+  }
   // Painel NotaOne: o administrador mudou o valor da mensalidade (valor especial) → a assinatura do Asaas acompanha
   if (acao === 'admin_valor'){
     const adm = await sb('/rest/v1/admins?select=user_id&user_id=eq.' + encodeURIComponent(u.id));
