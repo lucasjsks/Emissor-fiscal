@@ -1497,7 +1497,7 @@ function formEmpresa(e, tipo){
   const orig = e.id ? S.empresas.find(x => x.id === e.id) : null, tipoFixo = !!(orig && !orig.liberar_tipo) || !!site;
   // CNPJ/CPF: depois de cadastrado (ou vindo do cadastro do site) não muda pela tela; o suporte libera com liberar_troca_cadastro
   const docFixo = tipoFixo, docRO = docFixo ? ' readonly style="background:#F1F4F9;cursor:not-allowed"' : '';
-  const docAviso = docFixo ? `<p class="small" style="margin-top:2px">${site ? 'Informado no cadastro do site' : 'Informado no cadastro'}: não pode ser alterado. Está errado? <a href="${esc(linkSuporte('Preciso corrigir o CNPJ/CPF da minha empresa.'))}" target="_blank" rel="noopener">Fale com o suporte</a>.</p>` : '';
+  const docAviso = '';
   const seg = `<label>Tipo de cadastro</label><div class="seg" style="margin-bottom:6px">${(ramoAtual.startsWith('servico:') ? [['cnpj','CNPJ'],['cpf','CPF']] : [['cnpj','CNPJ — emite nota fiscal'],['cpf','CPF — sem nota fiscal']]).filter(([k]) => !tipoFixo || k === tipo).map(([k, l]) => `<button data-act="empTipo" data-t="${k}" class="${tipo === k ? 'on' : ''}"${tipoFixo ? ' disabled style="cursor:default;opacity:1"' : ''}>${l}</button>`).join('')}</div>`;
   if (tipo === 'cpf'){
     openModal(`${mhead(e.id ? 'Editar empresa' : 'Nova empresa')}${seg}
@@ -4101,7 +4101,7 @@ async function preencherPorCnpj(f, cnpj){
     autoMsg(f, (sit && sit.toUpperCase() !== 'ATIVA' ? `<span style="color:var(--bad)">⚠ Situação na Receita: <b>${esc(sit)}</b>.</span><br>` : '')
       + `<span style="color:var(--ok)">✓ Dados preenchidos pela Receita.</span> <b>Confira tudo e informe a inscrição estadual</b> — ela não vem nessa consulta.`
       + (m.regime && j.opcao_pelo_simples == null ? ' Confira também o regime tributário.' : ''));
-  } catch(e){ autoMsg(f, `<span style="color:var(--bad)">✕ ${esc(e.message)}</span> Você pode preencher à mão.`); }
+  } catch(e){ autoMsg(f, (document.getElementById(AUTO[f].doc) || {}).readOnly ? '' : `<span style="color:var(--bad)">✕ ${esc(e.message)}</span> Você pode preencher à mão.`); } // CNPJ travado (cadastro do site): sem aviso de erro
 }
 function autoPreencher(t){
   const f = t.id === 'eCnpj' || t.id === 'eCep' ? 'empresa' : t.id === 'cDoc' || t.id === 'cCep' ? 'cliente' : t.id === 'fnCnpj' || t.id === 'fnCep' ? 'fornecedor' : null;
