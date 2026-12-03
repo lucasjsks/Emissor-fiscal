@@ -100,8 +100,7 @@
       ${ambiente() !== 'producao' ? '<div class="msg warn">Ambiente de teste: a nota não tem valor fiscal.</div>' : ''}
       <h3>1. Quem presta o serviço</h3>
       <div><label for="nsfCliBusca">Empresa (prestador) * <span class="small" style="font-weight:400">· digite o nome ou o CNPJ</span></label>
-        <input id="nsfCliBusca" list="nsfCliLista" value="${esc(rotuloCli(c))}" autocomplete="off" placeholder="buscar empresa pelo nome ou CNPJ">
-        <datalist id="nsfCliLista">${A.map(x => `<option value="${esc(rotuloCli(x))}">`).join('')}</datalist>
+        <div class="ncl-campo"><input id="nsfCliBusca" value="${esc(rotuloCli(c))}" autocomplete="off" placeholder="buscar empresa pelo nome ou CNPJ"><span class="ncl-seta">▾</span></div>
         <input type="hidden" id="nsfCli" value="${esc(c.id)}"></div>
       <div id="nsfCert">${avisoCert(c)}</div>
       <h3>2. Tomador (quem contratou)</h3>
@@ -163,6 +162,38 @@
     const d = dig(t), q = sem(t);
     const ach = A.filter(x => (d.length >= 3 && dig(x.doc).includes(d)) || sem(nomeCli(x) + ' ' + (x.razao || '')).includes(q));
     return ach.length === 1 ? ach[0] : null;
+  }
+  // lista bonita das empresas (pedido do Lucas, 03/12/2026: no lugar da lista padrão do navegador)
+  function filtrarCli(txt){
+    const sem = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const q = sem(String(txt || '').trim()), d = dig(txt);
+    if (!q) return ativos();
+    return ativos().filter(x => (d.length >= 2 && dig(x.doc).includes(d)) || sem(nomeCli(x) + ' ' + (x.razao || '') + ' ' + (x.municipio || '')).includes(q));
+  }
+  const CORES_CLI = ['#2563eb', '#0d9488', '#7c3aed', '#db2777', '#ea580c', '#0891b2', '#65a30d', '#4f46e5'];
+  function mostrarCliLista(t){
+    let box = document.getElementById('nsCliLista');
+    if (!box){ box = document.createElement('div'); box.id = 'nsCliLista'; document.body.appendChild(box); }
+    const L = filtrarCli(t.value), atual = val('nsfCli');
+    if (!(S.nsCliSel >= 0 && S.nsCliSel < L.length)) S.nsCliSel = Math.max(0, L.findIndex(x => x.id === atual));
+    const r = t.getBoundingClientRect();
+    Object.assign(box.style, { display:'block', left:r.left + 'px', top:(r.bottom + 6) + 'px', width:r.width + 'px', maxHeight:Math.max(180, innerHeight - r.bottom - 24) + 'px' });
+    box.innerHTML = `<div class="ncl-h">${L.length} ${L.length === 1 ? 'empresa' : 'empresas'}${t.value.trim() ? ' encontrada' + (L.length === 1 ? '' : 's') : ''}</div>`
+      + (L.length ? L.map((x, i) => { const [ct, ck] = certTxt(x), nm = nomeCli(x), ini = nm.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+        const cor = CORES_CLI[[...String(nm + x.doc)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 9973, 7) % CORES_CLI.length];
+        return `<div class="ncl-o${i === S.nsCliSel ? ' sel' : ''}${x.id === atual ? ' atual' : ''}" data-id="${esc(x.id)}" data-i="${i}">
+          <span class="ncl-av" style="background:${cor}">${esc(ini || '?')}</span>
+          <span class="ncl-t"><b>${esc(nm)}</b><small title="${esc(x.municipio ? x.municipio + '/' + (x.uf || '') : '')}">${esc(fmtDoc(x.doc))}</small></span>
+          <span class="ncl-tags"><span class="tag ${x.regime === '3' ? 'w' : 'g'}">${x.regime === '3' ? 'Regime normal' : x.regime === '2' ? 'Simples (sublimite)' : 'Simples'}</span><span class="tag ${ck}">${esc(ct)}</span></span>
+          ${x.id === atual ? '<span class="ncl-ok">✓</span>' : ''}</div>`; }).join('')
+      : '<div class="ncl-vazio">Nenhuma empresa com esse nome ou CNPJ.</div>');
+    const s = box.querySelector('.ncl-o.sel'); if (s) s.scrollIntoView({ block:'nearest' });
+  }
+  function esconderCliLista(){ const b = document.getElementById('nsCliLista'); if (b) b.style.display = 'none'; S.nsCliSel = -1; }
+  function escolherCliLista(id){
+    const c = cliDe(id), t = $('#nsfCliBusca'); if (!c || !t) return;
+    t.value = rotuloCli(c); t.dataset.antes = t.value; if (c.id !== val('nsfCli')) trocarCli(c);
+    esconderCliLista(); t.blur();
   }
   function trocarCli(c){
     const p = (c || {}).padrao || {};
@@ -668,6 +699,16 @@
       .ns-r3,.ns-r4{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 10px}.ns-r4{grid-template-columns:repeat(4,minmax(0,1fr))}.ns-rdoc{grid-template-columns:1.3fr 1fr 1.7fr}.ns-rtom{grid-template-columns:1.3fr 2.2fr 1fr}#mbox.compacto .ns-form .ns-det summary{margin:6px 0 2px}.ns-det summary{cursor:pointer;font-size:13px;color:#257de0;margin-bottom:6px}
       .ns-off{opacity:.55}#nsSug{position:fixed;z-index:9999;max-height:320px;overflow:auto;background:#fff;border:1px solid #d9dfea;border-radius:12px;box-shadow:0 14px 34px rgba(10,22,48,.18);display:none}
       #nsSug .o{display:flex;gap:10px;padding:7px 11px;cursor:pointer;font-size:13px;border-bottom:1px solid #f0f2f6}#nsSug .o:hover{background:#f4f6fa}#nsSug .o b{flex:0 0 auto;font-family:'Space Grotesk',Inter,sans-serif;color:#0A1630}#nsSug .o span{color:#37425a}
+      #nsCliLista{position:fixed;z-index:9999;overflow:auto;background:#fff;border:1px solid #d9dfea;border-radius:12px;box-shadow:0 14px 32px rgba(10,22,48,.18);display:none;padding:4px}
+      #nsCliLista .ncl-h{font-size:10px;color:#8a93a6;text-transform:uppercase;letter-spacing:.04em;padding:3px 8px 3px}
+      #nsCliLista .ncl-o{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:8px;cursor:pointer}
+      #nsCliLista .ncl-o:hover,#nsCliLista .ncl-o.sel{background:#f1f5fb}#nsCliLista .ncl-o.atual{background:#eefbd6}#nsCliLista .ncl-o.atual.sel{background:#e3f6c0}
+      .ncl-av{flex:0 0 26px;height:26px;border-radius:7px;color:#fff;display:flex;align-items:center;justify-content:center;font:700 10.5px 'Space Grotesk',Inter,sans-serif}
+      .ncl-t{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;white-space:nowrap;overflow:hidden}.ncl-t b{flex:0 0 auto;max-width:100%;font:600 13px 'Space Grotesk',Inter,sans-serif;color:#0A1630;overflow:hidden;text-overflow:ellipsis}.ncl-t small{flex:0 100 auto;min-width:0}.ncl-t small{font-size:11.5px;color:#6b7489;overflow:hidden;text-overflow:ellipsis}
+      .ncl-tags{display:flex;gap:4px;flex-wrap:nowrap;justify-content:flex-end}.ncl-tags .tag{font-size:10px;padding:1px 6px;line-height:1.5}
+      .ncl-ok{color:#0A1630;font-weight:700;width:16px;text-align:center}.ncl-vazio{padding:10px;text-align:center;color:#6b7489;font-size:13px}
+      .ncl-campo{position:relative}.ncl-campo input{padding-right:32px}.ncl-seta{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:#6b7489;cursor:pointer;font-size:13px}
+      @media(max-width:600px){.ncl-tags{display:none}}
       #nsSug .f{padding:6px 11px;font-size:11px;color:#8a93a6}.ns-acoes .btn{flex:0 0 auto;padding:9px 14px}
       .ns-tab>div{display:grid;grid-template-columns:2.2fr .7fr 1fr 1fr 1fr 92px;gap:8px;padding:8px 2px;border-bottom:1px solid #eef1f6;font-size:14px;align-items:center}.ns-tab small{display:block;font-size:11px;color:#5a6478}
       .ns-tab .h{font-size:11px;color:#5a6478;text-transform:uppercase}.ns-tab .t{font-weight:700;border-bottom:0;background:#f4f6fa;border-radius:10px;padding:8px 6px}
@@ -683,7 +724,7 @@
       const t = ev.target; if (!meu()) return;
       if (t.id === 'nsBusca'){ S.nsBusca = t.value; S.nsLim = 30; render(); const c = $('#nsBusca'); if (c){ c.focus(); c.setSelectionRange(c.value.length, c.value.length); } }
       else if (t.id === 'nsTomBusca'){ S.nsTomBusca = t.value; render(); const c = $('#nsTomBusca'); if (c){ c.focus(); c.setSelectionRange(c.value.length, c.value.length); } }
-      else if (t.id === 'nsfCliBusca'){ const c = acharCli(t.value); if (c && rotuloCli(c) === t.value.trim() && c.id !== val('nsfCli')) trocarCli(c); }
+      else if (t.id === 'nsfCliBusca'){ S.nsCliSel = 0; mostrarCliLista(t); }
       else if (['nsfValor', 'nsfDescNt'].includes(t.id)){ calcRetencoes(); resumoForm(); }
       else if (['nsfAliq', 'nsfAPis', 'nsfACof'].includes(t.id)) resumoForm();
       else if (t.dataset && t.dataset.ret !== undefined){ S.nsRetAuto = false; resumoForm(); }
@@ -691,10 +732,20 @@
       else if (CAMPOS_SUG.includes(t.id)) mostrarSug(t);
     });
     // ao clicar no campo da empresa, limpa para a lista toda aparecer; saiu sem escolher, volta a empresa de antes
-    document.addEventListener('focusin', ev => { const t = ev.target; if (t.id === 'nsfCliBusca'){ t.dataset.antes = t.value; t.value = ''; } });
+    document.addEventListener('focusin', ev => { const t = ev.target; if (t.id === 'nsfCliBusca'){ t.dataset.antes = t.value; t.value = ''; S.nsCliSel = -1; mostrarCliLista(t); } });
     document.addEventListener('focusout', ev => { const t = ev.target; if (t.id !== 'nsfCliBusca') return;
-      const c = acharCli(t.value) || cliDe(val('nsfCli')); // não achou uma só: fica a empresa que já estava escolhida
-      if (c){ t.value = rotuloCli(c); if (c.id !== val('nsfCli')) trocarCli(c); } });
+      setTimeout(() => { if (document.activeElement === t) return; esconderCliLista();
+        const c = acharCli(t.value) || cliDe(val('nsfCli')); // não achou uma só: fica a empresa que já estava escolhida
+        if (c){ t.value = rotuloCli(c); if (c.id !== val('nsfCli')) trocarCli(c); } }, 120); });
+    document.addEventListener('keydown', ev => { const t = ev.target; if (t.id !== 'nsfCliBusca') return;
+      const L = filtrarCli(t.value);
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp'){ ev.preventDefault(); if (!L.length) return; S.nsCliSel = ((S.nsCliSel >= 0 ? S.nsCliSel : -1) + (ev.key === 'ArrowDown' ? 1 : L.length - 1)) % L.length; mostrarCliLista(t); }
+      else if (ev.key === 'Enter'){ ev.preventDefault(); const c = L[S.nsCliSel >= 0 ? S.nsCliSel : 0]; if (c) escolherCliLista(c.id); }
+      else if (ev.key === 'Escape'){ ev.preventDefault(); ev.stopPropagation(); t.value = t.dataset.antes || ''; esconderCliLista(); t.blur(); } }, true);
+    document.addEventListener('mousedown', ev => { const o = ev.target.closest && ev.target.closest('#nsCliLista .ncl-o'); if (o){ ev.preventDefault(); escolherCliLista(o.dataset.id); return; }
+      if (ev.target.closest && ev.target.closest('#nsCliLista')) ev.preventDefault(); });
+    document.addEventListener('click', ev => { if (ev.target.classList && ev.target.classList.contains('ncl-seta')) $('#nsfCliBusca').focus(); });
+    addEventListener('scroll', ev => { if (ev.target && ev.target.id === 'nsCliLista') return; const t = $('#nsfCliBusca'); if (t && document.activeElement === t) mostrarCliLista(t); }, true);
     document.addEventListener('focusin', ev => { if (meu() && CAMPOS_SUG.includes(ev.target.id)) mostrarSug(ev.target); });
     document.addEventListener('focusout', ev => { if (CAMPOS_SUG.includes(ev.target.id)) setTimeout(() => esconderSug(true), 150); });
     // mousedown (e não click) para escolher antes do campo perder o foco
