@@ -88,13 +88,23 @@ export default rota(async (req, b) => {
     if (nome.length < 2) throw new Falha('Informe o nome.');
     if ((e.funcionarios || []).some(x => x.user_id !== b.user_id && (x.nome || '').toLowerCase() === nome.toLowerCase())) throw new Falha('Já existe outra pessoa com este nome. Use um nome diferente (ex.: com o sobrenome).');
     const atual = await authAdmin('GET', '/users/' + b.user_id);
+    const antigo = ((e.funcionarios || []).find(x => x.user_id === b.user_id) || {}).nome || ((atual.body || {}).user_metadata || {}).nome || '';
     const r = await authAdmin('PUT', '/users/' + b.user_id, { user_metadata:{ ...((atual.body || {}).user_metadata || {}), nome } });
     if (!r.ok) throw new Falha('Não foi possível mudar o nome: ' + (r.body.msg || r.body.message || 'HTTP ' + r.status), 502);
     await gravarLista(empresa_id, (e.funcionarios || []).map(x => x.user_id === b.user_id ? { ...x, nome } : x));
-    // demandas do módulo Protocolos guardam o nome do executor: atualiza as que são dele
-    const docs = await sb(`/rest/v1/docs?select=path,data&col=eq.${encodeURIComponent('empresas/' + empresa_id + '/pr_protocolos')}&data->>executor_id=eq.${b.user_id}`) || [];
-    if (docs.length) await putDocs(docs.map(d => ({ path:d.path, data:{ ...d.data, executor_nome:nome } })), u.id);
-    return { ok:true, nome, demandas:docs.length };
+    // demandas do módulo Protocolos guardam o nome do executor e o histórico tem frases com o nome
+    // ("Demanda criada e enviada para X.", "encaminhada para X.", "recebida por X."): troca nas que já existem (pedido do Lucas, 03/12/2026)
+    const docs = await sb(`/rest/v1/docs?select=path,data&col=eq.${encodeURIComponent('empresas/' + empresa_id + '/pr_protocolos')}`) || [];
+    const trocar = t => antigo && antigo !== nome && typeof t === 'string' ? t.replace(new RegExp('(para|por) ' + antigo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=[.,;!)\\s]|$)', 'g'), '$1 ' + nome) : t;
+    const mudadas = [];
+    docs.forEach(d => {
+      const x = d.data || {}, n = { ...x };
+      if (x.executor_id === b.user_id) n.executor_nome = nome;
+      if (Array.isArray(x.historico)) n.historico = x.historico.map(h => h && h.obs ? { ...h, obs:trocar(h.obs) } : h);
+      if (JSON.stringify(n) !== JSON.stringify(x)) mudadas.push({ path:d.path, data:n });
+    });
+    if (mudadas.length) await putDocs(mudadas, u.id);
+    return { ok:true, nome, demandas:mudadas.length };
   }
 
   if (acao === 'remover'){

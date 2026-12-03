@@ -35,8 +35,8 @@ beforeEach(() => {
     if (u.pathname === '/rest/v1/rpc/gravar_campo_empresa'){ docs['empresas/' + body.e][body.caminho[0]] = body.valor; return json(null); }
     if (u.pathname.startsWith('/rest/v1/rpc/')) return json(null);
     if (u.pathname === '/rest/v1/docs' && method === 'GET' && u.searchParams.get('col')){ // demandas do executor (módulo Protocolos)
-      const col = u.searchParams.get('col').slice(3), ex = (u.searchParams.get('data->>executor_id') || '').slice(3);
-      return json(Object.entries(docs).filter(([k, d]) => k.replace(/\/[^/]+$/, '') === col && d.executor_id === ex).map(([path, data]) => ({ path, data }))); }
+      const col = u.searchParams.get('col').slice(3);
+      return json(Object.entries(docs).filter(([k]) => k.replace(/\/[^/]+$/, '') === col).map(([path, data]) => ({ path, data }))); }
     if (u.pathname === '/rest/v1/docs' && method === 'GET'){ const p = u.searchParams.get('path'); const d = p && docs[p.slice(3)]; return json(d ? [{ data:d }] : []); }
     if (u.pathname === '/rest/v1/docs' && method === 'POST'){ [].concat(body).forEach(b => { docs[b.path] = b.data; }); return json(null, 201); }
     if (u.pathname.startsWith('/auth/v1/admin/users')){
@@ -177,8 +177,10 @@ test('plano: dono escolhe; vale só para o tipo da empresa; limite de caixas aco
 
 test('executores (Protocolos): o dono muda o nome; vale no quadro, no login e nas demandas dele', async () => {
   docs['empresas/E1'].funcionarios = [{ user_id:'U3', nome:'Ana', email:'ana@loja.com' }, { user_id:'U9', nome:'Joana', email:'j@x' }];
-  docs['empresas/E1/pr_protocolos/P1'] = { executor_id:'U3', executor_nome:'Ana', cliente_nome:'Maria' };
-  docs['empresas/E1/pr_protocolos/P2'] = { executor_id:'U9', executor_nome:'Joana' };
+  docs['empresas/E1/pr_protocolos/P1'] = { executor_id:'U3', executor_nome:'Ana', cliente_nome:'Maria', historico:[
+    { etapa:'nova', obs:'Demanda criada e enviada para Ana.' }, { etapa:'recebido', obs:'Demanda recebida por Ana. Protocolo gerado.' }, { etapa:'analise', obs:'Ana Maria trouxe o RG.' }] };
+  docs['empresas/E1/pr_protocolos/P2'] = { executor_id:'U9', executor_nome:'Joana', historico:[{ etapa:'nova', obs:'Demanda criada e enviada para Ana.' }, { etapa:'nova', obs:'Demanda encaminhada para Joana.' }] };
+  docs['empresas/E1/pr_protocolos/P3'] = { executor_id:'U9', executor_nome:'Joana', historico:[{ etapa:'nova', obs:'Demanda criada e enviada para Joana.' }] };
   const uid = '33333333-3333-3333-3333-333333333333';
   membros['E1|' + uid] = 'operador'; usuarios[uid] = { id:uid, email:'ana@loja.com', user_metadata:{ nome:'Ana', funcionario:true } };
   docs['empresas/E1'].funcionarios[0].user_id = uid; docs['empresas/E1/pr_protocolos/P1'].executor_id = uid;
@@ -186,7 +188,9 @@ test('executores (Protocolos): o dono muda o nome; vale no quadro, no login e na
   assert.match((await chamar(equipe, 't1', { empresa_id:'E1', acao:'renomear', user_id:uid, nome:'joana' })).body.erro, /outra pessoa com este nome/);
   assert.match((await chamar(equipe, 't1', { empresa_id:'E1', acao:'renomear', user_id:uid, nome:' ' })).body.erro, /Informe o nome/);
   const r = await chamar(equipe, 't1', { empresa_id:'E1', acao:'renomear', user_id:uid, nome:'  Ana   Paula ' });
-  assert.equal(r.code, 200, JSON.stringify(r.body)); assert.equal(r.body.demandas, 1);
+  assert.equal(r.code, 200, JSON.stringify(r.body)); assert.equal(r.body.demandas, 2, 'P1 (dele) e P2 (histórico cita o nome); P3 não muda');
+  assert.deepEqual(docs['empresas/E1/pr_protocolos/P1'].historico.map(h => h.obs), ['Demanda criada e enviada para Ana Paula.', 'Demanda recebida por Ana Paula. Protocolo gerado.', 'Ana Maria trouxe o RG.']);
+  assert.deepEqual(docs['empresas/E1/pr_protocolos/P2'].historico.map(h => h.obs), ['Demanda criada e enviada para Ana Paula.', 'Demanda encaminhada para Joana.']);
   assert.equal(usuarios[uid].user_metadata.nome, 'Ana Paula'); assert.equal(usuarios[uid].user_metadata.funcionario, true);
   assert.equal(docs['empresas/E1'].funcionarios.find(x => x.user_id === uid).nome, 'Ana Paula');
   assert.equal(docs['empresas/E1/pr_protocolos/P1'].executor_nome, 'Ana Paula');
