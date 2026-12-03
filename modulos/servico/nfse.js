@@ -61,7 +61,7 @@
     const semEmp = !ativos().length;
     return `<div class="row" style="align-items:center"><h2 style="flex:1">Notas emitidas</h2>${pode('emitir') && !semEmp ? '<button class="btn pri" data-act="nsNova" style="flex:0 0 auto">+ Nova NFS-e</button>' : ''}</div>
     ${faixaAmbiente()}
-    ${semEmp ? `<div class="msg info">Comece cadastrando os <b>prestadores de serviço</b> (as empresas clientes do escritório, até ${limite()}). ${pode('empresa') ? '<button class="btn sm pri" data-act="nsEmpNova">+ Cadastrar prestador</button>' : ''}</div>` : ''}
+    ${semEmp ? `<div class="msg info">Comece cadastrando os <b>prestadores de serviços</b> (as empresas clientes do escritório, até ${limite()}). ${pode('empresa') ? '<button class="btn sm pri" data-act="nsEmpNova">+ Cadastrar prestador</button>' : ''}</div>` : ''}
     <div class="dsh-kpis">${dKpi('Notas autorizadas', aut.length, m ? 'em ' + mesNome(m) : 'em todos os meses', '#13804a')}${dKpi('Valor dos serviços', brl(aut.reduce((a, n) => a + num(n.valor), 0)), m ? mesNome(m) : 'total', '#257de0')}${dKpi('ISS das notas', brl(aut.reduce((a, n) => a + num(n.iss), 0)), 'retido ' + brl(aut.filter(n => n.iss_retido).reduce((a, n) => a + num(n.iss), 0)), '#6a4ce2')}${dKpi('Com problema', prob.length, prob.length ? 'toque para ver' : 'nenhuma 👏', prob.length ? '#c2362f' : '#0A1630')}</div>
     <div class="card"><div class="row" style="margin:0;flex-wrap:wrap"><input id="nsBusca" placeholder="Buscar por nº, tomador, CPF/CNPJ ou serviço…" value="${esc(S.nsBusca || '')}" autocomplete="off" style="flex:3;min-width:200px">
       <select id="nsMes" style="flex:1;min-width:120px"><option value="">Todos os meses</option>${meses.map(x => `<option value="${x}" ${m === x ? 'selected' : ''}>${mesNome(x)}</option>`).join('')}</select>
@@ -234,13 +234,13 @@
   function vEmpresas(){
     estilo();
     const C = clientes(), at = ativos().length, mes = mesAtual();
-    return `<div class="row" style="align-items:center"><h2 style="flex:1">Prestadores de serviço</h2>${pode('empresa') ? `<button class="btn pri" data-act="nsEmpNova" style="flex:0 0 auto" ${at >= limite() ? 'disabled title="Limite do plano atingido"' : ''}>+ Novo prestador</button>` : ''}</div>
+    return `<div class="row" style="align-items:center"><h2 style="flex:1">Prestadores de serviços</h2>${pode('empresa') ? `<button class="btn pri" data-act="nsEmpNova" style="flex:0 0 auto" ${at >= limite() ? 'disabled title="Limite do plano atingido"' : ''}>+ Novo prestador</button>` : ''}</div>
     <p class="small" style="margin:-4px 0 10px"><b>${at} de ${limite()}</b> empresas do plano. Cada empresa emite a própria NFS-e pelo Emissor Nacional.</p>
     ${C.length ? `<div class="card"><div class="fin-lista">${C.map(c => { const [ct, ck] = certTxt(c), nm = notas().filter(n => n.cliente_id === c.id && valida(n) && (n.criada_em || '').slice(0, 7) === mes);
       return `<div class="fin-l nt-l ${c.ativo === false ? 'ns-off' : ''}" data-act="nsEmpVer" data-id="${esc(c.id)}">
         <div class="fin-d"><b>${esc(nomeCli(c))}${c.ativo === false ? ' <span class="tag">desativada</span>' : ''}</b><span>${fmtDoc(c.doc)} · ${esc(c.municipio || '')}/${esc(c.uf || '')} · ${esc(REGIME[c.regime] || '')}</span></div>
         <div class="fin-r" style="text-align:right"><span class="tag ${ck}">${ct}</span><div class="small">${nm.length} nota(s) no mês · ${brl(nm.reduce((a, n) => a + num(n.valor), 0))}</div></div></div>`; }).join('')}</div></div>`
-      : `<div class="card empty">Nenhum prestador de serviço ainda.${pode('empresa') ? '<br><br><button class="btn pri" data-act="nsEmpNova">+ Cadastrar o primeiro</button>' : ''}</div>`}
+      : `<div class="card empty">Nenhum prestador de serviços ainda.${pode('empresa') ? '<br><br><button class="btn pri" data-act="nsEmpNova">+ Cadastrar o primeiro</button>' : ''}</div>`}
     <div class="card"><h3 style="margin-top:0">Como autorizar o escritório a emitir (procuração)</h3>
       <ol class="small" style="margin:0;padding-left:18px;line-height:1.6"><li>O cliente (ou o escritório, com o certificado do cliente) entra no <b>e-CAC / Portal de Serviços da Receita Federal</b>.</li>
       <li>Abre <b>Procuração eletrônica</b> → cadastrar procuração para o CNPJ do escritório.</li>
@@ -419,7 +419,7 @@
   function vTomadores(){
     const q = (S.nsTomBusca || '').trim().toLowerCase();
     const L = tomadores().filter(x => !q || [x.nome, x.doc, x.email].some(v => String(v || '').toLowerCase().includes(q)) || (dig(q) && dig(x.doc).includes(dig(q))));
-    return `<div class="row" style="align-items:center"><h2 style="flex:1">Tomadores de serviço</h2><button class="btn pri" data-act="nsTomNovo" style="flex:0 0 auto">+ Novo tomador</button></div>
+    return `<div class="row" style="align-items:center"><h2 style="flex:1">Tomadores de serviços</h2><button class="btn pri" data-act="nsTomNovo" style="flex:0 0 auto">+ Novo tomador</button></div>
     <p class="small" style="margin:-4px 0 10px">Quem contrata os serviços das empresas clientes. O tomador também é guardado sozinho ao emitir a nota.</p>
     <div class="card"><input id="nsTomBusca" placeholder="Buscar por nome, CPF/CNPJ ou e-mail…" value="${esc(S.nsTomBusca || '')}" autocomplete="off"></div>
     <div class="card">${L.length ? `<div class="fin-lista">${L.slice(0, 100).map(x => `<div class="fin-l nt-l" data-act="nsTomEditar" data-id="${esc(x.id)}"><div class="fin-d"><b>${esc(x.nome || '(sem nome)')}</b><span>${fmtDoc(x.doc)}${x.email ? ' · ' + esc(x.email) : ''}${x.telefone ? ' · ' + esc(x.telefone) : ''}</span></div><div class="fin-r"><span class="small">${notas().filter(n => (n.tomador || {}).doc === x.doc && valida(n)).length} nota(s)</span></div></div>`).join('')}</div>` : '<p class="empty">Nenhum tomador ainda.</p>'}</div>`;
@@ -663,8 +663,8 @@
     id:'nfse', nome:'Emissor de NFS-e',
     cols:['ns_empresas', 'ns_notas', 'ns_tomadores'],
     // [chave, rótulo, funcionário vê?]
-    abas:[['ns_notas', 'Notas emitidas', true], ['ns_empresas', 'Prestadores de serviço', true], ['ns_tomadores', 'Tomadores de serviço', true]],
-    // escritório que só emite NFS-e: fica Início, Notas emitidas, Prestadores de serviço, Tomadores de serviço, Relatórios e Empresa
+    abas:[['ns_notas', 'Notas emitidas', true], ['ns_empresas', 'Prestadores de serviços', true], ['ns_tomadores', 'Tomadores de serviços', true]],
+    // escritório que só emite NFS-e: fica Início, Notas emitidas, Prestadores de serviços, Tomadores de serviços, Relatórios e Empresa
     esconder:['nfe', 'clientes', 'venda', 'notas', 'compras', 'produtos', 'caixa', 'financeiro'], // sem Financeiro (pedido do Lucas, 03/12/2026)
     views:{ ns_notas:vNotas, ns_empresas:vEmpresas, ns_tomadores:vTomadores, relatorios:vRelNfse },
     icones:{ ns_notas:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h6"/>', ns_empresas:'<path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 10h1M14 10h1M9 14h1M14 14h1"/>', ns_tomadores:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>' },
