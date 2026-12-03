@@ -70,6 +70,14 @@
       "dest": "/site/confirmado.html"
     },
     {
+      "src": "/blog",
+      "dest": "/site/blog.html"
+    },
+    {
+      "src": "/site/blog",
+      "dest": "/site/blog.html"
+    },
+    {
       "src": "/termos",
       "dest": "/site/termos.html"
     },
