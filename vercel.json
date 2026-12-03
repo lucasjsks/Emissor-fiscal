@@ -18,6 +18,9 @@
     },
     "api/protocolo.js": {
       "maxDuration": 30
+    },
+    "api/evento.js": {
+      "maxDuration": 60
     }
   },
   "routes": [

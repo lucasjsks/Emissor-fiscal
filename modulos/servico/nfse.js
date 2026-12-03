@@ -509,11 +509,25 @@
     const tot = porEmp.reduce((a, x) => ({ q:a.q + x.q, v:a.v + x.v, iss:a.iss + x.iss, ret:a.ret + x.ret }), { q:0, v:0, iss:0, ret:0 });
     const serie = dUltMeses(mm => notas().filter(n => valida(n) && (n.competencia || (n.criada_em || '').slice(0, 7)) === mm).reduce((a, n) => a + num(n.valor), 0), 6);
     return `<h2>Relatório das NFS-e</h2>
-    <div class="actions ns-acoes" style="justify-content:flex-start;align-items:center;margin:0 0 6px"><label for="nsRelMes" class="small" style="margin:0">Competência</label><select id="nsRelMes" style="width:auto;min-width:150px">${[...new Set([mesAtual(), ...meses])].sort().reverse().map(x => `<option value="${x}" ${x === m ? 'selected' : ''}>${mesNome(x)}</option>`).join('')}</select><button class="btn" data-act="nsRelPlanilha">Baixar planilha</button></div>
+    <div class="actions ns-acoes" style="justify-content:flex-start;align-items:center;margin:0 0 6px"><label for="nsRelMes" class="small" style="margin:0">Competência</label><select id="nsRelMes" style="width:auto;min-width:150px">${[...new Set([mesAtual(), ...meses])].sort().reverse().map(x => `<option value="${x}" ${x === m ? 'selected' : ''}>${mesNome(x)}</option>`).join('')}</select><button class="btn" data-act="nsRelPlanilha">Baixar planilha</button>${porEmp.length ? '<button class="btn" data-act="nsXmlZip" data-id="todas">⤓ Baixar XMLs de todas as empresas</button>' : ''}</div>
     <p class="small" style="margin:-4px 0 10px">Notas autorizadas pela competência. Use para conferir o ISS de cada empresa no fechamento do mês.</p>
     <div class="dsh-kpis">${dKpi('Notas autorizadas', tot.q, mesNome(m), '#13804a')}${dKpi('Valor dos serviços', brl(tot.v), 'todas as empresas', '#257de0')}${dKpi('ISS das notas', brl(tot.iss), 'a recolher ' + brl(tot.iss - tot.ret), '#6a4ce2')}${dKpi('ISS retido', brl(tot.ret), 'pelo tomador', '#b07800')}</div>
-    <div class="card"><h3 style="margin-top:0">Por empresa</h3>${porEmp.length ? `<div class="ns-tab"><div class="h"><span>Empresa</span><span>Notas</span><span>Valor</span><span>ISS</span><span>ISS retido</span></div>${porEmp.sort((a, b) => b.v - a.v).map(x => `<div><span><b>${esc(nomeCli(x.c))}</b><small>${fmtDoc(x.c.doc)}</small></span><span>${x.q}</span><span>${brl(x.v)}</span><span>${brl(x.iss)}</span><span>${brl(x.ret)}</span></div>`).join('')}<div class="t"><span>Total</span><span>${tot.q}</span><span>${brl(tot.v)}</span><span>${brl(tot.iss)}</span><span>${brl(tot.ret)}</span></div></div>` : dVazio('Nenhuma nota autorizada nesta competência.')}</div>
+    <div class="card"><h3 style="margin-top:0">Por empresa</h3>${porEmp.length ? `<div class="ns-tab"><div class="h"><span>Empresa</span><span>Notas</span><span>Valor</span><span>ISS</span><span>ISS retido</span><span>XML</span></div>${porEmp.sort((a, b) => b.v - a.v).map(x => `<div><span><b>${esc(nomeCli(x.c))}</b><small>${fmtDoc(x.c.doc)}</small></span><span>${x.q}</span><span>${brl(x.v)}</span><span>${brl(x.iss)}</span><span>${brl(x.ret)}</span><span><button class="btn sm" data-act="nsXmlZip" data-id="${esc(x.c.id)}" title="Baixar num arquivo ZIP todos os XMLs desta empresa na competência">⤓ XMLs</button></span></div>`).join('')}<div class="t"><span>Total</span><span>${tot.q}</span><span>${brl(tot.v)}</span><span>${brl(tot.iss)}</span><span>${brl(tot.ret)}</span><span></span></div></div>
+      <p class="small" style="margin:8px 0 0">⤓ XMLs baixa num arquivo ZIP os XMLs das notas autorizadas da empresa nessa competência (e, das canceladas, também o XML do cancelamento).</p>` : dVazio('Nenhuma nota autorizada nesta competência.')}</div>
     <div class="card"><h3 style="margin-top:0">Valor emitido nos últimos 6 meses</h3>${dBarrasV(serie)}</div>`;
+  }
+  // XMLs da competência num ZIP (por empresa ou de todas) — pedido do Lucas, 03/12/2026
+  async function baixarXmlZip(id, t){
+    const m = S.nsRelMes || mesAtual();
+    if (S.demo) return toast('No modo de teste as notas são de exemplo e não têm XML de verdade.');
+    const txt = t.textContent; t.disabled = true; t.textContent = 'Juntando…';
+    toast('Juntando os XMLs de ' + mesNome(m) + '… pode levar alguns segundos.');
+    try {
+      const r = await nfse('xml_zip', { cliente_id:id, mes:m });
+      const bin = atob(r.arquivo), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      if (await salvarArquivo(r.nome, new Blob([u8], { type:'application/zip' }))) toast(`${r.total} XML(s) baixados.` + (r.falhas ? ` ${r.falhas} não vieram agora (veja o LEIA-ME no ZIP).` : ''));
+    } catch(err){ toast(err.message); }
+    t.disabled = false; t.textContent = txt;
   }
   function relPlanilha(){
     const m = S.nsRelMes || mesAtual(), L = notas().filter(n => valida(n) && (n.competencia || (n.criada_em || '').slice(0, 7)) === m);
@@ -570,9 +584,9 @@
       .ns-off{opacity:.55}#nsSug{position:fixed;z-index:9999;max-height:320px;overflow:auto;background:#fff;border:1px solid #d9dfea;border-radius:12px;box-shadow:0 14px 34px rgba(10,22,48,.18);display:none}
       #nsSug .o{display:flex;gap:10px;padding:7px 11px;cursor:pointer;font-size:13px;border-bottom:1px solid #f0f2f6}#nsSug .o:hover{background:#f4f6fa}#nsSug .o b{flex:0 0 auto;font-family:'Space Grotesk',Inter,sans-serif;color:#0A1630}#nsSug .o span{color:#37425a}
       #nsSug .f{padding:6px 11px;font-size:11px;color:#8a93a6}.ns-acoes .btn{flex:0 0 auto;padding:9px 14px}
-      .ns-tab>div{display:grid;grid-template-columns:2.2fr .7fr 1fr 1fr 1fr;gap:8px;padding:8px 2px;border-bottom:1px solid #eef1f6;font-size:14px;align-items:center}.ns-tab small{display:block;font-size:11px;color:#5a6478}
+      .ns-tab>div{display:grid;grid-template-columns:2.2fr .7fr 1fr 1fr 1fr 92px;gap:8px;padding:8px 2px;border-bottom:1px solid #eef1f6;font-size:14px;align-items:center}.ns-tab small{display:block;font-size:11px;color:#5a6478}
       .ns-tab .h{font-size:11px;color:#5a6478;text-transform:uppercase}.ns-tab .t{font-weight:700;border-bottom:0;background:#f4f6fa;border-radius:10px;padding:8px 6px}
-      @media(max-width:760px){.ns-r3,.ns-r4{grid-template-columns:repeat(2,minmax(0,1fr))}.ns-stats{grid-template-columns:repeat(2,1fr)}.ns-g{grid-template-columns:1fr}.ns-tab>div{grid-template-columns:2fr .6fr 1.2fr;font-size:13px}.ns-tab>div>span:nth-child(n+4){display:none}}`;
+      @media(max-width:760px){.ns-r3,.ns-r4{grid-template-columns:repeat(2,minmax(0,1fr))}.ns-stats{grid-template-columns:repeat(2,1fr)}.ns-g{grid-template-columns:1fr}.ns-tab>div{grid-template-columns:2fr .6fr 1.2fr 84px;font-size:13px}.ns-tab>div>span:nth-child(n+4):not(:last-child){display:none}}`;
     document.head.appendChild(s);
   }
 
@@ -640,6 +654,7 @@
       case 'nsTomSalvar': await salvarTomador(id, t); return true;
       case 'nsTomExcluir': if (confirm('Excluir este tomador da lista? As notas já emitidas não mudam.') && await safe(() => del('ns_tomadores', id), 'Tomador excluído.')) closeModal(); return true;
       case 'nsRelPlanilha': relPlanilha(); return true;
+      case 'nsXmlZip': await baixarXmlZip(id, t); return true;
     }
     return false;
   }
@@ -656,7 +671,7 @@
     // emitir: qualquer pessoa da equipe; empresas, certificado, ambiente e cancelamento: gerente/dono
     perm:{ nsNova:'emitir', nsNovaDe:'emitir', nsEmitir:'emitir', nsCorrigir:'emitir', nsCopiar:'emitir', nsCancelar:'empresa', nsCancelarOk:'empresa',
       nsEmpNova:'empresa', nsEmpEditar:'empresa', nsEmpSalvar:'empresa', nsEmpAtivar:'empresa', nsCertEsc:'empresa', nsCertProprio:'empresa', nsCertEnviar:'empresa', nsAmbiente:'empresa',
-      nsTomNovo:'cliente', nsTomEditar:'cliente', nsTomSalvar:'cliente', nsTomExcluir:'empresa', nsRelPlanilha:'relatorio' },
+      nsTomNovo:'cliente', nsTomEditar:'cliente', nsTomSalvar:'cliente', nsTomExcluir:'empresa', nsRelPlanilha:'relatorio', nsXmlZip:'relatorio' },
     acoes, inicioHtml, empresaHtml, demoDados,
     _teste:{ certTxt, msgNota, rs, SIT, filtrar, fmtNbs, itemDe, opcoes, usarTabelas:t => { TAB = t; } } // usado pelos testes automáticos
   };

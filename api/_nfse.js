@@ -13,6 +13,7 @@
 // Variáveis da Vercel: NOTAAS_ORG_TOKEN (Organization Token ntaas_org_… criado no painel da Notaas).
 import { Falha, env, getDoc, putDoc, sb, rpc, isoBR } from './_lib.js';
 
+import { zipar } from './_zip.js';
 export const NOTAAS = 'https://platform.notaas.com.br/api/v1';
 export const LIMITE_PADRAO = 10; // plano Emissor de NFS-e: até 10 empresas clientes por escritório
 
@@ -195,7 +196,7 @@ async function ligarWebhook(chave, url){
 }
 
 // ---------- ações (chamadas por api/evento.js) ----------
-const SO_GERENTE = ['empresa_salvar', 'empresa_ativar', 'certificado', 'ambiente', 'cancelar'];
+const SO_GERENTE = ['empresa_salvar', 'empresa_ativar', 'certificado', 'ambiente', 'cancelar', 'xml_zip'];
 export async function acaoNfse(req, b, u, papel){
   const acao = b.acao, escId = b.empresa_id;
   if (SO_GERENTE.includes(acao) && papel === 'operador') throw new Falha('Essa ação é só para gerente ou dono.', 403);
@@ -327,6 +328,9 @@ export async function acaoNfse(req, b, u, papel){
     return { ok:true, nota };
   }
 
+  // XMLs do mês num ZIP, por empresa cliente ou de todas (pedido do Lucas, 03/12/2026: Relatórios → Baixar XMLs)
+  if (acao === 'xml_zip') return await xmlZip(escId, b, u);
+
   // as demais ações são sobre uma nota já feita
   const path = `empresas/${escId}/ns_notas/${String(b.nota_id || '').replace(/[^\w-]/g, '')}`;
   const n = b.nota_id ? await getDoc(path) : null;
@@ -366,6 +370,53 @@ export async function acaoNfse(req, b, u, papel){
     throw new Falha(`Não foi possível baixar o ${acao.toUpperCase()} agora: ` + erroNotaas(r));
   }
   throw new Falha('Ação desconhecida.');
+}
+
+const LIMITE_ZIP = 300; // notas por pacote (a função tem tempo e tamanho de resposta limitados)
+const nomeArq = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w .-]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'empresa';
+// baixa um XML: link pronto do CDN, ou pede à Notaas (que devolve um redirecionamento ou o próprio conteúdo)
+async function baixarXml(n, chave, cancel){
+  let url = cancel ? n.xml_cancel_url : n.xml_url;
+  if (!url){
+    const r = await notaas('GET', `/invoices/${encodeURIComponent(n.invoice_id)}/xml${cancel ? '?type=cancel' : ''}`, { chave, redirect:'manual' });
+    url = r.headers && r.headers.get && r.headers.get('location');
+    if (!url){
+      if (r.status === 200 && r.body){ const t = typeof r.body === 'string' ? r.body : r.body.xml || ''; if (/<\?xml|<NFSe|<DPS|<infNFSe/i.test(t)) return t; }
+      throw new Error(r.status === 409 ? 'XML ainda não está pronto' : 'Notaas: ' + erroNotaas(r));
+    }
+  }
+  const x = await fetch(url); if (!x.ok) throw new Error('HTTP ' + x.status);
+  return await x.text();
+}
+export async function xmlZip(escId, b, u){
+  const mes = String(b.mes || ''); if (!/^\d{4}-\d{2}$/.test(mes)) throw new Falha('Escolha a competência.');
+  const todas = !b.cliente_id || b.cliente_id === 'todas';
+  const clis = (await clientesDe(escId)).filter(c => todas || c.id === b.cliente_id);
+  if (!clis.length) throw new Falha('Empresa não encontrada.', 404);
+  const rows = await sb('/rest/v1/docs?select=data&col=eq.' + encodeURIComponent(`empresas/${escId}/ns_notas`)) || [];
+  const ids = new Set(clis.map(c => c.id));
+  const L = rows.map(r => r.data).filter(n => n && ids.has(n.cliente_id) && n.invoice_id && ['autorizada', 'cancelada'].includes(n.status)
+    && (n.competencia || String(n.criada_em || '').slice(0, 7)) === mes);
+  if (!L.length) throw new Falha('Nenhuma nota autorizada ou cancelada nesta competência.');
+  if (L.length > LIMITE_ZIP) throw new Falha(`São ${L.length} notas nesta competência. Baixe por empresa (até ${LIMITE_ZIP} notas por vez).`);
+  const chaves = {}, cliDe = id => clis.find(c => c.id === id);
+  for (const c of clis) if (L.some(n => n.cliente_id === c.id)) chaves[c.id] = await chaveDo(escId, c, u.id);
+  const pasta = c => todas ? nomeArq(c.fantasia || c.razao) + ' - ' + String(c.doc || c.id) + '/' : '';
+  const tarefas = [];
+  L.forEach(n => { tarefas.push({ n, cancel:false }); if (n.status === 'cancelada') tarefas.push({ n, cancel:true }); });
+  const arquivos = [], falhas = [];
+  for (let i = 0; i < tarefas.length; i += 8){ // 8 por vez
+    await Promise.all(tarefas.slice(i, i + 8).map(async ({ n, cancel }) => {
+      const c = cliDe(n.cliente_id), nome = `${pasta(c)}NFSe-${n.numero || n.id}${cancel ? '-cancelamento' : ''}.xml`;
+      try { arquivos.push({ nome, dados:await baixarXml(n, chaves[n.cliente_id], cancel) }); }
+      catch(e){ falhas.push(`${nomeArq(c.fantasia || c.razao)} · NFS-e ${n.numero || n.id}${cancel ? ' (cancelamento)' : ''}: ${e.message}`); }
+    }));
+  }
+  if (!arquivos.length) throw new Falha('Não foi possível baixar os XMLs agora. Tente de novo em alguns minutos.' + (falhas[0] ? ' (' + falhas[0] + ')' : ''));
+  arquivos.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric:true }));
+  if (falhas.length) arquivos.push({ nome:'LEIA-ME - notas que faltaram.txt', dados:'Estes XMLs não puderam ser baixados agora. Tente de novo mais tarde ou baixe pela nota no sistema:\r\n\r\n' + falhas.join('\r\n') });
+  const zip = zipar(arquivos), um = !todas ? clis[0] : null;
+  return { ok:true, nome:`XML NFS-e ${um ? nomeArq(um.fantasia || um.razao) + ' ' : 'todas as empresas '}${mes}.zip`, arquivo:zip.toString('base64'), total:arquivos.length - (falhas.length ? 1 : 0), falhas:falhas.length };
 }
 
 // consulta a situação na Notaas e grava
