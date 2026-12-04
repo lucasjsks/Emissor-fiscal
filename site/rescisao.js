@@ -112,10 +112,13 @@ function calcular(p){
   // 13º proporcional
   let v13=0, a13=0;
   if(mot!=='justa'){
-    const ini13=new Date(Date.UTC(sai.getUTCFullYear(),0,1));
+    // 13º já pago sem valor informado = o 13º do ano da saída foi pago inteiro; só entram os avos do ano seguinte (projeção do aviso)
+    const pagoInteiro=!!p.decimoPago && !(p.adiant>0);
+    const ini13=new Date(Date.UTC(sai.getUTCFullYear()+(pagoInteiro?1:0),0,1));
     a13=avos13(adm>ini13?adm:ini13,fimProj);
     v13=r2(rem/12*a13);
-    if(a13>0) prov.push([`13º salário proporcional (${a13}/12)`,v13]);
+    if(a13>0) prov.push([`13º salário proporcional (${a13}/12)${pagoInteiro?' – ano seguinte':''}`,v13]);
+    if(pagoInteiro) notas.push(`13º salário de ${sai.getUTCFullYear()} já pago: não entra na rescisão.`);
   }
 
   // férias

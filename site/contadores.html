@@ -192,7 +192,7 @@ footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{c
 <div class="rs-r"><label>Férias vencidas não gozadas<select id="rsVenc"><option value="0">Nenhuma</option><option value="1">1 período</option><option value="2">2 períodos</option></select></label><label>Dependentes no IR<input id="rsDep" type="number" min="0" value="0"></label></div>
 <div class="rs-r"><label>Saldo do FGTS <small>(opcional)</small><input id="rsFgts" data-rs inputmode="decimal" placeholder="Vazio = estimativa"></label><label>Optou pelo saque-aniversário?<select id="rsAniv"><option value="nao">Não</option><option value="sim">Sim</option></select></label></div>
 <div id="rsAnivAviso" class="msg info" style="display:none;margin:0 0 10px">No saque-aniversário, na demissão o trabalhador <b>não saca o saldo do FGTS</b>: recebe só a multa rescisória (40% na dispensa sem justa causa, 20% no acordo). O saldo fica na conta para os saques anuais.</div>
-<div class="rs-r"><label>13º salário já foi pago?<select id="rsAdiSim"><option value="nao">Não</option><option value="sim">Sim</option></select></label><label id="rsAdiBox" style="visibility:hidden">Valor do 13º já pago<input id="rsAdi" data-rs inputmode="decimal" placeholder="R$ 0,00"></label></div>
+<div class="rs-r"><label>13º salário já foi pago?<select id="rsAdiSim"><option value="nao">Não</option><option value="sim">Sim</option></select></label><label id="rsAdiBox" style="visibility:hidden">Valor do 13º já pago <small>(opcional)</small><input id="rsAdi" data-rs inputmode="decimal" placeholder="Vazio = pago inteiro"></label></div>
 <button class="bt esc" id="rsBt" style="width:100%;margin-top:6px">Calcular rescisão</button>
 <div id="rsErro"></div>
 </div>
@@ -486,8 +486,7 @@ addEventListener('DOMContentLoaded', () => {
     const p = { salario:R.num(q('#rsSal').value), media:R.num(q('#rsMed').value), admissao:q('#rsAdm').value, saida:q('#rsSai').value,
       motivo:q('#rsMot').value, aviso:q('#rsAv').value || '', vencidas:parseInt(q('#rsVenc').value) || 0,
       dep:Math.max(0, parseInt(q('#rsDep').value) || 0), fgts:R.num(q('#rsFgts').value), saqueAniv:q('#rsAniv').value === 'sim',
-      adiant:q('#rsAdiSim').value === 'sim' ? R.num(q('#rsAdi').value) : 0 };
-    if (q('#rsAdiSim').value === 'sim' && p.adiant <= 0) return erro('Informe o valor do 13º salário já pago.');
+      decimoPago:q('#rsAdiSim').value === 'sim', adiant:q('#rsAdiSim').value === 'sim' ? R.num(q('#rsAdi').value) : 0 };
     if (p.salario <= 0) return erro('Informe o salário bruto.');
     if (!p.admissao || !p.saida) return erro('Informe as datas de admissão e do último dia trabalhado.');
     if (R.dt(p.saida) < R.dt(p.admissao)) return erro('O último dia trabalhado não pode ser antes da admissão.');

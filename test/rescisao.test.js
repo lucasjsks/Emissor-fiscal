@@ -65,3 +65,12 @@ test('rescisao: saque-aniversário saca só a multa; valores em reais', () => {
   assert.equal(R.num('9.5'), 9.5);
   assert.equal(R.fmtRS(2000), '2.000,00');
 });
+
+test('rescisao: 13º pago sem valor = pago inteiro (só entram os avos do ano seguinte)', () => {
+  const r = R.calcular({ ...base, decimoPago:true, admissao:'2023-03-10', saida:'2026-12-04', motivo:'sem_justa', aviso:'indenizado' });
+  assert.equal(item(r, '13º salário proporcional'), undefined); // projeção até 12/01/2027 não chega a 15 dias
+  assert.ok(r.notas.some(n => /já pago/.test(n)));
+  const v = R.calcular({ ...base, decimoPago:true, adiant:1500, admissao:'2023-03-10', saida:'2026-12-04', motivo:'sem_justa', aviso:'indenizado' });
+  assert.equal(item(v, '13º salário proporcional'), 3000);
+  assert.equal(item(v, '13º salário já pago'), 1500);
+});
