@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NotaOne para contadores — ferramentas para escritórios de contabilidade</title>
-<meta name="description" content="Ferramentas grátis para escritórios de contabilidade: DANFE em PDF a partir do XML, conferência de chave de acesso, consulta de CNPJ, consulta de CNAE com anexo do Simples Nacional e emissor de NFS-e para empresas clientes.">
+<meta name="description" content="Ferramentas grátis para escritórios de contabilidade: DANFE em PDF a partir do XML, conferência de chave de acesso, consulta de CNPJ, consulta de CNAE com anexo do Simples Nacional, calculadora de rescisão trabalhista 2026 e emissor de NFS-e para empresas clientes.">
 <meta property="og:title" content="NotaOne para contadores">
 <meta property="og:description" content="XML da NF-e para PDF (DANFE), vários de uma vez, sem cadastro.">
 <meta property="og:image" content="/img/logo.png">
@@ -78,6 +78,21 @@ main{padding:0 0 70px}
 .cn-d{color:#2E3B57;font-size:14.5px;line-height:1.5;margin-top:4px}
 .cn-fr{margin-top:18px;border:1px solid #E6EAF1;border-radius:14px;padding:12px 16px}.cn-fr summary{cursor:pointer;font-weight:700}.cn-fr p{margin:8px 0 0;color:#2E3B57;line-height:1.55}
 .cn-av{margin:14px 0 0;color:#6A7690;font-size:13.5px;line-height:1.5}
+/* Calculadora de rescisão (pedido do Lucas, 04/12/2026; conta em site/rescisao.js) */
+.rs{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
+.rs-f label{display:block;font-weight:600;font-size:14px;margin:0 0 10px}.rs-f small{font-weight:400;color:#6A7690}
+.rs-f input,.rs-f select{display:block;width:100%;margin-top:4px;font:inherit;font-size:15px;padding:10px 12px;border:1.5px solid #C9D2E2;border-radius:12px;background:#fff;color:#0A1630;min-width:0}
+.rs-f input:focus,.rs-f select:focus{outline:none;border-color:#0E7A5A}
+.rs-r{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rs-o{border:1px solid #E6EAF1;border-radius:18px;padding:16px;background:#FBFCFE}.rs-vz{color:#6A7690;text-align:center;padding:50px 10px}
+.rs-t{width:100%;border-collapse:collapse;font-size:14px}.rs-t td{padding:7px 4px;border-bottom:1px solid #EEF1F6}.rs-t td:last-child{text-align:right;white-space:nowrap}
+.rs-t .s td{font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:#4A5875;padding-top:14px}
+.rs-t .tt td{font-weight:700;border-bottom:0}.rs-t .ng td:last-child{color:#A1271F}
+.rs-liq{background:#0A1630;color:#fff;border-radius:16px;padding:16px;text-align:center;margin:12px 0}.rs-liq span{display:block;font-size:13px;color:#A9B3C6}.rs-liq b{font-family:'Space Grotesk',sans-serif;font-size:32px;color:#C6F432}
+.rs-n{font-size:13.5px;color:#4A5875;line-height:1.55;margin-top:12px}.rs-n div{margin-top:3px}
+.rs-ac{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.rs-ac .bt{padding:8px 16px;min-height:0;font-size:14px}
+@media (max-width:820px){.rs{grid-template-columns:1fr}}
+@media print{header,footer,.volta,#rsForm,.rs-ac,.parc,#zapSite,.cn-av{display:none!important}.rs{display:block}.card{box-shadow:none;border:0}}
 footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{color:#fff}
 @media (max-width:640px){.hero h1{font-size:38px}nav .lk{display:none}.card{padding:22px}.it{flex-wrap:wrap;row-gap:2px}.it .d{order:5;flex:1 1 100%;white-space:normal}.it .n{flex:1 1 auto}.it .v{min-width:0}}
 </style>
@@ -93,7 +108,7 @@ footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{c
 <div class="hero">
 <span class="tag">FERRAMENTAS GRÁTIS · SEM CADASTRO</span>
 <h1 class="g">Tudo o que o <span>escritório de contabilidade</span> usa no dia a dia.</h1>
-<p>DANFE em PDF a partir do XML, conferência de chave de acesso, consulta completa de CNPJ e de CNAE com o anexo do Simples Nacional, e emissor de <span style="white-space:nowrap">NFS-e</span> para as suas empresas clientes. Direto no navegador, sem instalar nada.</p>
+<p>DANFE em PDF a partir do XML, conferência de chave de acesso, consulta completa de CNPJ e de CNAE com o anexo do Simples Nacional, calculadora de rescisão trabalhista e emissor de <span style="white-space:nowrap">NFS-e</span> para as suas empresas clientes. Direto no navegador, sem instalar nada.</p>
 <div class="atal"><a class="bt lim" href="#ferramentas">Ver todas as ferramentas</a><a class="bt cla" href="/site/cadastro?plano=nfse" style="border-color:#fff">Emissor de NFS-e</a></div>
 </div>
 </div>
@@ -106,6 +121,7 @@ footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{c
 <div class="fc"><span class="sel gratis">GRÁTIS</span><h3 class="g">Conferir chave de acesso</h3><p>Valide os 44 números da chave e veja estado, mês, CNPJ do emitente, modelo, série e número.</p><a class="bt esc" href="#chave">Abrir ferramenta</a></div>
 <div class="fc"><span class="sel gratis">GRÁTIS</span><h3 class="g">Consulta de CNPJ completa</h3><p>Situação cadastral, Simples Nacional e MEI, CNAE principal e secundários, sócios e endereço da empresa.</p><a class="bt esc" href="#cnpj">Abrir ferramenta</a></div>
 <div class="fc"><span class="sel gratis">GRÁTIS</span><h3 class="g">Consulta CNAE + Anexos do Simples Nacional</h3><p>Digite a atividade ou o código CNAE e veja o anexo provável do Simples, se há Fator R e se a atividade permite MEI.</p><a class="bt esc" href="#cnae">Abrir ferramenta</a></div>
+<div class="fc"><span class="sel gratis">GRÁTIS</span><h3 class="g">Calculadora de rescisão trabalhista</h3><p>Saldo de salário, aviso prévio, férias, 13º, multa do FGTS e descontos de INSS e IRRF com as tabelas de 2026.</p><a class="bt esc" href="#rescisao">Abrir ferramenta</a></div>
 <div class="fc pago"><span class="sel">PAGO · R$ 159,90/mês</span><h3 class="g">Emissor de NFS-e para escritórios</h3><p>Emita a NFS-e do Padrão Nacional das suas empresas clientes num lugar só, com a procuração do escritório. Sem limite de empresas.</p><a class="bt esc" href="/site/cadastro?plano=nfse">Contratar</a></div>
 <div class="fc breve"><span class="sel">EM BREVE</span><h3 class="g">Tarefas e obrigações acessórias</h3><p>Controle as tarefas do escritório e as obrigações de cada cliente, com responsáveis, prazos e entregas.</p><button class="bt esc" disabled>Em breve</button></div>
 </section>
@@ -157,6 +173,28 @@ footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{c
 <div id="cnRes" class="res"></div>
 <details class="cn-fr"><summary>O que é o Fator R?</summary><p>É a folha de salários dos últimos 12 meses (com pró-labore e encargos) dividida pela receita bruta dos últimos 12 meses. Se der <b>28% ou mais</b>, a atividade é tributada pelo <b>Anexo III</b> (a partir de 6%); se der menos, pelo <b>Anexo V</b> (a partir de 15,5%). Exemplo: receita de R$ 300 mil e folha de R$ 90 mil → 30% → Anexo III.</p></details>
 <p class="cn-av">O anexo mostrado é o <b>provável</b>, pelas regras da Lei Complementar 123/2006 (art. 17 e art. 18) — a lei não traz uma tabela oficial de CNAE por anexo e a atividade de fato exercida é o que vale. Confirme com o contador antes de abrir a empresa ou mudar o enquadramento. Ocupações do MEI: lista oficial do Portal do Empreendedor (Resolução CGSN 140/2018, Anexo XI).</p>
+</section>
+</div>
+
+<div class="tool" id="t-rescisao"><a class="volta" href="#ferramentas">← Todas as ferramentas</a>
+<section class="card" id="rescisao">
+<div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h4"/></svg></div>
+<h2 class="g">Calculadora de rescisão trabalhista</h2>
+<p class="sub">Informe os dados do contrato e veja as verbas, os descontos de INSS e IRRF e o FGTS, com as tabelas de 2026 (salário mínimo de R$ 1.621,00 e redução do IR da Lei 15.270/2025).</p>
+<div class="rs">
+<div class="rs-f" id="rsForm">
+<div class="rs-r"><label>Salário bruto (R$)<input id="rsSal" inputmode="decimal" placeholder="Ex.: 2.500,00"></label><label>Média de adicionais <small>(opcional)</small><input id="rsMed" inputmode="decimal" placeholder="Horas extras, comissões"></label></div>
+<div class="rs-r"><label>Data de admissão<input id="rsAdm" type="date"></label><label>Último dia trabalhado<input id="rsSai" type="date"></label></div>
+<label>Motivo do desligamento<select id="rsMot"><option value="sem_justa">Dispensa sem justa causa</option><option value="pedido">Pedido de demissão</option><option value="acordo">Acordo entre as partes (art. 484-A)</option><option value="justa">Dispensa por justa causa</option><option value="fim_exp">Término do contrato de experiência</option></select></label>
+<label id="rsAvBox">Aviso prévio<select id="rsAv"></select></label>
+<div class="rs-r"><label>Férias vencidas não gozadas<select id="rsVenc"><option value="0">Nenhuma</option><option value="1">1 período</option><option value="2">2 períodos</option></select></label><label>Dependentes no IR<input id="rsDep" type="number" min="0" value="0"></label></div>
+<div class="rs-r"><label>Saldo do FGTS <small>(opcional)</small><input id="rsFgts" inputmode="decimal" placeholder="Vazio = estimativa"></label><label>1ª parcela do 13º já paga <small>(opcional)</small><input id="rsAdi" inputmode="decimal" placeholder="0,00"></label></div>
+<button class="bt esc" id="rsBt" style="width:100%;margin-top:6px">Calcular rescisão</button>
+<div id="rsErro"></div>
+</div>
+<div class="rs-o" id="rsRes"><div class="rs-vz">Preencha os dados e clique em <b>Calcular rescisão</b>.</div></div>
+</div>
+<p class="cn-av">Cálculo estimativo. Não considera convenção coletiva, insalubridade ou periculosidade, faltas, férias em dobro, estabilidades nem rescisão antecipada do contrato de experiência. Férias e aviso prévio indenizados não têm INSS nem IRRF. Confira sempre com o contador.</p>
 </section>
 </div>
 
@@ -413,6 +451,60 @@ addEventListener('DOMContentLoaded', () => {
   $('#cnRes').addEventListener('click', ev => { if (ev.target.closest('.cn-nova')) limparCnae(); });
   $('#cn').addEventListener('input', () => { $('#cnLimpar').hidden = !$('#cn').value && !$('#cnRes').innerHTML; });
   document.querySelectorAll('.cn-ex button').forEach(b => b.addEventListener('click', () => { $('#cn').value = b.dataset.q; consultarCnae(b.dataset.q); }));
+});
+</script>
+<script src="/site/rescisao.js"></script>
+<script>
+/* ---------- Calculadora de rescisão (conta em site/rescisao.js) ---------- */
+addEventListener('DOMContentLoaded', () => {
+  const R = window.RESCISAO, q = s => document.querySelector(s);
+  const brlR = v => (Number(v) || 0).toLocaleString('pt-BR', { style:'currency', currency:'BRL' });
+  const escR = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+  const AV = {
+    sem_justa:[['indenizado','Indenizado'],['trabalhado','Trabalhado']],
+    pedido:[['trabalhado','Cumprido pelo empregado'],['nao_cumprido','Não cumprido (desconto de 30 dias)'],['dispensado','Dispensado pela empresa']],
+    acordo:[['indenizado','Indenizado (metade)'],['trabalhado','Trabalhado']]
+  };
+  const montarAv = () => { const o = AV[q('#rsMot').value]; q('#rsAvBox').style.display = o ? '' : 'none'; q('#rsAv').innerHTML = o ? o.map(x => `<option value="${x[0]}">${x[1]}</option>`).join('') : ''; };
+  q('#rsMot').addEventListener('change', montarAv); montarAv();
+  const erro = m => { q('#rsErro').innerHTML = m ? `<div class="msg err">${escR(m)}</div>` : ''; };
+  function calcular(){
+    const p = { salario:R.num(q('#rsSal').value), media:R.num(q('#rsMed').value), admissao:q('#rsAdm').value, saida:q('#rsSai').value,
+      motivo:q('#rsMot').value, aviso:q('#rsAv').value || '', vencidas:parseInt(q('#rsVenc').value) || 0,
+      dep:Math.max(0, parseInt(q('#rsDep').value) || 0), fgts:R.num(q('#rsFgts').value), adiant:R.num(q('#rsAdi').value) };
+    if (p.salario <= 0) return erro('Informe o salário bruto.');
+    if (!p.admissao || !p.saida) return erro('Informe as datas de admissão e do último dia trabalhado.');
+    if (R.dt(p.saida) < R.dt(p.admissao)) return erro('O último dia trabalhado não pode ser antes da admissão.');
+    erro('');
+    const r = R.calcular(p), f = r.fgts, i = r.info;
+    let t = '<tr class="s"><td colspan="2">Proventos</td></tr>' + r.prov.map(x => `<tr><td>${escR(x[0])}</td><td>${brlR(x[1])}</td></tr>`).join('')
+      + `<tr class="tt"><td>Total de proventos</td><td>${brlR(r.totProv)}</td></tr><tr class="s"><td colspan="2">Descontos</td></tr>`
+      + (r.desc.length ? r.desc.map(x => `<tr class="ng"><td>${escR(x[0])}</td><td>- ${brlR(x[1])}</td></tr>`).join('') : '<tr><td>Nenhum desconto</td><td>—</td></tr>')
+      + `<tr class="tt ng"><td>Total de descontos</td><td>- ${brlR(r.totDesc)}</td></tr>`;
+    let g = '<tr class="s"><td colspan="2">FGTS (vai para a conta do FGTS)</td></tr>'
+      + `<tr><td>Saldo do FGTS${f.estimado ? ' (estimado)' : ''}</td><td>${brlR(f.saldoF)}</td></tr>`
+      + `<tr><td>Depósito sobre as verbas da rescisão (8%)</td><td>${brlR(f.fgtsResc)}</td></tr>`
+      + `<tr><td>Multa rescisória${f.pctMulta ? ' (' + f.pctMulta * 100 + '%)' : ''}</td><td>${f.pctMulta ? brlR(f.multa) : 'Não tem'}</td></tr>`
+      + `<tr class="tt"><td>Saque do FGTS ${f.pctSaque ? '<span class="st ok">' + f.pctSaque * 100 + '% liberado</span>' : '<span class="st bad">não liberado</span>'}</td><td>${brlR(f.saque)}</td></tr>`;
+    const n = [`Tempo de casa: ${i.anos} ano(s) completo(s).`, ...r.notas];
+    if (i.mot === 'sem_justa') n.push(`Aviso prévio do empregador: ${i.diasAvisoEmp} dias (30 + 3 por ano completo, até 90).`);
+    if (i.proj > 0) n.push(`Com a projeção do aviso, o contrato vai até ${R.fmtData(i.fimProj)}, data usada para os avos de férias e 13º.`);
+    if (i.mot === 'sem_justa') n.push('O trabalhador pode ter direito ao seguro-desemprego, conforme o tempo trabalhado e os pedidos anteriores.');
+    if (i.mot === 'acordo') n.push('No acordo não há direito ao seguro-desemprego.');
+    if (i.mot === 'justa') n.push('Na justa causa não há 13º nem férias proporcionais, nem saque do FGTS.');
+    if (f.estimado) n.push('Saldo do FGTS estimado em 8% da remuneração por mês trabalhado, sem juros e correção. Para o valor exato, informe o saldo do extrato.');
+    q('#rsRes').innerHTML = `<table class="rs-t">${t}</table><div class="rs-liq"><span>Valor líquido da rescisão</span><b>${brlR(r.liquido)}</b></div><table class="rs-t">${g}</table>`
+      + `<div class="rs-n">${n.map(x => '<div>• ' + escR(x) + '</div>').join('')}</div>`
+      + '<div class="rs-ac"><button class="bt esc" onclick="print()">Imprimir / salvar PDF</button><button class="bt cla" id="rsNovo">Novo cálculo</button></div>';
+    if (innerWidth < 820) q('#rsRes').scrollIntoView({ behavior:'smooth', block:'start' });
+  }
+  q('#rsBt').addEventListener('click', calcular);
+  q('#rsRes').addEventListener('click', ev => {
+    if (!ev.target.closest('#rsNovo')) return;
+    ['#rsSal','#rsMed','#rsAdm','#rsSai','#rsFgts','#rsAdi'].forEach(s => q(s).value = ''); q('#rsDep').value = 0; q('#rsVenc').value = '0';
+    q('#rsRes').innerHTML = '<div class="rs-vz">Preencha os dados e clique em <b>Calcular rescisão</b>.</div>';
+    q('#rescisao').scrollIntoView({ behavior:'smooth', block:'start' }); setTimeout(() => q('#rsSal').focus(), 300);
+  });
 });
 </script>
 <!-- botão flutuante do WhatsApp, igual ao do sistema (pedido do Lucas, 01/12/2026) -->
