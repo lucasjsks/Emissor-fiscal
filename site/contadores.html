@@ -185,12 +185,14 @@ footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{c
 <p class="sub">Informe os dados do contrato e veja as verbas, os descontos de INSS e IRRF e o FGTS, com as tabelas de 2026 (salário mínimo de R$ 1.621,00 e redução do IR da Lei 15.270/2025).</p>
 <div class="rs">
 <div class="rs-f" id="rsForm">
-<div class="rs-r"><label>Salário bruto (R$)<input id="rsSal" inputmode="decimal" placeholder="Ex.: 2.500,00"></label><label>Média de adicionais <small>(opcional)</small><input id="rsMed" inputmode="decimal" placeholder="Horas extras, comissões"></label></div>
+<div class="rs-r"><label>Salário bruto (R$)<input id="rsSal" data-rs inputmode="decimal" placeholder="R$ 0,00"></label><label>Média de adicionais <small>(opcional)</small><input id="rsMed" data-rs inputmode="decimal" placeholder="Horas extras, comissões"></label></div>
 <div class="rs-r"><label>Data de admissão<input id="rsAdm" type="date"></label><label>Último dia trabalhado<input id="rsSai" type="date"></label></div>
 <label>Motivo do desligamento<select id="rsMot"><option value="sem_justa">Dispensa sem justa causa</option><option value="pedido">Pedido de demissão</option><option value="acordo">Acordo entre as partes (art. 484-A)</option><option value="justa">Dispensa por justa causa</option><option value="fim_exp">Término do contrato de experiência</option></select></label>
 <label id="rsAvBox">Aviso prévio<select id="rsAv"></select></label>
 <div class="rs-r"><label>Férias vencidas não gozadas<select id="rsVenc"><option value="0">Nenhuma</option><option value="1">1 período</option><option value="2">2 períodos</option></select></label><label>Dependentes no IR<input id="rsDep" type="number" min="0" value="0"></label></div>
-<div class="rs-r"><label>Saldo do FGTS <small>(opcional)</small><input id="rsFgts" inputmode="decimal" placeholder="Vazio = estimativa"></label><label>1ª parcela do 13º já paga <small>(opcional)</small><input id="rsAdi" inputmode="decimal" placeholder="0,00"></label></div>
+<div class="rs-r"><label>Saldo do FGTS <small>(opcional)</small><input id="rsFgts" data-rs inputmode="decimal" placeholder="Vazio = estimativa"></label><label>Optou pelo saque-aniversário?<select id="rsAniv"><option value="nao">Não</option><option value="sim">Sim</option></select></label></div>
+<div id="rsAnivAviso" class="msg info" style="display:none;margin:0 0 10px">No saque-aniversário, na demissão o trabalhador <b>não saca o saldo do FGTS</b>: recebe só a multa rescisória (40% na dispensa sem justa causa, 20% no acordo). O saldo fica na conta para os saques anuais.</div>
+<div class="rs-r"><label>13º salário já foi pago?<select id="rsAdiSim"><option value="nao">Não</option><option value="sim">Sim</option></select></label><label id="rsAdiBox" style="visibility:hidden">Valor do 13º já pago<input id="rsAdi" data-rs inputmode="decimal" placeholder="R$ 0,00"></label></div>
 <button class="bt esc" id="rsBt" style="width:100%;margin-top:6px">Calcular rescisão</button>
 <div id="rsErro"></div>
 </div>
@@ -469,11 +471,23 @@ addEventListener('DOMContentLoaded', () => {
   };
   const montarAv = () => { const o = AV[q('#rsMot').value]; q('#rsAvBox').style.display = o ? '' : 'none'; q('#rsAv').innerHTML = o ? o.map(x => `<option value="${x[0]}">${x[1]}</option>`).join('') : ''; };
   q('#rsMot').addEventListener('change', montarAv); montarAv();
+  // campos em reais: ao sair vira "R$ 2.000,00", ao entrar mostra só "2.000,00" selecionado
+  document.querySelectorAll('#rsForm [data-rs]').forEach(el => {
+    el.addEventListener('blur', () => { const v = R.num(el.value); el.value = el.value.trim() ? 'R$ ' + R.fmtRS(v) : ''; });
+    el.addEventListener('focus', () => { if (el.value.trim()) { el.value = R.fmtRS(R.num(el.value)); setTimeout(() => el.select(), 0); } });
+  });
+  function mostrarOpcoes(){
+    q('#rsAnivAviso').style.display = q('#rsAniv').value === 'sim' ? '' : 'none';
+    const sim = q('#rsAdiSim').value === 'sim'; q('#rsAdiBox').style.visibility = sim ? 'visible' : 'hidden'; if (!sim) q('#rsAdi').value = '';
+  }
+  q('#rsAniv').addEventListener('change', mostrarOpcoes); q('#rsAdiSim').addEventListener('change', () => { mostrarOpcoes(); if (q('#rsAdiSim').value === 'sim') q('#rsAdi').focus(); }); mostrarOpcoes();
   const erro = m => { q('#rsErro').innerHTML = m ? `<div class="msg err">${escR(m)}</div>` : ''; };
   function calcular(){
     const p = { salario:R.num(q('#rsSal').value), media:R.num(q('#rsMed').value), admissao:q('#rsAdm').value, saida:q('#rsSai').value,
       motivo:q('#rsMot').value, aviso:q('#rsAv').value || '', vencidas:parseInt(q('#rsVenc').value) || 0,
-      dep:Math.max(0, parseInt(q('#rsDep').value) || 0), fgts:R.num(q('#rsFgts').value), adiant:R.num(q('#rsAdi').value) };
+      dep:Math.max(0, parseInt(q('#rsDep').value) || 0), fgts:R.num(q('#rsFgts').value), saqueAniv:q('#rsAniv').value === 'sim',
+      adiant:q('#rsAdiSim').value === 'sim' ? R.num(q('#rsAdi').value) : 0 };
+    if (q('#rsAdiSim').value === 'sim' && p.adiant <= 0) return erro('Informe o valor do 13º salário já pago.');
     if (p.salario <= 0) return erro('Informe o salário bruto.');
     if (!p.admissao || !p.saida) return erro('Informe as datas de admissão e do último dia trabalhado.');
     if (R.dt(p.saida) < R.dt(p.admissao)) return erro('O último dia trabalhado não pode ser antes da admissão.');
@@ -487,13 +501,17 @@ addEventListener('DOMContentLoaded', () => {
       + `<tr><td>Saldo do FGTS${f.estimado ? ' (estimado)' : ''}</td><td>${brlR(f.saldoF)}</td></tr>`
       + `<tr><td>Depósito sobre as verbas da rescisão (8%)</td><td>${brlR(f.fgtsResc)}</td></tr>`
       + `<tr><td>Multa rescisória${f.pctMulta ? ' (' + f.pctMulta * 100 + '%)' : ''}</td><td>${f.pctMulta ? brlR(f.multa) : 'Não tem'}</td></tr>`
-      + `<tr class="tt"><td>Saque do FGTS ${f.pctSaque ? '<span class="st ok">' + f.pctSaque * 100 + '% liberado</span>' : '<span class="st bad">não liberado</span>'}</td><td>${brlR(f.saque)}</td></tr>`;
+      + (f.aniv ? `<tr><td>Saldo retido (saque-aniversário)</td><td>${brlR(f.retido)}</td></tr>` : '')
+      + `<tr class="tt"><td>${f.aniv ? 'Valor que o trabalhador saca' : 'Saque do FGTS'} ${f.aniv ? '<span class="st w">só a multa</span>' : f.pctSaque ? '<span class="st ok">' + f.pctSaque * 100 + '% liberado</span>' : '<span class="st bad">não liberado</span>'}</td><td>${brlR(f.saque)}</td></tr>`;
     const n = [`Tempo de casa: ${i.anos} ano(s) completo(s).`, ...r.notas];
     if (i.mot === 'sem_justa') n.push(`Aviso prévio do empregador: ${i.diasAvisoEmp} dias (30 + 3 por ano completo, até 90).`);
     if (i.proj > 0) n.push(`Com a projeção do aviso, o contrato vai até ${R.fmtData(i.fimProj)}, data usada para os avos de férias e 13º.`);
     if (i.mot === 'sem_justa') n.push('O trabalhador pode ter direito ao seguro-desemprego, conforme o tempo trabalhado e os pedidos anteriores.');
     if (i.mot === 'acordo') n.push('No acordo não há direito ao seguro-desemprego.');
     if (i.mot === 'justa') n.push('Na justa causa não há 13º nem férias proporcionais, nem saque do FGTS.');
+    if (f.aniv) n.push(`Optou pelo saque-aniversário: o trabalhador não saca o saldo do FGTS (${brlR(f.retido)} ficam na conta para os saques anuais). Recebe só a multa rescisória de ${brlR(f.multa)}.`);
+    else if (p.saqueAniv && !f.pctSaque) n.push('Saque-aniversário: neste tipo de desligamento já não há saque do FGTS.');
+    else if (p.saqueAniv && i.mot === 'fim_exp') n.push('Saque-aniversário: no fim do contrato de experiência não há multa, então não há valor a sacar.');
     if (f.estimado) n.push('Saldo do FGTS estimado em 8% da remuneração por mês trabalhado, sem juros e correção. Para o valor exato, informe o saldo do extrato.');
     q('#rsRes').innerHTML = `<table class="rs-t">${t}</table><div class="rs-liq"><span>Valor líquido da rescisão</span><b>${brlR(r.liquido)}</b></div><table class="rs-t">${g}</table>`
       + `<div class="rs-n">${n.map(x => '<div>• ' + escR(x) + '</div>').join('')}</div>`
@@ -504,6 +522,7 @@ addEventListener('DOMContentLoaded', () => {
   q('#rsRes').addEventListener('click', ev => {
     if (!ev.target.closest('#rsNovo')) return;
     ['#rsSal','#rsMed','#rsAdm','#rsSai','#rsFgts','#rsAdi'].forEach(s => q(s).value = ''); q('#rsDep').value = 0; q('#rsVenc').value = '0';
+    q('#rsAniv').value = 'nao'; q('#rsAdiSim').value = 'nao'; mostrarOpcoes();
     q('#rsRes').innerHTML = '<div class="rs-vz">Preencha os dados e clique em <b>Calcular rescisão</b>.</div>';
     q('#rescisao').scrollIntoView({ behavior:'smooth', block:'start' }); setTimeout(() => q('#rsSal').focus(), 300);
   });

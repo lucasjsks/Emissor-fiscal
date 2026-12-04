@@ -49,3 +49,19 @@ test('rescisao: justa causa só tem saldo e férias vencidas; acordo paga metade
   assert.equal(a.fgts.pctMulta, 0.2);
   assert.equal(a.fgts.pctSaque, 0.8);
 });
+
+test('rescisao: saque-aniversário saca só a multa; valores em reais', () => {
+  const r = R.calcular({ ...base, salario:2000, fgts:1480, saqueAniv:true, admissao:'2026-01-14', saida:'2026-12-04', motivo:'sem_justa', aviso:'indenizado' });
+  assert.equal(item(r, 'Férias proporcionais'), 2000); // 12/12 pela fração, sem completar o ano
+  assert.equal(item(r, 'Férias integrais'), undefined);
+  assert.equal(r.fgts.aniv, true);
+  assert.equal(r.fgts.saque, r.fgts.multa);
+  assert.ok(r.fgts.retido > 1480);
+  const a = R.calcular({ ...base, saqueAniv:true, admissao:'2024-02-01', saida:'2026-05-20', motivo:'acordo', aviso:'indenizado' });
+  assert.equal(a.fgts.saque, a.fgts.multa); // 20% no acordo
+  assert.equal(R.num('2000'), 2000);
+  assert.equal(R.num('2.000'), 2000);
+  assert.equal(R.num('R$ 2.000,50'), 2000.5);
+  assert.equal(R.num('9.5'), 9.5);
+  assert.equal(R.fmtRS(2000), '2.000,00');
+});

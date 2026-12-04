@@ -10,7 +10,15 @@ const IR_SIMPLIFICADO = 607.20;
 /* ===================== UTILITÁRIOS ===================== */
 const r2 = v => Math.round((v + Number.EPSILON) * 100) / 100;
 const brl = v => v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-function num(s){ if(!s) return 0; s=String(s).trim().replace(/\s|R\$/g,''); if(s.includes(',')) s=s.replace(/\./g,'').replace(',','.'); const n=parseFloat(s); return isNaN(n)?0:n; }
+// entende 2000, 2.000, 2.000,50, 2000,5, 9.5 e "R$ 2.000,00"
+function num(s){
+  if(!s) return 0; s=String(s).trim().replace(/\s|R\$/g,'');
+  if(s.includes(',')) s=s.replace(/\./g,'').replace(',','.');
+  else if(/^\d{1,3}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,'');
+  const n=parseFloat(s); return isNaN(n)?0:n;
+}
+// número → "2.000,00" (para mostrar no campo)
+const fmtRS = v => v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 function dt(s){ const [y,m,d]=s.split('-').map(Number); return new Date(Date.UTC(y,m-1,d)); }
 const addDias = (d,n) => new Date(d.getTime()+n*864e5);
 const difDias = (a,b) => Math.round((b-a)/864e5);
@@ -119,12 +127,13 @@ function calcular(p){
   let aFer=0;
   if(mot!=='justa'){
     const inicioPer=addMeses(adm,12*anos);
-    aFer=avos(inicioPer,fimProj);
-    if(aFer>=12){
+    // período aquisitivo completado de verdade dentro da projeção do aviso = férias integrais; senão, proporcionais (até 12/12)
+    const fechou=addMeses(inicioPer,12) <= addDias(fimProj,1);
+    aFer = fechou ? avos(addMeses(inicioPer,12),fimProj) : Math.min(avos(inicioPer,fimProj),12);
+    if(fechou){
       const fi=r2(rem);
       prov.push(['Férias integrais (período completado na projeção do aviso)',fi]);
       prov.push(['1/3 sobre férias integrais',r2(fi/3)]);
-      aFer-=12;
     }
     if(aFer>0){
       const fp=r2(rem/12*aFer);
@@ -142,7 +151,7 @@ function calcular(p){
   if(irS) desc.push(['IRRF sobre saldo de salário',irS]);
   if(inss13) desc.push(['INSS sobre 13º salário',inss13]);
   if(ir13) desc.push(['IRRF sobre 13º salário',ir13]);
-  if(p.adiant>0 && v13>0) desc.push(['Adiantamento do 13º (1ª parcela)',r2(Math.min(p.adiant,v13))]);
+  if(p.adiant>0 && v13>0) desc.push(['13º salário já pago (adiantamento)',r2(Math.min(p.adiant,v13))]);
 
   const totProv=r2(prov.reduce((s,x)=>s+x[1],0));
   const totDesc=r2(desc.reduce((s,x)=>s+x[1],0));
@@ -159,12 +168,14 @@ function calcular(p){
   const multa=r2((saldoF+fgtsResc)*pctMulta);
   const pctSaque = (mot==='sem_justa'||mot==='fim_exp')?1 : mot==='acordo'?0.8 : 0;
   const totalFgts=saldoF+fgtsResc+multa;
-  const saque=r2(totalFgts*pctSaque);
+  // saque-aniversário: na demissão só a multa rescisória vai para o trabalhador; o saldo fica retido na conta
+  const aniv=!!p.saqueAniv && pctSaque>0;
+  const saque=aniv ? multa : r2(totalFgts*pctSaque);
 
   return {prov,desc,totProv,totDesc,liquido,
-    fgts:{saldoF,estimado,fgtsResc,pctMulta,multa,pctSaque,saque},
+    fgts:{saldoF,estimado,fgtsResc,pctMulta,multa,pctSaque,saque,aniv,retido:aniv?r2(saldoF+fgtsResc):0},
     info:{anos,diasAvisoEmp,proj,fimProj,a13,mot,av},notas};
 }
 
-window.RESCISAO = { calcular, calcINSS, calcIR, avos, avos13, anosCompletos, num, dt, fmtData };
+window.RESCISAO = { calcular, calcINSS, calcIR, avos, avos13, anosCompletos, num, fmtRS, dt, fmtData };
 })();
