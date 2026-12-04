@@ -82,14 +82,14 @@ test('nfse: escritório que escolheu homologação cadastra a empresa em homolog
   assert.equal(notaasCalls.find(c => c.path === '/org/projects').body.ambiente, 2);
   assert.equal(docs['empresas/E1/ns_empresas/11444777000161'].notaas.ambiente, 'homologacao');
 });
-test('nfse: dados errados, funcionário e limite do plano', async () => {
+test('nfse: dados errados, funcionário e sem limite de empresas', async () => {
   assert.equal((await tela('t1', { acao:'empresa_salvar', cliente:{ doc:'11111111111111', razao:'X', regime:'1' } })).code, 400);
   const r0 = await tela('t1', { acao:'empresa_salvar', cliente:{ doc:'11444777000161', razao:'Mercado', regime:'1', ibge:'3304557', padrao:{ cclasstrib:'123' } } });
   assert.equal(r0.code, 400); assert.match(r0.body.erro, /cClassTrib tem 6 dígitos/);
   assert.equal((await tela('t3', { acao:'empresa_salvar', cliente:{ doc:'11444777000161', razao:'Mercado', regime:'1', ibge:'3304557' } })).code, 403, 'funcionário não cadastra empresa');
-  docs['empresas/E1'].limite_nfse = 1;
+  docs['empresas/E1'].limite_nfse = 1; // limite antigo gravado não bloqueia mais (pedido do Lucas, 04/12/2026)
   const r = await tela('t1', { acao:'empresa_salvar', cliente:{ doc:'11444777000161', razao:'Mercado', regime:'1', ibge:'3304557' } });
-  assert.equal(r.code, 400); assert.match(r.body.erro, /até 1 empresas/);
+  assert.equal(r.code, 200, JSON.stringify(r.body));
   assert.equal((await tela('t9', { acao:'status', nota_id:'x' })).code, 403, 'quem não é da empresa');
 });
 test('nfse: empresa que não é do Emissor de NFS-e não usa', async () => {

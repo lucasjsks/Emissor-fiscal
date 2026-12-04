@@ -15,7 +15,6 @@ import { Falha, env, getDoc, putDoc, sb, rpc, isoBR } from './_lib.js';
 
 import { zipar } from './_zip.js';
 export const NOTAAS = 'https://platform.notaas.com.br/api/v1';
-export const LIMITE_PADRAO = 10; // plano Emissor de NFS-e: até 10 empresas clientes por escritório
 
 const dig = s => String(s || '').replace(/\D/g, '');
 const txt = (s, n = 200) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -231,10 +230,6 @@ export async function acaoNfse(req, b, u, papel){
     const c = b.cliente || {}, d = dig(c.doc), id = d;
     const erros = conferirCliente(c); if (erros.length) throw new Falha(erros.join(' '));
     const todos = await clientesDe(escId), antigo = todos.find(x => x.id === id);
-    if (!antigo){
-      const lim = Number(esc.limite_nfse) > 0 ? Number(esc.limite_nfse) : LIMITE_PADRAO;
-      if (todos.filter(x => x.ativo !== false).length >= lim) throw new Falha(`O plano permite até ${lim} empresas. Desative uma empresa ou fale com o suporte para aumentar o limite.`);
-    }
     const cli = { ...(antigo || {}), id, doc:d, razao:txt(c.razao, 150).toUpperCase(), fantasia:txt(c.fantasia, 80), im:txt(c.im, 20), regime:String(c.regime),
       email:txt(c.email, 80), telefone:txt(c.telefone, 20), cep:dig(c.cep), logradouro:txt(c.logradouro, 120), numero:txt(c.numero, 10), bairro:txt(c.bairro, 60),
       municipio:txt(c.municipio, 60), uf:txt(c.uf, 2).toUpperCase(), ibge:dig(c.ibge),
@@ -269,10 +264,6 @@ export async function acaoNfse(req, b, u, papel){
   if (acao === 'empresa_ativar'){
     const cli = await getDoc(`empresas/${escId}/ns_empresas/${dig(b.cliente_id)}`); if (!cli) throw new Falha('Empresa não encontrada.', 404);
     const ativar = !!b.ativo;
-    if (ativar && cli.ativo === false){
-      const lim = Number(esc.limite_nfse) > 0 ? Number(esc.limite_nfse) : LIMITE_PADRAO;
-      if ((await clientesDe(escId)).filter(x => x.ativo !== false).length >= lim) throw new Falha(`O plano permite até ${lim} empresas ativas.`);
-    }
     const o = { ...cli, ativo:ativar, atualizado_em:isoBR() };
     await putDoc(`empresas/${escId}/ns_empresas/${cli.id}`, o, u.id);
     return { ok:true, cliente:o };

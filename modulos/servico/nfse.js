@@ -1,6 +1,6 @@
 /* =====================================================================
    NotaOne — MÓDULO SERVIÇO › EMISSOR DE NFS-e (pedido do Lucas, 02/12/2026)
-   Para ESCRITÓRIO DE CONTABILIDADE: cadastra as empresas clientes (até 10 no plano de R$ 159,90)
+   Para ESCRITÓRIO DE CONTABILIDADE: cadastra as empresas clientes (sem limite de empresas no plano de R$ 159,90)
    e emite a NFS-e do Padrão Nacional de cada uma, num lugar só.
    A emissão é feita pela API da Notaas (servidor: api/_nfse.js, rota /api/evento tipo 'nfse').
    Certificado: o do escritório (procuração eletrônica da Receita, serviço NFS-e — código 00233)
@@ -34,7 +34,6 @@
   const ativos = () => clientes().filter(c => c.ativo !== false);
   const notas = () => (S.ns_notas || []).slice().sort((a, b) => String(b.criada_em || '').localeCompare(String(a.criada_em || '')));
   const tomadores = () => (S.ns_tomadores || []).slice().sort((a, b) => (a.nome || '').localeCompare(b.nome || ''));
-  const limite = () => num((emp() || {}).limite_nfse) || 10;
   const ambiente = () => (emp() || {}).nfse_ambiente === 'homologacao' ? 'homologacao' : 'producao'; // produção por padrão (pedido do Lucas, 02/12/2026)
   const nomeCli = c => (c && (c.fantasia || c.razao)) || '';
   const cliDe = id => (S.ns_empresas || []).find(c => c.id === id);
@@ -69,7 +68,7 @@
     const semEmp = !ativos().length;
     return `<div class="row" style="align-items:center"><h2 style="flex:1">Notas emitidas</h2>${pode('emitir') && !semEmp ? '<button class="btn pri" data-act="nsNova" style="flex:0 0 auto">+ Nova NFS-e</button>' : ''}</div>
     ${faixaAmbiente()}
-    ${semEmp ? `<div class="msg info">Comece cadastrando os <b>prestadores de serviços</b> (as empresas clientes do escritório, até ${limite()}). ${pode('empresa') ? '<button class="btn sm pri" data-act="nsEmpNova">+ Cadastrar prestador</button>' : ''}</div>` : ''}
+    ${semEmp ? `<div class="msg info">Comece cadastrando os <b>prestadores de serviços</b> (as empresas clientes do escritório). ${pode('empresa') ? '<button class="btn sm pri" data-act="nsEmpNova">+ Cadastrar prestador</button>' : ''}</div>` : ''}
     <div class="dsh-kpis">${dKpi('Notas autorizadas', aut.length, m ? 'em ' + mesNome(m) : 'em todos os meses', '#13804a')}${dKpi('Valor dos serviços', brl(aut.reduce((a, n) => a + num(n.valor), 0)), m ? mesNome(m) : 'total', '#257de0')}${dKpi('ISS das notas', brl(aut.reduce((a, n) => a + num(n.iss), 0)), 'retido ' + brl(aut.filter(n => n.iss_retido).reduce((a, n) => a + num(n.iss), 0)), '#6a4ce2')}${dKpi('Com problema', prob.length, prob.length ? 'toque para ver' : 'nenhuma 👏', prob.length ? '#c2362f' : '#0A1630')}</div>
     <div class="card"><div class="row" style="margin:0;flex-wrap:wrap"><input id="nsBusca" placeholder="Buscar por nº, tomador, CPF/CNPJ ou serviço…" value="${esc(S.nsBusca || '')}" autocomplete="off" style="flex:3;min-width:200px">
       <select id="nsMes" style="flex:1;min-width:120px"><option value="">Todos os meses</option>${meses.map(x => `<option value="${x}" ${m === x ? 'selected' : ''}>${mesNome(x)}</option>`).join('')}</select>
@@ -343,8 +342,8 @@
   function vEmpresas(){
     estilo();
     const C = clientes(), at = ativos().length, mes = mesAtual();
-    return `<div class="row" style="align-items:center"><h2 style="flex:1">Prestadores de serviços</h2>${pode('empresa') ? `<button class="btn pri" data-act="nsEmpNova" style="flex:0 0 auto" ${at >= limite() ? 'disabled title="Limite do plano atingido"' : ''}>+ Novo prestador</button>` : ''}</div>
-    <p class="small" style="margin:-4px 0 10px"><b>${at} de ${limite()}</b> empresas do plano. Cada empresa emite a própria NFS-e pelo Emissor Nacional.</p>
+    return `<div class="row" style="align-items:center"><h2 style="flex:1">Prestadores de serviços</h2>${pode('empresa') ? `<button class="btn pri" data-act="nsEmpNova" style="flex:0 0 auto">+ Novo prestador</button>` : ''}</div>
+    <p class="small" style="margin:-4px 0 10px"><b>${at}</b> empresa(s) ativa(s). Cada empresa emite a própria NFS-e pelo Emissor Nacional.</p>
     ${C.length ? `<div class="card"><div class="fin-lista">${C.map(c => { const [ct, ck] = certTxt(c), nm = notas().filter(n => n.cliente_id === c.id && valida(n) && (n.criada_em || '').slice(0, 7) === mes);
       return `<div class="fin-l nt-l ${c.ativo === false ? 'ns-off' : ''}" data-act="nsEmpVer" data-id="${esc(c.id)}">
         <div class="fin-d"><b>${esc(nomeCli(c))}${c.ativo === false ? ' <span class="tag">desativada</span>' : ''}</b><span>${fmtDoc(c.doc)} · ${esc(c.municipio || '')}/${esc(c.uf || '')} · ${esc(REGIME[c.regime] || '')}</span></div>
@@ -585,7 +584,7 @@
         <div data-act="nsIr" data-s="autorizada"><b>${aut.length}</b><span>notas no mês</span></div>
         <div data-act="nsIr" data-s="autorizada"><b style="font-size:19px">${brl(aut.reduce((a, n) => a + num(n.valor), 0))}</b><span>em serviços no mês</span></div>
         <div data-act="nsIr" data-s="problema" class="${prob.length ? 'bad' : ''}"><b>${prob.length}</b><span>com problema</span></div>
-        <div data-act="nsIrEmp"><b>${ativos().length}<small style="font-size:13px;color:#5a6478">/${limite()}</small></b><span>empresas clientes</span></div></div>
+        <div data-act="nsIrEmp"><b>${ativos().length}</b><span>empresas clientes</span></div></div>
       ${!ativos().length && pode('empresa') ? '<div class="msg info" style="margin-top:10px">Primeiro passo: cadastre as empresas clientes do escritório. <button class="btn sm pri" data-act="nsEmpNova">+ Cadastrar empresa</button></div>' : ''}
       ${semCert.length ? `<div class="msg err" style="margin-top:10px"><b>${semCert.length} empresa(s) sem certificado válido:</b> ${semCert.map(c => esc(nomeCli(c))).join(', ')}. ${pode('empresa') ? 'Envie em <b>Empresa → Emissor de NFS-e</b>.' : ''}</div>` : ''}
       ${venc.length ? `<div class="msg warn" style="margin-top:10px">Certificado vence em até 30 dias: ${venc.map(c => esc(nomeCli(c))).join(', ')}.</div>` : ''}
@@ -599,7 +598,7 @@
     if (!pode('empresa')) return '';
     const e = emp() || {}, ce = e.nfse_cert || {}, amb = ambiente(), dono = S.papelEmp === 'dono' || S.isAdmin;
     return `<div class="card"><h3 style="margin-top:0">Emissor de NFS-e</h3>
-      <p class="small">Plano: até <b>${limite()} empresas clientes</b> (${ativos().length} ativas agora).</p>
+      <p class="small">Empresas clientes sem limite (${ativos().length} ativas agora).</p>
       <h3 style="font-size:15px;margin:12px 0 4px">Certificado do escritório (procuração)</h3>
       ${ce.valido_ate ? `<p><span class="tag ${Date.parse(ce.valido_ate) < Date.now() ? 'b' : 'g'}">válido até ${dataBR(String(ce.valido_ate).slice(0, 10))}</span> <span class="small">${ce.titular ? fmtDoc(ce.titular) + ' · ' : ''}enviado em ${dataBR(String(ce.enviado_em || '').slice(0, 10))} para ${num(ce.empresas)} empresa(s)</span></p>` : '<p class="small">Nenhum certificado do escritório enviado ainda.</p>'}
       <p class="small">O certificado A1 do escritório emite a nota de todos os clientes que deram a <b>procuração eletrônica</b> (Receita Federal, serviço NFS-e — código 00233). Ao cadastrar uma empresa nova, envie o certificado de novo para ela entrar também.</p>
@@ -783,7 +782,7 @@
       case 'nsIr': S.nsSit = t.dataset.s === 'autorizada' ? 'autorizada' : 'problema'; S.nsMes = t.dataset.s === 'problema' ? '' : mesAtual(); S.tab = 'ns_notas'; render(); return true;
       case 'nsIrEmp': S.tab = 'ns_empresas'; render(); return true;
       case 'nsVerNotasDe': S.nsCli = id; S.nsMes = ''; S.nsSit = ''; S.tab = 'ns_notas'; closeModal(); render(); return true;
-      case 'nsEmpNova': if (ativos().length >= limite()) { toast(`O plano permite até ${limite()} empresas. Fale com o suporte para aumentar.`); return true; } formEmpresa(); return true;
+      case 'nsEmpNova': formEmpresa(); return true;
       case 'nsEmpVer': verEmpresa(id); return true;
       case 'nsEmpEditar': formEmpresa(clone(cliDe(id))); return true;
       case 'nsEmpSalvar': await salvarEmpresa(id, t); return true;
