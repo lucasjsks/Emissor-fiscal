@@ -10,8 +10,8 @@ export const PLANOS = [
   { id:'protocolos', nome:'Protocolos', valor:89.99,  caixas:1, doc:'protocolos', resumo:'Ordens de serviço, protocolo com acompanhamento on-line, prazos e documentos' },
   // indústria (pedido do Lucas, 01/12/2026): R$ 119,99, emite NF-e e NFC-e, com a produção
   { id:'industria', nome:'Indústria',   valor:119.99, caixas:1, doc:'industria', resumo:'NF-e e NFC-e, pedidos, ordens de produção, fichas técnicas, estoque e financeiro' },
-  // emissor de NFS-e para escritório de contabilidade (pedido do Lucas, 02/12/2026): R$ 159,90 até 10 empresas clientes
-  { id:'nfse', nome:'Emissor de NFS-e', valor:159.90, caixas:1, doc:'nfse', resumo:'NFS-e do Padrão Nacional de até 10 empresas clientes, por procuração ou certificado A1' },
+  // emissor de NFS-e para escritório de contabilidade (pedido do Lucas, 02/12/2026): R$ 159,90 sem limite de empresas clientes (até 04/12/2026 eram 10)
+  { id:'nfse', nome:'Emissor de NFS-e', valor:159.90, caixas:1, doc:'nfse', resumo:'NFS-e do Padrão Nacional de empresas clientes sem limite, por procuração ou certificado A1' },
 ];
 export const planoPorId = id => PLANOS.find(p => p.id === id) || null;
 // grupo de planos da empresa: academia (qualquer documento) ou, nos outros ramos, CPF / CNPJ
