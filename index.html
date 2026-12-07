@@ -4787,6 +4787,15 @@ function calcCompraManual(){
   t.vNF = r2(t.vProd - t.vDesc + t.vFrete + t.vSeg + t.vOutro + t.vIPI + t.vST);
   return { its, t };
 }
+// unidades de compra para escolher na lista (pedido do Lucas, 07/12/2026: o cliente seleciona, não digita)
+const UNIDADES_COMPRA = [['UN','Unidade'],['CX','Caixa'],['PCT','Pacote'],['FD','Fardo'],['DZ','Dúzia'],['KG','Quilo'],['G','Grama'],['TON','Tonelada'],
+  ['L','Litro'],['ML','Mililitro'],['M','Metro'],['M2','Metro quadrado'],['M3','Metro cúbico'],['PC','Peça'],['PAR','Par'],['KIT','Kit'],['CJ','Conjunto'],
+  ['SC','Saco'],['FR','Frasco'],['GL','Galão'],['LT','Lata'],['BD','Balde'],['RL','Rolo'],['TB','Tubo'],['BL','Bloco'],['FL','Folha'],['ROL','Rolo'],['BJ','Bisnaga'],['BAR','Barra'],['CT','Cartela']]
+  .filter((u, k, a) => a.findIndex(x => x[1] === u[1]) === k);
+function opcoesUnidade(atual){
+  const u = (atual || 'UN').toUpperCase(), lista = UNIDADES_COMPRA.some(x => x[0] === u) ? UNIDADES_COMPRA : [[u, u], ...UNIDADES_COMPRA];
+  return lista.map(([c, n]) => `<option value="${esc(c)}" ${c === u ? 'selected' : ''}>${esc(c)}${n !== c ? ' — ' + esc(n) : ''}</option>`).join('');
+}
 function custosManual(){ const { its } = calcCompraManual(); its.forEach((i, k) => { const el = $('#cmCu' + k); if (el) el.innerHTML = linhaEntradaManual(i); }); }
 function totaisCompraHtml(){
   const { t } = calcCompraManual(), dup = r2(S.cm.duplicatas.reduce((a, d) => a + numIn(d.valor), 0));
@@ -4815,7 +4824,7 @@ function renderCompraManual(){
     <div style="display:flex;gap:8px;align-items:center"><div class="grow" style="flex:1;font-weight:600">${i.produto_id === 'novo' ? 'Produto novo' : esc(nomeProd(i.produto_id))}</div><button class="x" data-act="cmRem" data-i="${k}" aria-label="Remover item">×</button></div>
     ${i.produto_id === 'novo' ? `<div class="row">${fld('ci' + k + 'd', 'Descrição *', i.novoDesc, `data-it="${k}:novoDesc"`)}${fld('ci' + k + 'n', 'NCM *', i.ncm, `data-it="${k}:ncm" inputmode="numeric"`)}${fld('ci' + k + 'p', 'Preço de venda', i.preco, `data-it="${k}:preco" data-rs inputmode="decimal"`)}</div>` : ''}
     <div class="g3"><div><label>Quantidade</label><input data-it="${k}:qCom" inputmode="decimal" value="${esc(i.qCom)}"></div>
-      <div><label>Unidade</label><input data-it="${k}:uCom" value="${esc(i.uCom)}"></div>
+      <div><label>Unidade</label><select data-it="${k}:uCom">${opcoesUnidade(i.uCom)}</select></div>
       <div><label>Valor unitário</label><input data-it="${k}:vUnCom" data-rs inputmode="decimal" value="${esc(i.vUnCom)}"></div></div>
     <div class="g3" style="margin-top:4px"><div><label id="cmFl${k}">1 ${esc(i.uCom || 'UN')} = (un. no estoque)</label><input data-it="${k}:fator" inputmode="decimal" value="${v2(i.fator)}"></div>
       <div><label>Desconto (R$)</label><input data-it="${k}:vDesc" data-rs inputmode="decimal" value="${esc(i.vDesc)}"></div>
