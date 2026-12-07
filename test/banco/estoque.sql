@@ -300,3 +300,15 @@ select count(*) cliente_le_aviso_1 from docs where col='avisos';
 insert into docs(path,col,data) values ('avisos/A2','avisos','{"titulo":"x"}'); -- cliente: falha (RLS)
 update docs set data='{"titulo":"hack"}' where path='avisos/A1' returning 1 as cliente_nao_altera_nada;
 reset role;
+-- mudar a conversão de uma compra já lançada (pedido do Lucas, 07/12/2026): 2 CX lançadas como 1 = 1, depois 1 CX = 12
+reset role; select pg_temp.como('11111111-1111-1111-1111-111111111111','dono@x.com'); set role authenticated;
+select data->>'estoque' estoque_antes_fc from docs where path='empresas/'||:'e'||'/produtos/P1' \gset
+select public.lancar_compra(:'e', '{"numero":"30","fornecedor_cnpj":"11444777000161","itens":[{"produto_id":"P1","xProd":"REFRI CX12","cProd":"FC1","uCom":"CX","qCom":2,"fator":1,"qtd_estoque":2,"custo_unit":30,"custo_total":60,"vinc_chave":"11444777000161_FC1"}]}') as cfc \gset
+select public.corrigir_fator_compra(:'e', :'cfc', 0, 12) as qtd_nova_24;
+select (data->>'estoque')::numeric - :'estoque_antes_fc'::numeric as entrou_no_total_24 from docs where path='empresas/'||:'e'||'/produtos/P1';
+select data->'itens'->0->>'fator' fator_12, data->'itens'->0->>'qtd_estoque' qtd_24, data->'itens'->0->>'custo_unit' custo_2_5 from docs where path='empresas/'||:'e'||'/compras/'||:'cfc';
+select data->>'fator' vinculo_fator_12 from docs where path='empresas/'||:'e'||'/vinculos/11444777000161_FC1';
+select public.corrigir_fator_compra(:'e', :'cfc', 0, 0); -- conversão zero: falha
+reset role; select pg_temp.como('22222222-2222-2222-2222-222222222222','op@x.com'); set role authenticated;
+select public.corrigir_fator_compra(:'e', :'cfc', 0, 6); -- operador: falha
+reset role;
