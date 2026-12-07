@@ -802,6 +802,57 @@ begin
     'estornado_por', auth.uid(), 'motivo_estorno', motivo) where path = caminho;
 end $$;
 
+-- muda a conversão (1 CX = N UN) de um item de compra já lançada (pedido do Lucas, 07/12/2026):
+-- acerta o estoque pela diferença, recalcula o custo do item e o custo médio do produto e atualiza o vínculo do fornecedor.
+-- O custo total do item não muda; só a quantidade que entrou. Não vale para compra estornada, sem estoque ou com devolução.
+create or replace function public.corrigir_fator_compra(e text, cid text, idx int, novo_fator numeric) returns numeric
+language plpgsql security definer set search_path = public as $$
+declare c jsonb; it jsonb; caminho text := 'empresas/' || e || '/compras/' || cid; pid text; q_old numeric; q_new numeric; cu numeric;
+        ct numeric; p jsonb; est numeric; cm numeric; ncm numeric; vk text; delta numeric;
+begin
+  if coalesce(public.meu_papel(e), '') not in ('dono','gerente') then raise exception 'Só gerente ou dono pode mudar a conversão.'; end if;
+  if novo_fator is null or novo_fator <= 0 then raise exception 'Conversão inválida.'; end if;
+  select data into c from public.docs where path = caminho for update;
+  if c is null then raise exception 'Compra não encontrada.'; end if;
+  if c->>'status' = 'estornada' then raise exception 'Esta compra foi estornada.'; end if;
+  if coalesce((c->>'sem_estoque')::boolean, false) then raise exception 'Esta nota foi lançada sem entrada no estoque.'; end if;
+  if exists (select 1 from public.docs where col = 'empresas/' || e || '/notas' and data->>'op' = 'dev_compra' and data->>'compra_id' = cid
+             and coalesce(data->>'status', '') not in ('cancelada','rejeitada','erro_envio','denegada')) then
+    raise exception 'Esta compra já tem devolução ao fornecedor; a conversão não pode mais ser mudada.';
+  end if;
+  it := c->'itens'->idx;
+  if it is null then raise exception 'Item não encontrado.'; end if;
+  pid := nullif(it->>'produto_id', '');
+  if pid is null then raise exception 'Item sem produto vinculado.'; end if;
+  q_old := coalesce((it->>'qtd_estoque')::numeric, 0);
+  q_new := round(coalesce((it->>'qCom')::numeric, 0) * novo_fator, 3);
+  if q_new <= 0 then raise exception 'Quantidade inválida.'; end if;
+  ct := coalesce((it->>'custo_total')::numeric, (it->>'custoTotal')::numeric, q_old * coalesce((it->>'custo_unit')::numeric, 0));
+  cu := round(ct / q_new, 4);
+  delta := q_new - q_old;
+  -- custo médio: o valor do estoque não muda, só a quantidade
+  select data into p from public.docs where path = 'empresas/' || e || '/produtos/' || pid for update;
+  if p is null then raise exception 'Produto não encontrado.'; end if;
+  est := coalesce((p->>'estoque')::numeric, 0); cm := coalesce((p->>'custo_medio')::numeric, 0);
+  ncm := case when est + delta > 0 and est > 0 and cm > 0 then round(est * cm / (est + delta), 4) else cu end;
+  perform set_config('app.estoque', '1', true);
+  update public.docs set data = data || jsonb_build_object('custo', cu, 'custo_medio', ncm) where path = 'empresas/' || e || '/produtos/' || pid;
+  if delta <> 0 then
+    perform public._mover(e, pid, delta, 'ajuste_conversao', cid, c->>'numero', cu, auth.uid());
+  end if;
+  update public.docs set data = jsonb_set(data, array['itens', idx::text],
+      it || jsonb_build_object('fator', novo_fator, 'qtd_estoque', q_new, 'custo_unit', cu, 'fator_antes', coalesce(it->'fator', '1'::jsonb),
+        'fator_mudado_em', public._agora(), 'fator_mudado_por', auth.uid()))
+   where path = caminho;
+  vk := nullif(it->>'vinc_chave', '');
+  if vk is not null and vk ~ '^[A-Za-z0-9_.-]+$' then
+    update public.docs set data = data || jsonb_build_object('fator', novo_fator) where path = 'empresas/' || e || '/vinculos/' || vk;
+  end if;
+  return q_new;
+end $$;
+revoke execute on function public.corrigir_fator_compra(text, text, int, numeric) from public, anon;
+grant execute on function public.corrigir_fator_compra(text, text, int, numeric) to authenticated;
+
 -- inventário: acerta o saldo para a quantidade contada
 create or replace function public.ajustar_estoque(e text, pid text, novo_saldo numeric, motivo text) returns numeric
 language plpgsql security definer set search_path = public as $$

@@ -4393,7 +4393,7 @@ function autoPreencher(t){
 }
 
 /* ================== COMPRAS E ESTOQUE ================== */
-Object.assign(ACT_PERM, { recBuscar:'produto', recAceitar:'produto', recRecusar:'produto', recManif:'produto', recDanfe:'produto', recXml:'produto', devCompra:'produto', emitirDevCompra:'produto', dcTudo:'produto', dcNada:'produto', novaCompra:'produto', corrigirCompra:'produto', lancarCompraXml:'produto', salvarCompra:'produto', confEstornar:'produto',
+Object.assign(ACT_PERM, { recBuscar:'produto', recAceitar:'produto', recRecusar:'produto', recManif:'produto', recDanfe:'produto', recXml:'produto', devCompra:'produto', fatorCompra:'produto', salvarFatorCompra:'produto', emitirDevCompra:'produto', dcTudo:'produto', dcNada:'produto', novaCompra:'produto', corrigirCompra:'produto', lancarCompraXml:'produto', salvarCompra:'produto', confEstornar:'produto',
   salvarAjuste:'produto', salvarMinimo:'produto', novoFornecedor:'produto', editFornecedor:'produto', salvarFornecedor:'produto', delFornecedor:'produto', confDelFornecedor:'produto' });
 AUTO.fornecedor = { doc:'fnCnpj', info:'fnAutoInfo', nome:'fnNome', fantasia:'fnFant', fone:'fnFone', email:'fnEmail', regime:null, log:'fnLog', num:'fnNum', bai:'fnBai', cep:'fnCep', mun:'fnMun', ibge:'fnIbge', uf:'fnUf' };
 const temSaldo = p => typeof p.estoque === 'number';
@@ -4938,12 +4938,56 @@ function verCompra(id){
     ${ativa && ger && !c.sem_estoque && !devsDaCompra(id).length ? `<button class="btn" data-act="corrigirCompra" data-id="${esc(id)}">Corrigir</button>` : ''}
   </div>
   ${devsDaCompra(id).length ? `<div class="card" style="margin:10px 0"><b>Devoluções desta compra</b>${devsDaCompra(id).map(n => `<div class="it" data-act="verNota" data-id="${esc(n.id)}" style="cursor:pointer;display:flex;gap:8px;padding:8px 0"><div style="flex:1">NF-e nº ${n.numero} · ${fmtData(n.data)}</div>${tagStatus(n)} <b class="num">${brl(n.total)}</b></div>`).join('')}</div>` : ''}
+  ${ativa && ger && !c.sem_estoque ? quadroConversaoCompra(c) : ''}
   <p class="small">O PDF sai no modelo oficial do DANFE. Na janela que abrir, escolha <b>Salvar como PDF</b> no destino (ou a impressora, para imprimir).</p>
   ${danfeCompraHtml(c)}
   ${c.sem_estoque ? '<div class="msg info" style="margin-top:8px">Esta nota foi lançada <b>sem entrada no estoque</b>. Para dar entrada nos produtos, estorne e importe o XML de novo escolhendo "Dar entrada no estoque".</div>' : ''}
   ${ativa && ger ? `<h3>Estornar</h3><p class="small">${c.sem_estoque ? 'Desfaz o lançamento desta nota (as parcelas saem do Financeiro).' : 'Desfaz a entrada no estoque (por exemplo, nota lançada por engano ou devolvida inteira).'}</p>
     <input id="motEst" placeholder="Motivo do estorno"><div id="errM"></div>
     <div class="actions"><button class="btn bad" data-act="confEstornar" data-id="${esc(c.id)}">Estornar compra</button></div>` : '<div id="errM"></div>'}`);
+}
+// conversão dos itens de uma compra já lançada (pedido do Lucas, 07/12/2026): 1 CX = N UN, com o custo recalculado
+const unEstoque = pid => (S.produtos.find(p => p.id === pid) || {}).unidade || 'UN';
+function quadroConversaoCompra(c){
+  const its = (c.itens || []).map((i, k) => ({ i, k })).filter(({ i }) => i.produto_id);
+  if (!its.length) return '';
+  const temDev = devsDaCompra(c.id).length > 0;
+  return `<div class="card" style="margin:10px 0;padding:12px"><b>Conversão dos itens</b>
+    <p class="small" style="margin:4px 0 8px">${temDev ? 'Esta compra já tem devolução ao fornecedor, então a conversão não pode mais ser mudada.' : 'Se a quantidade entrou errada no estoque (ex.: a caixa tem 12 unidades e entrou 1), mude a conversão do item: o estoque e o custo são acertados sozinhos.'}</p>
+    ${its.map(({ i, k }) => { const un = unEstoque(i.produto_id), f = num(i.fator) || 1;
+      return `<div style="display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line, #E6EAF1)">
+        <div style="flex:1;min-width:0"><div style="font-weight:600">${esc(nomeProd(i.produto_id))}</div>
+          <div class="small">1 ${esc(i.uCom || 'UN')} = ${qtdTxt(f)} ${esc(un)} · entrou <b>${qtdTxt(i.qtd_estoque)} ${esc(un)}</b> a <b>${brl(num(i.custo_unit))}</b> cada${i.fator_mudado_em ? ` · <span style="color:var(--warn, #B45309)">conversão mudada (antes 1 = ${qtdTxt(num(i.fator_antes) || 1)})</span>` : ''}</div></div>
+        ${temDev ? '' : `<button class="btn sm" data-act="fatorCompra" data-id="${esc(c.id)}|${k}">Mudar conversão</button>`}</div>`; }).join('')}
+  </div>`;
+}
+function formFatorCompra(ref){
+  const [cid, k] = ref.split('|'), c = S.compras.find(x => x.id === cid), i = c && (c.itens || [])[+k]; if (!i) return;
+  S.fc = { cid, k:+k };
+  const un = unEstoque(i.produto_id), f = num(i.fator) || 1;
+  openModal(`${mhead('Mudar conversão do item')}
+  <p><b>${esc(nomeProd(i.produto_id))}</b><br><span class="small">Na nota: ${qtdTxt(i.qCom)} ${esc(i.uCom || 'UN')} × ${brl(num(i.vUnCom))} · custo total ${brl(num(i.custo_total ?? i.custoTotal))}</span></p>
+  <div class="msg info">Hoje: 1 ${esc(i.uCom || 'UN')} = ${qtdTxt(f)} ${esc(un)} · entrou ${qtdTxt(i.qtd_estoque)} ${esc(un)} a ${brl(num(i.custo_unit))} cada</div>
+  <label for="fcNovo">1 ${esc(i.uCom || 'UN')} = (unidades no estoque)</label><input id="fcNovo" inputmode="decimal" value="${v2(f)}">
+  <div class="small" id="fcPrev" style="margin-top:6px">${prevFatorCompra(i, f)}</div>
+  <p class="small">O estoque recebe a diferença, o custo do item e o custo médio do produto são recalculados e o sistema passa a usar essa conversão nas próximas notas deste fornecedor.</p>
+  <div id="errM"></div>
+  <div class="actions"><button class="btn" data-act="verCompra" data-id="${esc(cid)}">Voltar</button><button class="btn pri" data-act="salvarFatorCompra">Salvar conversão</button></div>`);
+  setTimeout(() => { const el = $('#fcNovo'); if (el){ el.focus(); el.select(); } }, 50);
+}
+function prevFatorCompra(i, f){
+  const q = Math.round(num(i.qCom) * f * 1000) / 1000, ct = num(i.custo_total ?? i.custoTotal), dif = Math.round((q - num(i.qtd_estoque)) * 1000) / 1000, un = unEstoque(i.produto_id);
+  if (!(f > 0)) return '<span style="color:var(--bad)">Informe uma conversão maior que zero.</span>';
+  return linhaCustoEstoque(q, q > 0 ? Math.round(ct / q * 10000) / 10000 : 0, un, i.uCom, f, num(i.qCom) > 0 ? ct / num(i.qCom) : 0)
+    + (dif ? `<br>Ajuste no estoque: <b style="color:${dif > 0 ? 'var(--ok)' : 'var(--bad)'}">${dif > 0 ? '+' : ''}${qtdTxt(dif)} ${esc(un)}</b>` : '<br>Sem mudança no estoque.');
+}
+async function salvarFatorCompra(btn){
+  const { cid, k } = S.fc || {}, f = numIn(val('fcNovo'));
+  if (!(f > 0)) return $('#errM').innerHTML = '<div class="msg err">Informe uma conversão maior que zero.</div>';
+  btn.disabled = true; $('#errM').innerHTML = '<div class="msg info">Salvando…</div>';
+  const { error } = await SB.rpc('corrigir_fator_compra', { e:S.empId, cid, idx:k, novo_fator:f });
+  if (error){ btn.disabled = false; return $('#errM').innerHTML = `<div class="msg err">${esc(/function .* does not exist|Could not find the function/i.test(error.message) ? 'Falta atualizar o banco de dados (rode o schema.sql no Supabase).' : error.message)}</div>`; }
+  S.fc = null; toast('Conversão alterada: estoque e custo acertados.'); setTimeout(() => verCompra(cid), 400);
 }
 async function baixarXmlCompra(id){
   const c = S.compras.find(x => x.id === id), d = await xmlDaCompra(c);
@@ -5218,7 +5262,7 @@ async function emitirDevCompra(btn){
 }
 
 /* ---------- ficha de estoque do produto (inventário e movimentações) ---------- */
-const TIPO_MOV = { compra:'Compra', venda:'Venda', cancelamento:'Cancelamento de venda', devolucao_venda:'Devolução de cliente', devolucao_compra:'Devolução ao fornecedor', ajuste:'Ajuste (inventário)', estorno_compra:'Estorno de compra' };
+const TIPO_MOV = { compra:'Compra', venda:'Venda', cancelamento:'Cancelamento de venda', devolucao_venda:'Devolução de cliente', devolucao_compra:'Devolução ao fornecedor', ajuste:'Ajuste (inventário)', estorno_compra:'Estorno de compra', ajuste_conversao:'Ajuste de conversão (compra)' };
 async function verEstoque(id){
   const p = S.produtos.find(x => x.id === id); if (!p) return;
   openModal(`${mhead(esc(p.descricao))}
@@ -5441,6 +5485,8 @@ async function acoesEstoque(a, t, id){
     case 'imprimirCompra': await gerarDanfeCompra(id, t); return true;
     case 'baixarXmlCompra': baixarXmlCompra(id); return true;
     case 'corrigirCompra': formCorrigir(id); return true;
+    case 'fatorCompra': formFatorCompra(id); return true;
+    case 'salvarFatorCompra': salvarFatorCompra(t); return true;
     case 'confCorrigir': t.disabled = true; await confCorrigir(id); return true;
     case 'confEstornar': t.disabled = true; await confEstornar(id); t.disabled = false; return true;
     case 'lancarCompraXml': await lancarCompraXml(t); return true;
@@ -5507,6 +5553,7 @@ function inputEstoque(t){
     if (f === 'uCom'){ const el = $('#cmFl' + k); if (el) el.textContent = `1 ${(t.value || 'UN').toUpperCase()} = (un. no estoque)`; }
     $('#cmTotais').innerHTML = totaisCompraHtml(); custosManual(); return true; }
   if (t.dataset.dp !== undefined && S.cm){ const [k, f] = t.dataset.dp.split(':'); S.cm.duplicatas[+k][f] = t.value; $('#cmTotais').innerHTML = totaisCompraHtml(); return true; }
+  if (t.id === 'fcNovo' && S.fc){ const c = S.compras.find(x => x.id === S.fc.cid), i = c && c.itens[S.fc.k]; if (i) $('#fcPrev').innerHTML = prevFatorCompra(i, numIn(t.value)); return true; }
   if (t.dataset.cf !== undefined){ const it = S.compraImport.itens[+t.dataset.cf]; it.fator = numIn(t.value); $('#cix-' + t.dataset.cf).innerHTML = linhaEntrada(it); return true; }
   if (t.dataset.cp !== undefined){ S.compraImport.itens[+t.dataset.cp].preco = t.value; return true; }
   return false;
