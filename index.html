@@ -1709,7 +1709,24 @@ async function posSalvarPlano(id, plano){
 // alerta de estoque = estoque mínimo (estoque_min): chegou nessa quantidade, entra em "Mercadorias para comprar"
 const fldAlerta = p => fld('pEstMin', 'Alerta de estoque', num(p.estoque_min) > 0 ? String(p.estoque_min).replace('.', ',') : '', 'inputmode="decimal" placeholder="ex.: 5"');
 // preço de compra (opcional, só gerente/dono): vira o custo do produto (função definir_custo no banco)
-const fldCompra = p => { const c = num(p.custo_medio || p.custo || 0); return fld('pCompra', 'Preço de compra (opcional)', c > 0 ? fmtRS(c) : '', `data-rs inputmode="decimal" placeholder="não informado" data-orig="${c > 0 ? c : ''}"`); };
+// última nota de compra (ativa) em que o produto entrou no estoque
+function ultimaCompraDe(pid){
+  let r = null;
+  for (const c of S.compras || []){ if (c.status === 'estornada' || c.sem_estoque) continue;
+    const i = (c.itens || []).find(x => x.produto_id === pid); if (!i) continue;
+    const d = c.data_entrada || c.data_emissao || c.criado_em || ''; if (!r || d > r.d) r = { c, i, d }; }
+  return r;
+}
+// Preço de compra = custo por unidade da última nota de compra (pedido do Lucas, 07/12/2026: "conforme a nota de compra"), com até 4 casas
+const fldCompra = p => { const c = num(p.custo || p.custo_medio || 0); return fld('pCompra', 'Preço de compra (opcional)', c > 0 ? fmtRS(c, 4) : '', `data-rs data-dec="4" inputmode="decimal" placeholder="não informado" data-orig="${c > 0 ? c : ''}"`); };
+function origemCustoHtml(p){
+  if (!p.id) return '';
+  const u = ultimaCompraDe(p.id), un = esc(p.unidade || 'UN'), cm = num(p.custo_medio);
+  const partes = [];
+  if (u) partes.push(`Última compra: nota nº ${esc(u.c.numero || '—')} de ${fmtData(u.d)} · <b>${brlCusto(num(u.i.custo_unit))} por ${un}</b>${num(u.i.fator) !== 1 ? ` (${brl(num(u.i.vUnCom))} por ${esc(u.i.uCom || 'UN')} ÷ ${qtdTxt(num(u.i.fator))})` : ''}`);
+  if (cm > 0 && Math.abs(cm - num(p.custo)) > 0.00005) partes.push(`custo médio do estoque: ${brlCusto(cm)} por ${un}`);
+  return partes.length ? `<p class="small" style="margin-top:-4px">${partes.join(' · ')}</p>` : '';
+}
 // loja com CPF (sem nota fiscal): o produto não leva nenhuma informação fiscal (NCM, CFOP, CST, impostos)
 const CAMPOS_FISCAIS_PROD = () => [...Object.keys(TAXMAP), 'ncm', 'cest', 'origem', 'perfil_id'];
 function formProduto(p){
@@ -1728,7 +1745,7 @@ function formProduto(p){
   ${taxFieldsHtml(p, simples, sel('pOrig','Origem',p.origem,[['0','0 — Nacional'],['1','1 — Estrangeira (importação direta)'],['2','2 — Estrangeira (mercado interno)'],['3','3 — Nacional, conteúdo importado > 40%'],['5','5 — Nacional, conteúdo importado ≤ 40%'],['7','7 — Estrangeira sem similar, mercado interno']]))}
   <p class="small">No CFOP, informe o da venda dentro do estado (5xxx). Em NF-e interestadual o sistema troca para 6xxx sozinho.</p></div>`}
   <h3>Estoque</h3>
-  ${pode('produto') ? `<div class="row">${fld('pEst', 'Estoque atual', temSaldo(p) ? String(p.estoque).replace('.', ',') : '', `inputmode="decimal" placeholder="0" data-orig="${temSaldo(p) ? esc(String(p.estoque)) : ''}"`)}${fldAlerta(p)}${fldCompra(p)}</div>
+  ${pode('produto') ? `<div class="row">${fld('pEst', 'Estoque atual', temSaldo(p) ? String(p.estoque).replace('.', ',') : '', `inputmode="decimal" placeholder="0" data-orig="${temSaldo(p) ? esc(String(p.estoque)) : ''}"`)}${fldAlerta(p)}${fldCompra(p)}</div>${origemCustoHtml(p)}
   <p class="small">Digite a quantidade que tem na loja agora. Depois, as vendas tiram e as compras lançadas somam sozinhas; se mudar o número aqui, fica registrado no histórico como ajuste.</p>
   <p class="small"><b>Preço de compra:</b> preencha só se quiser. Ele é usado para calcular o lucro nos relatórios; quando você lançar uma compra desse produto, o sistema atualiza o custo sozinho.</p>`
   : `<div class="row"><div><label>Estoque atual</label><div style="padding:10px 0"><b>${temSaldo(p) ? qtdTxt(p.estoque) + ' ' + esc(p.unidade || 'UN') : 'sem entrada ainda'}</b></div></div>${fldAlerta(p)}</div>
@@ -6469,9 +6486,10 @@ document.addEventListener('click', async ev => {
 });
 // ===== campos em reais: ao sair do campo, "9" vira "R$ 9,00" (marcados com data-rs) =====
 const numRS = v => { const s = semRS(v); if (!s) return NaN; if (s.includes(',')) return num(s); if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) return +s.replace(/\./g, ''); return parseFloat(s); };
-const fmtRS = v => 'R$ ' + (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits:2, maximumFractionDigits:2 });
+const fmtRS = (v, dec = 2) => 'R$ ' + (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits:2, maximumFractionDigits:Math.max(2, dec) });
 const ehRS = t => !!t && t.tagName === 'INPUT' && t.dataset.rs !== undefined && !(t.dataset.rs && (document.getElementById(t.dataset.rs) || {}).value === '%');
-function formatarRS(t){ if (!ehRS(t) || t.value.trim() === '') return false; const n = numRS(t.value); if (isNaN(n)) return false; const f = fmtRS(n); if (t.value === f) return false; t.value = f; return true; }
+// data-dec="4": campo de custo aceita até 4 casas (ex.: R$ 0,0062 por grama — pedido do Lucas, 07/12/2026)
+function formatarRS(t){ if (!ehRS(t) || t.value.trim() === '') return false; const n = numRS(t.value); if (isNaN(n)) return false; const f = fmtRS(n, +t.dataset.dec || 2); if (t.value === f) return false; t.value = f; return true; }
 function prepararRS(raiz){ const l = [...(raiz.querySelectorAll ? raiz.querySelectorAll('input[data-rs]') : [])]; if (raiz.matches && raiz.matches('input[data-rs]')) l.push(raiz);
   l.forEach(t => { if (!t.placeholder || /^0(,00)?$/.test(t.placeholder)) t.placeholder = 'R$ 0,00'; if (t !== document.activeElement) formatarRS(t); }); }
 document.addEventListener('change', ev => { const t = ev.target;
