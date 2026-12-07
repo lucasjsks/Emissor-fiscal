@@ -545,6 +545,8 @@ const brl = n => (Number(n) || 0).toLocaleString('pt-BR', {style:'currency', cur
 const semRS = v => String(v ?? '').replace(/R\$|\s/g, '');
 const num = v => { if (typeof v === 'number') return v; const n = parseFloat(semRS(v).replace(/\./g, '').replace(',', '.')); return isNaN(n) ? 0 : n; };
 const numIn = v => { if (typeof v === 'number') return v; const s = semRS(v); if (/,/.test(s)) return num(s); const n = parseFloat(s); return isNaN(n) ? 0 : n; };
+// quantidades (estoque, conversão, quantidade da nota): "500.000" é 500 mil — pedido do Lucas, 07/12/2026 (antes virava 500)
+const numQtd = v => { if (typeof v === 'number') return v; const s = semRS(v).trim(); if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s)) return +s.replace(/\./g, ''); return numIn(s); };
 const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/[^a-zA-Z0-9-]/g, '');
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -1745,7 +1747,7 @@ function formProduto(p){
   ${taxFieldsHtml(p, simples, sel('pOrig','Origem',p.origem,[['0','0 — Nacional'],['1','1 — Estrangeira (importação direta)'],['2','2 — Estrangeira (mercado interno)'],['3','3 — Nacional, conteúdo importado > 40%'],['5','5 — Nacional, conteúdo importado ≤ 40%'],['7','7 — Estrangeira sem similar, mercado interno']]))}
   <p class="small">No CFOP, informe o da venda dentro do estado (5xxx). Em NF-e interestadual o sistema troca para 6xxx sozinho.</p></div>`}
   <h3>Estoque</h3>
-  ${pode('produto') ? `<div class="row">${fld('pEst', 'Estoque atual', temSaldo(p) ? String(p.estoque).replace('.', ',') : '', `inputmode="decimal" placeholder="0" data-orig="${temSaldo(p) ? esc(String(p.estoque)) : ''}"`)}${fldAlerta(p)}${fldCompra(p)}</div>${origemCustoHtml(p)}
+  ${pode('produto') ? `<div class="row">${fld('pEst', 'Estoque atual', temSaldo(p) ? qtdTxt(num(p.estoque)) : '', `inputmode="decimal" placeholder="0" data-orig="${temSaldo(p) ? esc(String(p.estoque)) : ''}"`)}${fldAlerta(p)}${fldCompra(p)}</div>${origemCustoHtml(p)}
   <p class="small">Digite a quantidade que tem na loja agora. Depois, as vendas tiram e as compras lançadas somam sozinhas; se mudar o número aqui, fica registrado no histórico como ajuste.</p>
   <p class="small"><b>Preço de compra:</b> preencha só se quiser. Ele é usado para calcular o lucro nos relatórios; quando você lançar uma compra desse produto, o sistema atualiza o custo sozinho.</p>`
   : `<div class="row"><div><label>Estoque atual</label><div style="padding:10px 0"><b>${temSaldo(p) ? qtdTxt(p.estoque) + ' ' + esc(p.unidade || 'UN') : 'sem entrada ainda'}</b></div></div>${fldAlerta(p)}</div>
@@ -1785,13 +1787,13 @@ async function salvarProd(id, force){
 // salva o produto e, se o gerente mudou o "Estoque atual", acerta o saldo (fica no histórico como ajuste de inventário)
 async function gravarProduto(o){
   const el = $('#pEst'), v = el ? el.value.trim() : '', orig = el ? el.dataset.orig : '';
-  if (v !== '' && !(numIn(v) >= 0)) return $('#errM').innerHTML = '<div class="msg err">Estoque atual inválido: digite a quantidade (0 ou mais).</div>', false;
+  if (v !== '' && !(numQtd(v) >= 0)) return $('#errM').innerHTML = '<div class="msg err">Estoque atual inválido: digite a quantidade (0 ou mais).</div>', false;
   let salvo; if (!await safe(async () => { salvo = await put('produtos', o); })) return false;
   const ec = $('#pCompra'), vc = ec ? ec.value.trim() : '';
   if (vc !== '' && !(numIn(vc) >= 0)) return $('#errM').innerHTML = '<div class="msg err">Preço de compra inválido.</div>', false;
-  const muda = el && v !== '' && pode('produto') && (orig === '' || numIn(v) !== Number(orig));
+  const muda = el && v !== '' && pode('produto') && (orig === '' || numQtd(v) !== Number(orig));
   if (muda && SB){
-    const { error } = await SB.rpc('ajustar_estoque', { e:S.empId, pid:salvo.id, novo_saldo:numIn(v), motivo:o.id ? 'Ajuste no cadastro do produto' : 'Estoque inicial (cadastro do produto)' });
+    const { error } = await SB.rpc('ajustar_estoque', { e:S.empId, pid:salvo.id, novo_saldo:numQtd(v), motivo:o.id ? 'Ajuste no cadastro do produto' : 'Estoque inicial (cadastro do produto)' });
     if (error){ toast('Produto salvo, mas o estoque não foi ajustado: ' + error.message); return true; }
   }
   if (ec && vc !== '' && pode('produto') && numIn(vc) > 0 && numIn(vc) !== Number(ec.dataset.orig || 0) && SB){
@@ -5006,7 +5008,7 @@ function prevFatorCompra(i, f){
     + (dif ? `<br>Ajuste no estoque: <b style="color:${dif > 0 ? 'var(--ok)' : 'var(--bad)'}">${dif > 0 ? '+' : ''}${qtdTxt(dif)} ${esc(un)}</b>` : '<br>Sem mudança no estoque.');
 }
 async function salvarFatorCompra(btn){
-  const { cid, k } = S.fc || {}, f = numIn(val('fcNovo'));
+  const { cid, k } = S.fc || {}, f = numQtd(val('fcNovo'));
   if (!(f > 0)) return $('#errM').innerHTML = '<div class="msg err">Informe uma conversão maior que zero.</div>';
   btn.disabled = true; $('#errM').innerHTML = '<div class="msg info">Salvando…</div>';
   const { error } = await SB.rpc('corrigir_fator_compra', { e:S.empId, cid, idx:k, novo_fator:f });
@@ -5547,8 +5549,8 @@ async function acoesEstoque(a, t, id){
     case 'verEstoque': verEstoque(id); return true;
     case 'salvarMinimo': { const p = S.produtos.find(x => x.id === id); if (await safe(() => put('produtos', { ...clone(p), estoque_min:numIn(val('ajMin')) }), 'Estoque mínimo salvo.')) closeModal(); return true; }
     case 'salvarAjuste': {
-      const v = val('ajSaldo'); if (v === '' || isNaN(numIn(v))) { $('#errM').innerHTML = '<div class="msg err">Informe a quantidade contada.</div>'; return true; }
-      t.disabled = true; const { error } = await SB.rpc('ajustar_estoque', { e:S.empId, pid:id, novo_saldo:numIn(v), motivo:val('ajMot') }); t.disabled = false;
+      const v = val('ajSaldo'); if (v === '' || isNaN(numQtd(v))) { $('#errM').innerHTML = '<div class="msg err">Informe a quantidade contada.</div>'; return true; }
+      t.disabled = true; const { error } = await SB.rpc('ajustar_estoque', { e:S.empId, pid:id, novo_saldo:numQtd(v), motivo:val('ajMot') }); t.disabled = false;
       if (error){ $('#errM').innerHTML = `<div class="msg err">${esc(error.message)}</div>`; return true; }
       toast('Saldo ajustado.'); verEstoque(id); return true; }
     case 'novoFornecedor': S.cmVoltar = !!(S.cm && $('#cm_fornecedor_id')); formFornecedor(); return true;
@@ -5572,15 +5574,15 @@ function inputEstoque(t){
   if (t.dataset.cm !== undefined && S.cm){ S.cm[t.dataset.cm] = t.value;
     if (t.dataset.cm === 'chave'){ const el = $('#cmChaveInfo'); if (el) el.innerHTML = dig(t.value) ? (chaveOk(t.value) ? '<span style="color:var(--ok)">✓ chave válida</span>' : '<span style="color:var(--bad)">✕ chave inválida</span>') : ''; }
     if (['frete','seguro','outras'].includes(t.dataset.cm)){ $('#cmTotais').innerHTML = totaisCompraHtml(); custosManual(); } return true; }
-  if (t.dataset.it !== undefined && S.cm){ const [k, f] = t.dataset.it.split(':'); S.cm.itens[+k][f] = t.value;
+  if (t.dataset.it !== undefined && S.cm){ const [k, f] = t.dataset.it.split(':'); S.cm.itens[+k][f] = ['fator','qCom'].includes(f) && /^[1-9]\d{0,2}(\.\d{3})+$/.test(t.value.trim()) ? t.value.trim().replace(/\./g, '') : t.value;
     if (['qCom','vUnCom'].includes(f)){ const i = S.cm.itens[+k], el = $('#cmIt' + k); if (el) el.textContent = brl(r2(numIn(i.qCom) * numIn(i.vUnCom))); }
     if (f === 'uCom'){ const el = $('#cmFl' + k); if (el) el.textContent = `1 ${(t.value || 'UN').toUpperCase()} = (un. no estoque)`;
       const i = S.cm.itens[+k], s = i.produto_id && i.produto_id !== 'novo' ? fatorSugerido(t.value, unEstoque(i.produto_id)) : 0;
       if (s > 0){ i.fator = String(s).replace('.', ','); const fi = $(`[data-it="${k}:fator"]`); if (fi) fi.value = i.fator; } }
     $('#cmTotais').innerHTML = totaisCompraHtml(); custosManual(); return true; }
   if (t.dataset.dp !== undefined && S.cm){ const [k, f] = t.dataset.dp.split(':'); S.cm.duplicatas[+k][f] = t.value; $('#cmTotais').innerHTML = totaisCompraHtml(); return true; }
-  if (t.id === 'fcNovo' && S.fc){ const c = S.compras.find(x => x.id === S.fc.cid), i = c && c.itens[S.fc.k]; if (i) $('#fcPrev').innerHTML = prevFatorCompra(i, numIn(t.value)); return true; }
-  if (t.dataset.cf !== undefined){ const it = S.compraImport.itens[+t.dataset.cf]; it.fator = numIn(t.value); $('#cix-' + t.dataset.cf).innerHTML = linhaEntrada(it); return true; }
+  if (t.id === 'fcNovo' && S.fc){ const c = S.compras.find(x => x.id === S.fc.cid), i = c && c.itens[S.fc.k]; if (i) $('#fcPrev').innerHTML = prevFatorCompra(i, numQtd(t.value)); return true; }
+  if (t.dataset.cf !== undefined){ const it = S.compraImport.itens[+t.dataset.cf]; it.fator = numQtd(t.value); $('#cix-' + t.dataset.cf).innerHTML = linhaEntrada(it); return true; }
   if (t.dataset.cp !== undefined){ S.compraImport.itens[+t.dataset.cp].preco = t.value; return true; }
   return false;
 }
