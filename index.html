@@ -1718,7 +1718,7 @@ function formProduto(p){
   p = p || { unidade:'UN', origem:'0', cfop:'5102', cst_csosn:simples ? '102' : '00', pis_cst:simples ? '49' : '01', cofins_cst:simples ? '49' : '01', pis_aliq:'0', cofins_aliq:'0', icms_aliq:simples ? '0' : '20,5', cst_ibscbs:'000', cclasstrib:'000001', gtin:'SEM GTIN' };
   openModal(`${mhead(p.id ? 'Editar produto' : 'Novo produto')}
   ${fld('pDesc','Descrição *',p.descricao)}
-  <div class="row">${fld('pPreco','Preço de venda *',p.preco ? String(p.preco).replace('.', ',') : '','data-rs inputmode="decimal"')}${fld('pUn','Unidade',p.unidade)}${fld('pCod','Código interno',p.codigo)}${fld('pGtin',semNota(e) ? 'Código de barras' : 'Código de barras (GTIN)',p.gtin)}</div>
+  <div class="row">${fld('pPreco','Preço de venda *',p.preco ? String(p.preco).replace('.', ',') : '','data-rs inputmode="decimal"')}<div><label for="pUn">Unidade</label><select id="pUn">${opcoesUnidade(p.unidade)}</select></div>${fld('pCod','Código interno',p.codigo)}${fld('pGtin',semNota(e) ? 'Código de barras' : 'Código de barras (GTIN)',p.gtin)}</div>
   <label class="chk"><input type="checkbox" id="pFav" ${p.favorito ? 'checked' : ''}> Mostrar como atalho no cupom (botão de toque rápido)</label>
   <p class="small">Produto vendido na balança: o <b>Código interno</b> deve ser o mesmo código cadastrado na balança.</p>
   ${semNota(e) ? '' : `<div><h3>Tributação</h3>
@@ -3781,16 +3781,30 @@ const TAXMAP = { cfop:'pCfop', cst_csosn:'pCst', icms_aliq:'pAliq', icms_red:'pR
   pis_cst:'pPisCst', pis_aliq:'pPisAl', cofins_cst:'pCofCst', cofins_aliq:'pCofAl', cst_ibscbs:'pCstR', cclasstrib:'pClass' };
 const TAX_NUM = ['icms_aliq','icms_red','st_mva','st_aliq','st_fcp','pis_aliq','cofins_aliq'];
 const vfmt = v => String(v ?? '').replace('.', ',');
+// CSTs escolhidos numa lista (pedido do Lucas, 07/12/2026). Código fora da lista (cadastro antigo) entra como opção.
+const CST_PISCOFINS = [['01','Operação tributável com alíquota básica'],['02','Operação tributável com alíquota diferenciada'],
+  ['03','Operação tributável com alíquota por unidade de medida'],['04','Operação tributável monofásica – revenda a alíquota zero'],
+  ['05','Operação tributável por substituição tributária'],['06','Operação tributável a alíquota zero'],['07','Operação isenta da contribuição'],
+  ['08','Operação sem incidência da contribuição'],['09','Operação com suspensão da contribuição'],['49','Outras operações de saída'],['99','Outras operações']];
+const CST_IBSCBS = [['000','Tributação integral'],['010','Tributação com alíquotas uniformes'],['011','Tributação com alíquotas uniformes reduzidas'],
+  ['200','Alíquota reduzida'],['220','Alíquota fixa'],['221','Alíquota fixa proporcional'],['222','Redução de base de cálculo'],['400','Isenção'],
+  ['410','Imunidade e não incidência'],['510','Diferimento'],['515','Diferimento com redução de alíquota'],['550','Suspensão'],['620','Tributação monofásica'],
+  ['800','Transferência de crédito'],['810','Ajuste de IBS na ZFM'],['811','Ajustes'],['820','Tributação em documento específico'],['830','Exclusão da base de cálculo']];
+function selCst(id, label, atual, lista){
+  const v = dig(atual), ops = v && !lista.some(x => x[0] === v) ? [[v, 'código do cadastro'], ...lista] : lista;
+  return `<div><label for="${id}">${label}</label><select id="${id}">${v ? '' : '<option value="" selected>Selecione…</option>'}${ops.map(([c, n]) =>
+    `<option value="${c}" ${c === v ? 'selected' : ''}>${c} — ${esc(n)}</option>`).join('')}</select></div>`;
+}
 function taxFieldsHtml(p, simples, origHtml = ''){
   return `<div class="row">${fld('pCfop','CFOP da venda interna *',p.cfop,'inputmode="numeric"')}${origHtml}</div>
   <div class="row">${fld('pCst', simples ? 'CSOSN *' : 'CST ICMS *', p.cst_csosn, 'inputmode="numeric"')}${fld('pAliq', simples ? 'Alíquota ICMS própria (só p/ deduzir a ST) %' : 'Alíquota ICMS interna (%)', vfmt(p.icms_aliq), 'inputmode="decimal"')}${simples ? '' : fld('pRed','Redução da base (%) — CST 20/70', vfmt(p.icms_red || ''), 'inputmode="decimal"')}</div>
   <h3>Substituição tributária <span class="small">(quando a empresa é a substituta: ${simples ? 'CSOSN 201, 202, 203' : 'CST 10, 30, 70'})</span></h3>
   <div class="row">${fld('pMva','MVA original (%)', vfmt(p.st_mva || ''), 'inputmode="decimal"')}${fld('pAliqSt','Alíquota interna ST (%)', vfmt(p.st_aliq || ''), 'inputmode="decimal"')}${fld('pFcpSt','FCP-ST (%)', vfmt(p.st_fcp || ''), 'inputmode="decimal"')}</div>
   <p class="small">Em venda interestadual o sistema calcula a MVA ajustada sozinho. Confira se há protocolo/convênio de ST com a UF de destino.</p>
-  <div class="row">${fld('pPisCst','CST PIS',p.pis_cst,'inputmode="numeric"')}${fld('pPisAl','Alíquota PIS (%)',vfmt(p.pis_aliq),'inputmode="decimal"')}</div>
-  <div class="row">${fld('pCofCst','CST COFINS',p.cofins_cst,'inputmode="numeric"')}${fld('pCofAl','Alíquota COFINS (%)',vfmt(p.cofins_aliq),'inputmode="decimal"')}</div>
+  <div class="row">${selCst('pPisCst','CST PIS',p.pis_cst,CST_PISCOFINS)}${fld('pPisAl','Alíquota PIS (%)',vfmt(p.pis_aliq),'inputmode="decimal"')}</div>
+  <div class="row">${selCst('pCofCst','CST COFINS',p.cofins_cst,CST_PISCOFINS)}${fld('pCofAl','Alíquota COFINS (%)',vfmt(p.cofins_aliq),'inputmode="decimal"')}</div>
   <h3>Reforma tributária (IBS/CBS)</h3>
-  <div class="row">${fld('pCstR','CST IBS/CBS',p.cst_ibscbs,'inputmode="numeric"')}${fld('pClass','cClassTrib',p.cclasstrib,'inputmode="numeric"')}</div>`;
+  <div class="row">${selCst('pCstR','CST IBS/CBS',p.cst_ibscbs || '000',CST_IBSCBS)}${fld('pClass','cClassTrib',p.cclasstrib,'inputmode="numeric"')}</div>`;
 }
 function readTax(){
   const o = {}; Object.entries(TAXMAP).forEach(([k, id]) => { const v = val(id); o[k] = TAX_NUM.includes(k) ? numIn(v) : dig(v); });
