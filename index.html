@@ -4649,7 +4649,19 @@ async function proximoXml(){
 function linhaEntrada(it){
   const q = Math.round(it.qCom * (num(it.fator) || 0) * 1000) / 1000, cu = q > 0 ? Math.round(it.custoTotal / q * 10000) / 10000 : 0;
   const un = it.produto_id === 'novo' ? (num(it.fator) > 1 ? 'UN' : it.uCom) : (S.produtos.find(p => p.id === it.produto_id) || {}).unidade || 'UN';
-  return `Entra no estoque: <b>${qtdTxt(q)} ${esc(un)}</b> a <b>${brl(cu)}</b> cada`;
+  return linhaCustoEstoque(q, cu, un, it.uCom, num(it.fator), it.qCom > 0 ? it.custoTotal / it.qCom : 0);
+}
+// "Entra no estoque: 120 UN a R$ 1,25 cada" + a conta da conversão quando 1 CX ≠ 1 (pedido do Lucas, 07/12/2026:
+// ao mudar a unidade/conversão, o preço de custo tem que mudar junto e aparecer na hora)
+function linhaCustoEstoque(q, cu, un, uCom, fator, cuForn){
+  const conv = fator > 0 && fator !== 1 && cuForn > 0
+    ? ` <span class="mt">(${brl(Math.round(cuForn * 10000) / 10000)} por ${esc(uCom || 'UN')} ÷ ${qtdTxt(fator)})</span>` : '';
+  return `Entra no estoque: <b>${qtdTxt(q)} ${esc(un)}</b> · custo de <b>${brl(cu)}</b> por ${esc(un)}${conv}`;
+}
+function linhaEntradaManual(i){
+  const q = Math.round(numIn(i.qCom) * (numIn(i.fator) || 0) * 1000) / 1000, cu = q > 0 ? Math.round(i.custoTotal / q * 10000) / 10000 : 0;
+  const un = i.produto_id === 'novo' ? (numIn(i.fator) > 1 ? 'UN' : (i.uCom || 'UN').toUpperCase()) : (S.produtos.find(p => p.id === i.produto_id) || {}).unidade || 'UN';
+  return linhaCustoEstoque(q, cu, un, (i.uCom || 'UN').toUpperCase(), numIn(i.fator), numIn(i.qCom) > 0 ? i.custoTotal / numIn(i.qCom) : 0);
 }
 const FRETE_COMPRA = { '0':'por conta do fornecedor (CIF)', '1':'por conta do destinatário (FOB)', '2':'por conta de terceiros', '3':'próprio do fornecedor', '4':'próprio do destinatário', '9':'sem frete' };
 // cabeçalho da entrada: fornecedor, dados da nota, totais, parcelas, transporte e observações (pedido do Lucas: mais informações da nota)
@@ -4775,6 +4787,7 @@ function calcCompraManual(){
   t.vNF = r2(t.vProd - t.vDesc + t.vFrete + t.vSeg + t.vOutro + t.vIPI + t.vST);
   return { its, t };
 }
+function custosManual(){ const { its } = calcCompraManual(); its.forEach((i, k) => { const el = $('#cmCu' + k); if (el) el.innerHTML = linhaEntradaManual(i); }); }
 function totaisCompraHtml(){
   const { t } = calcCompraManual(), dup = r2(S.cm.duplicatas.reduce((a, d) => a + numIn(d.valor), 0));
   return `${linhaTot('Produtos', t.vProd, 'small')}${t.vDesc ? linhaTot('Descontos', -t.vDesc, 'small') : ''}${t.vFrete ? linhaTot('Frete', t.vFrete, 'small') : ''}${t.vSeg ? linhaTot('Seguro', t.vSeg, 'small') : ''}
@@ -4804,9 +4817,10 @@ function renderCompraManual(){
     <div class="g3"><div><label>Quantidade</label><input data-it="${k}:qCom" inputmode="decimal" value="${esc(i.qCom)}"></div>
       <div><label>Unidade</label><input data-it="${k}:uCom" value="${esc(i.uCom)}"></div>
       <div><label>Valor unitário</label><input data-it="${k}:vUnCom" data-rs inputmode="decimal" value="${esc(i.vUnCom)}"></div></div>
-    <div class="g3" style="margin-top:4px"><div><label>1 ${esc(i.uCom || 'UN')} = (un. no estoque)</label><input data-it="${k}:fator" inputmode="decimal" value="${v2(i.fator)}"></div>
+    <div class="g3" style="margin-top:4px"><div><label id="cmFl${k}">1 ${esc(i.uCom || 'UN')} = (un. no estoque)</label><input data-it="${k}:fator" inputmode="decimal" value="${v2(i.fator)}"></div>
       <div><label>Desconto (R$)</label><input data-it="${k}:vDesc" data-rs inputmode="decimal" value="${esc(i.vDesc)}"></div>
       <div><label>Total do item</label><div class="num" style="padding:10px 0" id="cmIt${k}">${brl(r2(numIn(i.qCom) * numIn(i.vUnCom)))}</div></div></div>
+    <div class="small" id="cmCu${k}" style="margin-top:4px">${linhaEntradaManual(calcCompraManual().its[k])}</div>
     <details style="margin-top:6px"><summary class="small" style="cursor:pointer">Impostos do item (CFOP, CST, ICMS, ST, IPI)</summary>
       <div class="g3">${['cfop:CFOP','cst:CST/CSOSN','vBC:BC ICMS','pICMS:Alíq. ICMS %','vICMS:Valor ICMS','vICMSST:ICMS-ST (R$)','vIPI:IPI (R$)'].map(s => { const [f, l] = s.split(':');
         return `<div><label>${l}</label><input data-it="${k}:${f}" ${['vBC','vICMS','vICMSST','vIPI'].includes(f) ? 'data-rs' : ''} inputmode="decimal" value="${esc(i[f])}" ${f === 'cfop' ? `placeholder="${cfopCompra()}"` : ''}></div>`; }).join('')}</div>
@@ -5464,10 +5478,11 @@ function inputEstoque(t){
   if (t.id === 'cmBusca'){ S.cm.busca = t.value; $('#cmRes').innerHTML = resultadosHtml(t.value, 'cmAdd'); return true; }
   if (t.dataset.cm !== undefined && S.cm){ S.cm[t.dataset.cm] = t.value;
     if (t.dataset.cm === 'chave'){ const el = $('#cmChaveInfo'); if (el) el.innerHTML = dig(t.value) ? (chaveOk(t.value) ? '<span style="color:var(--ok)">✓ chave válida</span>' : '<span style="color:var(--bad)">✕ chave inválida</span>') : ''; }
-    if (['frete','seguro','outras'].includes(t.dataset.cm)) $('#cmTotais').innerHTML = totaisCompraHtml(); return true; }
+    if (['frete','seguro','outras'].includes(t.dataset.cm)){ $('#cmTotais').innerHTML = totaisCompraHtml(); custosManual(); } return true; }
   if (t.dataset.it !== undefined && S.cm){ const [k, f] = t.dataset.it.split(':'); S.cm.itens[+k][f] = t.value;
     if (['qCom','vUnCom'].includes(f)){ const i = S.cm.itens[+k], el = $('#cmIt' + k); if (el) el.textContent = brl(r2(numIn(i.qCom) * numIn(i.vUnCom))); }
-    $('#cmTotais').innerHTML = totaisCompraHtml(); return true; }
+    if (f === 'uCom'){ const el = $('#cmFl' + k); if (el) el.textContent = `1 ${(t.value || 'UN').toUpperCase()} = (un. no estoque)`; }
+    $('#cmTotais').innerHTML = totaisCompraHtml(); custosManual(); return true; }
   if (t.dataset.dp !== undefined && S.cm){ const [k, f] = t.dataset.dp.split(':'); S.cm.duplicatas[+k][f] = t.value; $('#cmTotais').innerHTML = totaisCompraHtml(); return true; }
   if (t.dataset.cf !== undefined){ const it = S.compraImport.itens[+t.dataset.cf]; it.fator = numIn(t.value); $('#cix-' + t.dataset.cf).innerHTML = linhaEntrada(it); return true; }
   if (t.dataset.cp !== undefined){ S.compraImport.itens[+t.dataset.cp].preco = t.value; return true; }
