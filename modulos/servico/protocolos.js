@@ -104,6 +104,7 @@
       .filter(p => !q || [p.codigo, p.cliente_nome, p.servico, p.cpf, p.telefone, String(p.numero || '')].some(x => String(x || '').toLowerCase().includes(q)) || (dig(q) && (dig(p.cpf).includes(dig(q)) || dig(p.telefone).includes(dig(q)))))
       .sort((a, b) => (a.etapa === 'nova') - (b.etapa === 'nova') ? (b.etapa === 'nova') - (a.etapa === 'nova') : String(b.pego_em || b.criado_em || '').localeCompare(String(a.pego_em || a.criado_em || '')));
     const lim = S.prLim || 30, EX = executores();
+    const RM = pode('financeiro') ? Object.fromEntries(titulosFin().map(t => [t.ref, t])) : {};
     const sub = p => restrita(p) ? `Protocolo <b>${esc(p.codigo || '')}</b> · ${esc(nomeExec(p.executor_id))}${p.pego_em ? ' · pegou em ' + dataBR(p.pego_em) + ' ' + String(p.pego_em).slice(11, 16) : ''}`
       : p.etapa === 'nova' ? `sem protocolo ainda${!ex ? ' · ' + esc(nomeExec(p.executor_id)) : ''}${p.prazo ? ' · prazo ' + dataBR(p.prazo) : ''}`
       : (() => { const ps = prazoSit(p); return `Protocolo <b>${esc(p.codigo)}</b>${ps ? ' · ' + ps.txt : p.concluido_em ? ' · concluída em ' + dataBR(p.concluido_em) : ''}${(p.anexos || []).length ? ` · 📎 ${(p.anexos || []).length}` : ''}`; })();
@@ -118,7 +119,7 @@
       <div class="fin-l nt-l ${cls(p)}" data-act="prVer" data-id="${esc(p.id)}">
         <div class="fin-v">${(p.criado_em || '').slice(8, 10)}/${(p.criado_em || '').slice(5, 7)}<small>${p.numero ? 'OS ' + p.numero : ''}</small></div>
         <div class="fin-d"><b>${esc(p.cliente_nome)} · ${esc(p.servico)}</b><span>${sub(p)}</span></div>
-        <div class="fin-r">${num(p.valor) ? `<b class="pr-val">${brl(p.valor)}</b> ` : ''}${tagVis(p)}${ex && p.etapa === 'nova' ? ` <button class="btn sm pri" data-act="prPegar" data-id="${esc(p.id)}">Pegar</button>` : ''}</div></div>`).join('')}</div>
+        <div class="fin-r">${num(p.valor) ? `<b class="pr-val">${brl(p.valor)}${RM[p.id] ? (RM[p.id].pago_em ? ' <span class="tag g">recebido</span>' : ' <span class="tag w">a receber</span>') : ''}</b> ` : ''}${tagVis(p)}${ex && p.etapa === 'nova' ? ` <button class="btn sm pri" data-act="prPegar" data-id="${esc(p.id)}">Pegar</button>` : ''}</div></div>`).join('')}</div>
         ${lista.length > lim ? `<div class="actions"><button class="btn" data-act="prMais">Mostrar mais (${lista.length - lim})</button></div>` : ''}`
       : `<p class="empty">${ex ? (L.length ? 'Nenhuma demanda neste filtro.' : 'Nenhuma demanda para você ainda. Quando o administrador mandar, ela aparece aqui.') : base.length ? 'Nenhuma demanda neste filtro.' : 'Nenhuma demanda ainda. Toque em <b>+ Nova demanda</b>.'}</p>`}</div>`;
   }
@@ -191,6 +192,7 @@
       <div class="pr-cab"><div><small>Nº do protocolo</small><b>${esc(p.codigo || '—')}</b></div><div style="text-align:right"><span class="tag g">Protocolo gerado</span><div class="small" style="color:#B8C2D9;margin-top:4px">Executor: <b style="color:#fff">${esc(nomeExec(p.executor_id))}</b></div></div></div>
       <p><b>${esc(p.cliente_nome)}</b>${p.cpf ? ' · ' + fmtDoc(p.cpf) : ''}${p.telefone ? ' · ' + esc(p.telefone) : ''}<br><span class="small">${esc(p.servico)}${num(p.valor) ? ' · valor <b>' + brl(p.valor) + '</b>' : ''}${p.numero ? ' · OS nº ' + p.numero : ''} · criada em ${dataBR(p.criado_em)}${p.pego_em ? ` · pega por ${esc(nomeExec(p.executor_id))} em ${dataBR(p.pego_em)} às ${String(p.pego_em).slice(11, 16)}` : ''}</span></p>
       ${p.descricao ? `<div class="msg info">${esc(p.descricao)}</div>` : ''}
+      ${quadroReceber(p)}
       <div class="msg ok">A demanda já está com o executor e o protocolo foi gerado. O andamento é acompanhado pelo cliente, com o nº do protocolo${publico() ? ' na página de acompanhamento' : ''}.</div>`);
     const ps = prazoSit(p), tel = fone(p.telefone), H = (p.historico || []).slice().reverse(), A = p.anexos || [], trab = possoTrabalhar(p), ex = souExecutor();
     const podePegar = p.etapa === 'nova' && (!p.executor_id || p.executor_id === eu());
@@ -202,6 +204,7 @@
       <p><b>${esc(p.cliente_nome)}</b>${p.cpf ? ' · ' + fmtDoc(p.cpf) : ''}${p.telefone ? ' · ' + esc(p.telefone) : ''}<br><span class="small">${esc(p.servico)}${num(p.valor) ? ' · valor <b>' + brl(p.valor) + '</b>' : ''}${p.numero ? ' · OS nº ' + p.numero : ''} · criada em ${dataBR(p.criado_em)}${p.prazo ? ' · prazo previsto ' + dataBR(p.prazo) : ''}</span></p>
       ${p.descricao ? `<div class="msg info">${esc(p.descricao)}</div>` : ''}
       ${p.obs_interna ? `<p class="small">🔒 <b>Anotação interna:</b> ${esc(p.obs_interna)}</p>` : ''}
+      ${quadroReceber(p)}
       <div class="actions pr-acoes" style="justify-content:flex-start;flex-wrap:wrap">
         ${podePegar ? `<button class="btn pri" data-act="prPegar" data-id="${esc(p.id)}">${ex ? 'Pegar demanda e gerar protocolo' : 'Executar eu mesmo (gerar protocolo)'}</button>` : ''}
         ${aberto(p) && p.etapa !== 'nova' && trab ? `<button class="btn pri" data-act="prEtapa" data-id="${esc(p.id)}">Mudar etapa</button>` : ''}
@@ -373,6 +376,27 @@
     if (await safe(() => put('pr_servicos', s), 'Serviço salvo.')) closeModal();
   }
 
+  /* ---------------- Financeiro: valor da demanda vira conta a receber ---------------- */
+  // demanda com valor → a receber (vence no prazo previsto ou no dia da criação); a baixa é dada no Financeiro ou na ficha da demanda
+  // demanda cancelada ou excluída some, a não ser que já tenha sido recebida
+  function titulosFin(){
+    const baixa = {}; (S.financeiro || []).forEach(f => { if (f.origem_auto) baixa[f.id] = f; });
+    return todas().filter(p => num(p.valor) > 0).map(p => {
+      const id = 'pr_' + p.id, b = baixa[id] || {};
+      return { id, tipo:'receber', auto:'protocolo', ref:p.id, verAct:'prVer', verTxt:'Ver a demanda', origemTxt:'da demanda de serviço',
+        cancelada:p.etapa === 'cancelado', canceladaTxt:'A demanda foi cancelada.',
+        descricao:`${p.servico}${p.numero ? ' · OS nº ' + p.numero : ''}${p.codigo ? ' · protocolo ' + p.codigo : ''}`, pessoa:p.cliente_nome || '', categoria:'Serviços',
+        valor:r2(num(p.valor)), venc:p.prazo || String(p.criado_em || isoNow()).slice(0, 10), pago_em:b.pago_em || null, valor_pago:b.valor_pago, forma:b.forma, obs_baixa:b.obs };
+    }).filter(t => !t.cancelada || t.pago_em);
+  }
+  const recebimento = p => titulosFin().find(t => t.ref === p.id) || null;
+  function quadroReceber(p){
+    if (!pode('financeiro') || !(num(p.valor) > 0)) return '';
+    const t = recebimento(p); if (!t) return '';
+    return t.pago_em ? `<div class="msg ok" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="flex:1">✓ <b>Recebido</b> em ${dataBR(t.pago_em)}: ${brl(t.valor_pago)}</span><button class="btn sm" data-act="finVer" data-id="${esc(t.id)}">Ver no Financeiro</button></div>`
+      : `<div class="msg warn" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="flex:1"><b>A receber:</b> ${brl(t.valor)} · vence ${dataBR(t.venc)}</span><button class="btn sm pri" data-act="finBaixar" data-id="${esc(t.id)}">Receber</button></div>`;
+  }
+
   /* ---------------- Relatórios ---------------- */
   function vRelProtocolos(){
     if (!pode('relatorio')) return '<h2>Relatórios</h2><div class="card empty">Seu acesso não inclui relatórios.</div>';
@@ -485,10 +509,10 @@
     perm:{ prNovo:'empresa', prEditar:'empresa', prSalvar:'empresa', prExcluir:'empresa', prCancelarNova:'empresa', prVerExec:'empresa', prReabrir:'cliente', prRemArq:'cliente',
       prPegar:'cliente', prEtapa:'cliente', prSalvarEtapa:'cliente', prEntregar:'cliente',
       prNovoServ:'empresa', prEditServ:'empresa', prSalvarServ:'empresa', prDelServ:'empresa', prRelPer:'relatorio' },
-    acoes, inicioHtml, empresaHtml,
+    acoes, inicioHtml, empresaHtml, titulosFin,
     // quadro "Funcionários" da aba Empresa vira "Executores", com o botão Mudar nome (pedido do Lucas, 03/12/2026)
     equipeTextos:() => ({ titulo:'Executores', um:'executor', Um:'Executor', varios:'executores', renomear:true,
       texto:'O executor entra pelo quadro com o nome dele e a senha dele (sem e-mail), vê <b>só as demandas dele</b>, pega cada uma (gera o nº do protocolo), muda as etapas e cuida dos documentos até concluir. Ele não vê o financeiro, os relatórios nem os dados da empresa.' }),
-    _teste:{ novoCodigo, normCodigo, prazoSit, msgWhats, ETAPAS, minha, pegueiEu } // usado pelos testes automáticos
+    _teste:{ titulosFin, novoCodigo, normCodigo, prazoSit, msgWhats, ETAPAS, minha, pegueiEu } // usado pelos testes automáticos
   };
 });

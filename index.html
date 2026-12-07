@@ -5438,8 +5438,8 @@ function verFin(id){
     <div class="total small"><span>Vencimento</span><span>${dBR(t.venc)}</span></div>
     ${t.pago_em ? `<div class="total small"><span>${pg ? 'Pago' : 'Recebido'} em</span><span>${dBR(t.pago_em)}</span></div><div class="total small"><span>Valor</span><span>${brl(t.valor_pago)}</span></div><div class="total small"><span>Forma</span><span>${esc(forma)}</span></div>${t.obs_baixa ? `<p class="small">${esc(t.obs_baixa)}</p>` : ''}` : ''}
     ${t.obs && !t.auto ? `<p class="small">${esc(t.obs)}</p>` : ''}
-    ${t.auto ? `<p class="small">Conta criada automaticamente a partir ${t.auto === 'compra' ? 'da nota de compra' : 'da nota de venda'}.${t.cancelada ? ' <b style="color:var(--bad)">A nota foi cancelada.</b>' : ''}</p>` : ''}
-    <div class="actions">${t.auto === 'compra' ? `<button class="btn" data-act="verCompra" data-id="${esc(t.ref)}">Ver a compra</button>` : t.auto === 'nota' ? `<button class="btn" data-act="verNota" data-id="${esc(t.ref)}">Ver a nota</button>` : `<button class="btn" data-act="finEditar" data-id="${esc(t.id)}">Editar</button>`}
+    ${t.auto ? `<p class="small">Conta criada automaticamente a partir ${t.origemTxt || (t.auto === 'compra' ? 'da nota de compra' : 'da nota de venda')}.${t.cancelada ? ` <b style="color:var(--bad)">${t.canceladaTxt || 'A nota foi cancelada.'}</b>` : ''}</p>` : ''}
+    <div class="actions">${t.verAct ? `<button class="btn" data-act="${esc(t.verAct)}" data-id="${esc(t.ref)}">${esc(t.verTxt || 'Ver')}</button>` : t.auto === 'compra' ? `<button class="btn" data-act="verCompra" data-id="${esc(t.ref)}">Ver a compra</button>` : t.auto === 'nota' ? `<button class="btn" data-act="verNota" data-id="${esc(t.ref)}">Ver a nota</button>` : `<button class="btn" data-act="finEditar" data-id="${esc(t.id)}">Editar</button>`}
       ${t.pago_em ? `<button class="btn" data-act="finDesfazer" data-id="${esc(t.id)}">Desfazer ${pg ? 'pagamento' : 'recebimento'}</button>` : `<button class="btn pri" data-act="finBaixar" data-id="${esc(t.id)}">${pg ? 'Pagar' : 'Receber'}</button>`}</div>`);
 }
 async function finExport(){

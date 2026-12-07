@@ -143,3 +143,17 @@ test('documentos: equipe anexa, abre e apaga; fora da empresa não', async () =>
   assert.equal((await tela('t3', { acao:'remover', empresa_id:'E1', caminho:'E1/p1/x-rg.pdf' })).code, 200, 'o executor (funcionário) cuida dos documentos');
   assert.equal((await tela('t9', { acao:'remover', empresa_id:'E1', caminho:'E1/p1/x-rg.pdf' })).code, 403, 'quem não é da empresa não apaga');
 });
+
+test('protocolos: demanda com valor vira conta a receber; cancelada some, salvo se já recebida', () => {
+  const S0 = ctx.S;
+  ctx.r2 = v => Math.round((Number(v) + Number.EPSILON) * 100) / 100;
+  ctx.S = { ...S0, pr_protocolos:[
+    { id:'a', numero:1, codigo:'2026-ABCDEF', cliente_nome:'Ana', servico:'Abertura de MEI', valor:150, prazo:'2026-12-10', etapa:'recebido', criado_em:'2026-12-01T09:00:00-03:00' },
+    { id:'b', numero:2, cliente_nome:'Bia', servico:'Regularizar CPF', valor:0, etapa:'nova', criado_em:'2026-12-02T09:00:00-03:00' },
+    { id:'c', numero:3, cliente_nome:'Caio', servico:'IR', valor:200, etapa:'cancelado', criado_em:'2026-12-03T09:00:00-03:00' },
+    { id:'d', numero:4, cliente_nome:'Davi', servico:'IR', valor:200, etapa:'cancelado', criado_em:'2026-12-04T09:00:00-03:00' }],
+    financeiro:[{ id:'pr_d', origem_auto:true, pago_em:'2026-12-04', valor_pago:200, forma:'pix' }] };
+  const T = mod._teste.titulosFin();
+  assert.deepEqual(T.map(t => [t.id, t.tipo, t.valor, t.venc, !!t.pago_em]), [['pr_a', 'receber', 150, '2026-12-10', false], ['pr_d', 'receber', 200, '2026-12-04', true]]);
+  ctx.S = S0;
+});
