@@ -104,6 +104,7 @@
       .filter(p => !q || [p.codigo, p.cliente_nome, p.servico, p.cpf, p.telefone, String(p.numero || '')].some(x => String(x || '').toLowerCase().includes(q)) || (dig(q) && (dig(p.cpf).includes(dig(q)) || dig(p.telefone).includes(dig(q)))))
       .sort((a, b) => (a.etapa === 'nova') - (b.etapa === 'nova') ? (b.etapa === 'nova') - (a.etapa === 'nova') : String(b.pego_em || b.criado_em || '').localeCompare(String(a.pego_em || a.criado_em || '')));
     const lim = S.prLim || 30, EX = executores();
+    const RM = pode('financeiro') ? Object.fromEntries(titulosFin().map(t => [t.ref, t])) : {};
     const sub = p => restrita(p) ? `Protocolo <b>${esc(p.codigo || '')}</b> · ${esc(nomeExec(p.executor_id))}${p.pego_em ? ' · pegou em ' + dataBR(p.pego_em) + ' ' + String(p.pego_em).slice(11, 16) : ''}`
       : p.etapa === 'nova' ? `sem protocolo ainda${!ex ? ' · ' + esc(nomeExec(p.executor_id)) : ''}${p.prazo ? ' · prazo ' + dataBR(p.prazo) : ''}`
       : (() => { const ps = prazoSit(p); return `Protocolo <b>${esc(p.codigo)}</b>${ps ? ' · ' + ps.txt : p.concluido_em ? ' · concluída em ' + dataBR(p.concluido_em) : ''}${(p.anexos || []).length ? ` · 📎 ${(p.anexos || []).length}` : ''}`; })();
@@ -118,7 +119,7 @@
       <div class="fin-l nt-l ${cls(p)}" data-act="prVer" data-id="${esc(p.id)}">
         <div class="fin-v">${(p.criado_em || '').slice(8, 10)}/${(p.criado_em || '').slice(5, 7)}<small>${p.numero ? 'OS ' + p.numero : ''}</small></div>
         <div class="fin-d"><b>${esc(p.cliente_nome)} · ${esc(p.servico)}</b><span>${sub(p)}</span></div>
-        <div class="fin-r">${tagVis(p)}${ex && p.etapa === 'nova' ? ` <button class="btn sm pri" data-act="prPegar" data-id="${esc(p.id)}">Pegar</button>` : ''}</div></div>`).join('')}</div>
+        <div class="fin-r">${num(p.valor) ? `<b class="pr-val">${brl(p.valor)}${RM[p.id] ? (RM[p.id].pago_em ? ' <span class="tag g">recebido</span>' : ' <span class="tag w">a receber</span>') : ''}</b> ` : ''}${tagVis(p)}${ex && p.etapa === 'nova' ? ` <button class="btn sm pri" data-act="prPegar" data-id="${esc(p.id)}">Pegar</button>` : ''}</div></div>`).join('')}</div>
         ${lista.length > lim ? `<div class="actions"><button class="btn" data-act="prMais">Mostrar mais (${lista.length - lim})</button></div>` : ''}`
       : `<p class="empty">${ex ? (L.length ? 'Nenhuma demanda neste filtro.' : 'Nenhuma demanda para você ainda. Quando o administrador mandar, ela aparece aqui.') : base.length ? 'Nenhuma demanda neste filtro.' : 'Nenhuma demanda ainda. Toque em <b>+ Nova demanda</b>.'}</p>`}</div>`;
   }
@@ -133,7 +134,7 @@
       <div class="row"><div><label for="prServico">Serviço *</label><input id="prServico" list="prServLista" value="${esc(p.servico || '')}" placeholder="ex.: Regularizar CPF" autocomplete="off">
         <datalist id="prServLista">${[...new Set([...SV.map(s => s.nome), ...todas().map(x => x.servico)].filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>
         ${fld('prPrazo', 'Prazo previsto', p.prazo || '', 'type="date"')}</div>
-      <div class="row">${sel('prExecSel', 'Executor responsável', p.executor_id || '', opExec)}<div></div></div>
+      <div class="row">${sel('prExecSel', 'Executor responsável', p.executor_id || '', opExec)}${fld('prValor', 'Valor do serviço', num(p.valor) ? fmtRS(p.valor) : '', 'inputmode="decimal" data-rs placeholder="R$ 0,00"')}</div>
       ${fld('prDesc', 'O que precisa ser feito', p.descricao, 'placeholder="ex.: CPF suspenso por falta de declaração; regularizar junto à Receita"')}
       ${fld('prInterna', 'Anotação interna (opcional)', p.obs_interna)}
       ${!EX.length ? '<p class="small">Ainda não há executores. Cadastre em <b>Empresa → Executores</b>; enquanto isso, você mesmo pode executar.</p>' : ''}
@@ -143,10 +144,11 @@
   function prazoDoServico(){
     const s = servicos().find(x => (x.nome || '').toLowerCase() === val('prServico').toLowerCase()), c = $('#prPrazo');
     if (s && num(s.prazo_dias) > 0 && c && !c.value) c.value = diaMais(hojeISO(), num(s.prazo_dias));
+    const v = $('#prValor'); if (s && num(s.valor) > 0 && v && !num(v.value)) v.value = fmtRS(s.valor);
   }
   async function salvarProtocolo(id, t){
     const antigo = id ? todas().find(x => x.id === id) : null, agora = isoNow();
-    const p = { ...(antigo || {}), cliente_nome:val('prNome'), cpf:dig(val('prCpf')), telefone:val('prFone'), email:val('prEmail'), servico:val('prServico'), prazo:val('prPrazo'), descricao:val('prDesc'), obs_interna:val('prInterna'), executor_id:val('prExecSel') || null };
+    const p = { ...(antigo || {}), cliente_nome:val('prNome'), cpf:dig(val('prCpf')), telefone:val('prFone'), email:val('prEmail'), servico:val('prServico'), prazo:val('prPrazo'), descricao:val('prDesc'), obs_interna:val('prInterna'), valor:r2(Math.max(0, num(val('prValor')))), executor_id:val('prExecSel') || null };
     const e = [];
     if (p.cliente_nome.length < 3) e.push('Informe o nome do cliente.');
     if (p.servico.length < 3) e.push('Informe o serviço (ex.: Regularizar CPF).');
@@ -188,8 +190,9 @@
     S.prAberto = p.id;
     if (restrita(p)) return openModal(`${mhead('Demanda OS ' + (p.numero || ''))}
       <div class="pr-cab"><div><small>Nº do protocolo</small><b>${esc(p.codigo || '—')}</b></div><div style="text-align:right"><span class="tag g">Protocolo gerado</span><div class="small" style="color:#B8C2D9;margin-top:4px">Executor: <b style="color:#fff">${esc(nomeExec(p.executor_id))}</b></div></div></div>
-      <p><b>${esc(p.cliente_nome)}</b>${p.cpf ? ' · ' + fmtDoc(p.cpf) : ''}${p.telefone ? ' · ' + esc(p.telefone) : ''}<br><span class="small">${esc(p.servico)}${p.numero ? ' · OS nº ' + p.numero : ''} · criada em ${dataBR(p.criado_em)}${p.pego_em ? ` · pega por ${esc(nomeExec(p.executor_id))} em ${dataBR(p.pego_em)} às ${String(p.pego_em).slice(11, 16)}` : ''}</span></p>
+      <p><b>${esc(p.cliente_nome)}</b>${p.cpf ? ' · ' + fmtDoc(p.cpf) : ''}${p.telefone ? ' · ' + esc(p.telefone) : ''}<br><span class="small">${esc(p.servico)}${num(p.valor) ? ' · valor <b>' + brl(p.valor) + '</b>' : ''}${p.numero ? ' · OS nº ' + p.numero : ''} · criada em ${dataBR(p.criado_em)}${p.pego_em ? ` · pega por ${esc(nomeExec(p.executor_id))} em ${dataBR(p.pego_em)} às ${String(p.pego_em).slice(11, 16)}` : ''}</span></p>
       ${p.descricao ? `<div class="msg info">${esc(p.descricao)}</div>` : ''}
+      ${quadroReceber(p)}
       <div class="msg ok">A demanda já está com o executor e o protocolo foi gerado. O andamento é acompanhado pelo cliente, com o nº do protocolo${publico() ? ' na página de acompanhamento' : ''}.</div>`);
     const ps = prazoSit(p), tel = fone(p.telefone), H = (p.historico || []).slice().reverse(), A = p.anexos || [], trab = possoTrabalhar(p), ex = souExecutor();
     const podePegar = p.etapa === 'nova' && (!p.executor_id || p.executor_id === eu());
@@ -198,9 +201,10 @@
       ${recemPego && !tel && publico() ? '<div class="msg warn">Esta demanda está sem WhatsApp do cliente: use <b>Copiar link do cliente</b> ou <b>Imprimir comprovante</b> para entregar o nº.</div>' : ''}
       <div class="pr-cab"><div><small>${p.codigo ? 'Nº do protocolo' : 'Protocolo'}</small><b>${p.codigo ? esc(p.codigo) : 'ainda não gerado'}</b></div><div style="text-align:right">${tagEtapa(p)}${ps ? `<div><span class="tag ${ps.cls}">${ps.txt}</span></div>` : ''}<div class="small" style="color:#B8C2D9;margin-top:4px">Executor: <b style="color:#fff">${esc(nomeExec(p.executor_id))}</b></div></div></div>
       ${trilha(p)}
-      <p><b>${esc(p.cliente_nome)}</b>${p.cpf ? ' · ' + fmtDoc(p.cpf) : ''}${p.telefone ? ' · ' + esc(p.telefone) : ''}<br><span class="small">${esc(p.servico)}${p.numero ? ' · OS nº ' + p.numero : ''} · criada em ${dataBR(p.criado_em)}${p.prazo ? ' · prazo previsto ' + dataBR(p.prazo) : ''}</span></p>
+      <p><b>${esc(p.cliente_nome)}</b>${p.cpf ? ' · ' + fmtDoc(p.cpf) : ''}${p.telefone ? ' · ' + esc(p.telefone) : ''}<br><span class="small">${esc(p.servico)}${num(p.valor) ? ' · valor <b>' + brl(p.valor) + '</b>' : ''}${p.numero ? ' · OS nº ' + p.numero : ''} · criada em ${dataBR(p.criado_em)}${p.prazo ? ' · prazo previsto ' + dataBR(p.prazo) : ''}</span></p>
       ${p.descricao ? `<div class="msg info">${esc(p.descricao)}</div>` : ''}
       ${p.obs_interna ? `<p class="small">🔒 <b>Anotação interna:</b> ${esc(p.obs_interna)}</p>` : ''}
+      ${quadroReceber(p)}
       <div class="actions pr-acoes" style="justify-content:flex-start;flex-wrap:wrap">
         ${podePegar ? `<button class="btn pri" data-act="prPegar" data-id="${esc(p.id)}">${ex ? 'Pegar demanda e gerar protocolo' : 'Executar eu mesmo (gerar protocolo)'}</button>` : ''}
         ${aberto(p) && p.etapa !== 'nova' && trab ? `<button class="btn pri" data-act="prEtapa" data-id="${esc(p.id)}">Mudar etapa</button>` : ''}
@@ -351,8 +355,8 @@
     if (!pode('empresa')) return '';
     const SV = servicos(), e = emp() || {};
     return `<div class="card"><h3 style="margin-top:0">Serviços oferecidos</h3>
-      <p class="small">Cadastre os serviços e o prazo normal de cada um. Ao criar uma demanda, o serviço aparece na lista e o prazo previsto é preenchido sozinho.</p>
-      ${SV.length ? `<div class="list">${SV.map(s => `<div class="it"><div class="grow"><div class="t">${esc(s.nome)}</div><div class="s">${num(s.prazo_dias) ? 'prazo normal: ' + num(s.prazo_dias) + ' dia(s)' : 'sem prazo padrão'}</div></div><button class="btn sm" data-act="prEditServ" data-id="${esc(s.id)}">Editar</button></div>`).join('')}</div>` : ''}
+      <p class="small">Cadastre os serviços, o prazo normal e o valor de cada um. Ao criar uma demanda, o serviço aparece na lista e o prazo previsto e o valor são preenchidos sozinhos.</p>
+      ${SV.length ? `<div class="list">${SV.map(s => `<div class="it"><div class="grow"><div class="t">${esc(s.nome)}</div><div class="s">${num(s.prazo_dias) ? 'prazo normal: ' + num(s.prazo_dias) + ' dia(s)' : 'sem prazo padrão'}${num(s.valor) ? ' · valor ' + brl(s.valor) : ''}</div></div><button class="btn sm" data-act="prEditServ" data-id="${esc(s.id)}">Editar</button></div>`).join('')}</div>` : ''}
       <div class="actions"><button class="btn pri" data-act="prNovoServ">+ Novo serviço</button></div>
       <h3>Executores</h3><p class="small">Quem executa as demandas são os <b>executores</b> (quadro <b>Executores</b>, aqui na aba Empresa). Cada um entra com o próprio nome e senha, vê só as demandas dele e cuida do andamento até concluir.${executores().length ? ' Executores: <b>' + executores().map(x => esc(x.nome)).join(', ') + '</b>.' : ''}</p>
       <label class="chk"><input type="checkbox" id="prPublico" ${e.protocolo_publico !== false ? 'checked' : ''}> O cliente acompanha on-line pelo nº do protocolo</label>
@@ -361,15 +365,36 @@
   function formServico(s){
     s = s || {};
     openModal(`${mhead(s.id ? 'Editar serviço' : 'Novo serviço')}
-      <div class="row">${fld('prsNome', 'Nome do serviço *', s.nome, 'placeholder="ex.: Regularizar CPF"')}${fld('prsPrazo', 'Prazo normal (dias)', s.prazo_dias || '', 'inputmode="numeric" placeholder="ex.: 15"')}</div>
+      <div class="row">${fld('prsNome', 'Nome do serviço *', s.nome, 'placeholder="ex.: Regularizar CPF"')}${fld('prsPrazo', 'Prazo normal (dias)', s.prazo_dias || '', 'inputmode="numeric" placeholder="ex.: 15"')}${fld('prsValor', 'Valor do serviço', num(s.valor) ? fmtRS(s.valor) : '', 'inputmode="decimal" data-rs placeholder="R$ 0,00"')}</div>
       <div id="errM"></div>
       <div class="actions">${s.id ? `<button class="btn bad" data-act="prDelServ" data-id="${esc(s.id)}">Excluir</button>` : ''}<button class="btn pri" data-act="prSalvarServ" data-id="${esc(s.id || '')}">Salvar</button></div>`);
   }
   async function salvarServico(id){
-    const s = { id:id || undefined, nome:val('prsNome'), prazo_dias:Math.max(0, Math.round(num(val('prsPrazo')))) };
+    const s = { id:id || undefined, nome:val('prsNome'), prazo_dias:Math.max(0, Math.round(num(val('prsPrazo')))), valor:r2(Math.max(0, num(val('prsValor')))) };
     if (s.nome.length < 3) return $('#errM').innerHTML = '<div class="msg err">Informe o nome do serviço.</div>';
     if (servicos().some(x => x.id !== id && (x.nome || '').toLowerCase() === s.nome.toLowerCase())) return $('#errM').innerHTML = '<div class="msg err">Este serviço já está cadastrado.</div>';
     if (await safe(() => put('pr_servicos', s), 'Serviço salvo.')) closeModal();
+  }
+
+  /* ---------------- Financeiro: valor da demanda vira conta a receber ---------------- */
+  // demanda com valor → a receber (vence no prazo previsto ou no dia da criação); a baixa é dada no Financeiro ou na ficha da demanda
+  // demanda cancelada ou excluída some, a não ser que já tenha sido recebida
+  function titulosFin(){
+    const baixa = {}; (S.financeiro || []).forEach(f => { if (f.origem_auto) baixa[f.id] = f; });
+    return todas().filter(p => num(p.valor) > 0).map(p => {
+      const id = 'pr_' + p.id, b = baixa[id] || {};
+      return { id, tipo:'receber', auto:'protocolo', ref:p.id, verAct:'prVer', verTxt:'Ver a demanda', origemTxt:'da demanda de serviço',
+        cancelada:p.etapa === 'cancelado', canceladaTxt:'A demanda foi cancelada.',
+        descricao:`${p.servico}${p.numero ? ' · OS nº ' + p.numero : ''}${p.codigo ? ' · protocolo ' + p.codigo : ''}`, pessoa:p.cliente_nome || '', categoria:'Serviços',
+        valor:r2(num(p.valor)), venc:p.prazo || String(p.criado_em || isoNow()).slice(0, 10), pago_em:b.pago_em || null, valor_pago:b.valor_pago, forma:b.forma, obs_baixa:b.obs };
+    }).filter(t => !t.cancelada || t.pago_em);
+  }
+  const recebimento = p => titulosFin().find(t => t.ref === p.id) || null;
+  function quadroReceber(p){
+    if (!pode('financeiro') || !(num(p.valor) > 0)) return '';
+    const t = recebimento(p); if (!t) return '';
+    return t.pago_em ? `<div class="msg ok" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="flex:1">✓ <b>Recebido</b> em ${dataBR(t.pago_em)}: ${brl(t.valor_pago)}</span><button class="btn sm" data-act="finVer" data-id="${esc(t.id)}">Ver no Financeiro</button></div>`
+      : `<div class="msg warn" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="flex:1"><b>A receber:</b> ${brl(t.valor)} · vence ${dataBR(t.venc)}</span><button class="btn sm pri" data-act="finBaixar" data-id="${esc(t.id)}">Receber</button></div>`;
   }
 
   /* ---------------- Relatórios ---------------- */
@@ -384,15 +409,18 @@
     const tTxt = arr => { if (!arr.length) return '—'; const h = arr.reduce((a, b) => a + b, 0) / arr.length; return h < 24 ? String(Math.round(h * 10) / 10).replace('.', ',') + ' h' : String(Math.round(h / 24 * 10) / 10).replace('.', ',') + ' dias'; };
     const ex = {}; L.filter(p => p.executor_id).forEach(p => { const k = p.executor_id; ex[k] = ex[k] || { nov:0, ger:0, t:[] }; if (p.etapa === 'nova') ex[k].nov++; if (noPer(p.pego_em)){ ex[k].ger++; ex[k].t.push(horas(p)); } });
     const porServ = {}; criadas.forEach(p => { porServ[p.servico] = (porServ[p.servico] || 0) + 1; });
+    const valorPer = r2(criadas.filter(p => p.etapa !== 'cancelado').reduce((a, p) => a + num(p.valor), 0));
+    const valServ = {}; criadas.filter(p => p.etapa !== 'cancelado' && num(p.valor) > 0).forEach(p => { valServ[p.servico] = r2((valServ[p.servico] || 0) + num(p.valor)); });
     const meses = dUltMeses(m => L.filter(p => (p.pego_em || '').slice(0, 7) === m).length);
     const paradas = novas.filter(p => dias(String(p.criado_em).slice(0, 10), hoje) >= 2);
     const n = v => v + ' demanda' + (v === 1 ? '' : 's');
     return `<h2>Relatórios das demandas</h2>
     <div class="seg" style="margin:0 0 12px">${[['mes','Este mês'],['30d','30 dias'],['90d','90 dias'],['ano','Este ano']].map(([k, l]) => `<button data-act="prRelPer" data-p="${k}" class="${per === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-    <div class="dsh-kpis">${dKpi('Demandas criadas', criadas.length, 'no período', '#257de0')}${dKpi('Protocolos gerados', geradas.length, 'demandas pegas pelos executores', '#13804a')}${dKpi('Tempo até pegar', tTxt(geradas.map(horas)), 'da criação até o protocolo', '#6a4ce2')}${dKpi('Aguardando executor', novas.length, paradas.length ? `${paradas.length} há 2 dias ou mais` : 'agora', novas.length ? '#b07800' : '#0A1630')}</div>
+    <div class="dsh-kpis">${dKpi('Demandas criadas', criadas.length, 'no período', '#257de0')}${dKpi('Valor dos serviços', brl(valorPer), 'demandas criadas no período, sem as canceladas', '#13804a')}${dKpi('Protocolos gerados', geradas.length, 'demandas pegas pelos executores', '#13804a')}${dKpi('Tempo até pegar', tTxt(geradas.map(horas)), 'da criação até o protocolo', '#6a4ce2')}${dKpi('Aguardando executor', novas.length, paradas.length ? `${paradas.length} há 2 dias ou mais` : 'agora', novas.length ? '#b07800' : '#0A1630')}</div>
     <div class="card"><h3 style="margin-top:0">Por executor</h3>${Object.keys(ex).length ? `<div class="pr-tab"><div class="h"><span>Executor</span><span>Aguardando pegar</span><span>Protocolos gerados</span><span>Tempo até pegar</span><span></span></div>${Object.entries(ex).sort((a, b) => b[1].ger - a[1].ger).map(([id, x]) => `<div data-act="prVerExec" data-id="${esc(id)}"><span><b>${esc(nomeExec(id))}</b></span><span ${x.nov ? 'style="color:#b07800;font-weight:700"' : ''}>${x.nov}</span><span>${x.ger}</span><span>${tTxt(x.t)}</span><span></span></div>`).join('')}</div>` : dVazio('Nenhuma demanda com executor ainda.')}</div>
     <div class="pr-grid"><div class="card"><h3 style="margin-top:0">Serviços mais pedidos</h3><p class="small">Demandas criadas no período</p>${Object.keys(porServ).length ? dBarrasH(Object.entries(porServ).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => ({ rot:k, v })), n) : dVazio('Nenhuma demanda no período.')}</div>
       <div class="card"><h3 style="margin-top:0">Protocolos gerados por mês</h3>${dBarrasV(meses, v => String(v))}</div></div>
+    ${Object.keys(valServ).length ? `<div class="card"><h3 style="margin-top:0">Valor por serviço</h3><p class="small">Soma do valor das demandas criadas no período (sem as canceladas)</p>${dBarrasH(Object.entries(valServ).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => ({ rot:k, v })), brl)}</div>` : ''}
     <div class="card"><h3 style="margin-top:0">Aguardando executor há 2 dias ou mais</h3>${paradas.length ? paradas.slice(0, 15).map(p => `<div class="fin-l nt-l" data-act="prVer" data-id="${esc(p.id)}"><div class="fin-d"><b>${esc(p.cliente_nome)} · ${esc(p.servico)}</b><span>${esc(nomeExec(p.executor_id))} · criada em ${dataBR(p.criado_em)}</span></div><div class="fin-r">${tagVis(p)}</div></div>`).join('') : dVazio('Nenhuma demanda parada esperando executor. 👏')}</div>`;
   }
 
@@ -410,7 +438,7 @@
       .pr-stats b{display:block;font-family:'Space Grotesk',Inter,sans-serif;font-size:24px}.pr-stats span{font-size:12px;color:#5a6478}.pr-stats .bad b{color:var(--bad,#c2362f)}.pr-stats .warn b{color:#b07800}
       .pr-ex{display:flex;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px solid #eef1f6;cursor:pointer}.pr-ex .n{flex:1;min-width:0}.pr-ex .n span{display:block;font-size:12px;color:#5a6478}
       .pr-tab>div{display:grid;grid-template-columns:2fr 1fr 1fr 1.3fr 1fr;gap:8px;padding:8px 2px;border-bottom:1px solid #eef1f6;cursor:pointer;font-size:14px}.pr-tab .h{font-size:11px;color:#5a6478;text-transform:uppercase;cursor:default}
-      .pr-acoes .btn{flex:0 0 auto;padding:9px 14px}
+      .pr-acoes .btn{flex:0 0 auto;padding:9px 14px}.pr-val{font-size:13px;white-space:nowrap;margin-right:4px}
       .pr-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pr-grid>.card{margin:0 0 12px;min-width:0}
       @media(max-width:760px){.pr-stats{grid-template-columns:repeat(2,1fr)}.pr-grid{grid-template-columns:1fr}.pr-trilha span{font-size:9px}.pr-cab b{font-size:19px}.pr-tab>div{grid-template-columns:2fr 1fr 1fr;font-size:13px}.pr-tab>div>span:nth-child(n+4){display:none}}`;
     document.head.appendChild(s);
@@ -481,10 +509,10 @@
     perm:{ prNovo:'empresa', prEditar:'empresa', prSalvar:'empresa', prExcluir:'empresa', prCancelarNova:'empresa', prVerExec:'empresa', prReabrir:'cliente', prRemArq:'cliente',
       prPegar:'cliente', prEtapa:'cliente', prSalvarEtapa:'cliente', prEntregar:'cliente',
       prNovoServ:'empresa', prEditServ:'empresa', prSalvarServ:'empresa', prDelServ:'empresa', prRelPer:'relatorio' },
-    acoes, inicioHtml, empresaHtml,
+    acoes, inicioHtml, empresaHtml, titulosFin,
     // quadro "Funcionários" da aba Empresa vira "Executores", com o botão Mudar nome (pedido do Lucas, 03/12/2026)
     equipeTextos:() => ({ titulo:'Executores', um:'executor', Um:'Executor', varios:'executores', renomear:true,
       texto:'O executor entra pelo quadro com o nome dele e a senha dele (sem e-mail), vê <b>só as demandas dele</b>, pega cada uma (gera o nº do protocolo), muda as etapas e cuida dos documentos até concluir. Ele não vê o financeiro, os relatórios nem os dados da empresa.' }),
-    _teste:{ novoCodigo, normCodigo, prazoSit, msgWhats, ETAPAS, minha, pegueiEu } // usado pelos testes automáticos
+    _teste:{ titulosFin, novoCodigo, normCodigo, prazoSit, msgWhats, ETAPAS, minha, pegueiEu } // usado pelos testes automáticos
   };
 });
