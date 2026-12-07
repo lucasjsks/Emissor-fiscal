@@ -32,13 +32,15 @@
   const prestadores = () => (S.in_prestadores || []).slice().sort((a, b) => (a.nome || '').localeCompare(b.nome || ''));
   const ops = () => S.in_ops || [];
   const pedidos = () => S.in_pedidos || [];
-  const custoProd = p => num(p && (p.custo_medio || p.custo));
+  // custo do insumo = preço de compra do cadastro do produto (custo da última nota de compra); sem ele, o custo médio
+  const custoProd = p => num(p && (p.custo || p.custo_medio));
+  const linhaCustoIns = i => { const p = prod(i.pid); if (!p) return ''; const cu = custoProd(p); if (!cu) return '<b style="color:#b07800">sem custo</b>'; return `${brlCusto(cu)}/${esc(p.unidade || 'UN')} · <b>${brl(r2(num(i.q) * cu))}</b>`; };
   // insumo de alguma ficha técnica, que não é rede pronta e não tem preço: não cobra preço de venda
   const soInsumo = p => !num(p.preco) && !ficha(p.id) && fichas().some(f => (f.insumos || []).some(i => i.pid === p.id));
   const stat = (v, k, sub, attr = '') => `<div ${attr}><b>${v}</b>${k}${sub ? `<span class="small" style="display:block">${sub}</span>` : ''}</div>`;
   const proximo = L => L.reduce((m, x) => Math.max(m, num(x.numero)), 0) + 1;
 
-  // custo de produção de 1 peça pela ficha técnica: insumos (custo médio atual) + mão de obra
+  // custo de produção de 1 peça pela ficha técnica: insumos (preço de compra do produto) + mão de obra
   function custoFicha(f){
     if (!f) return { insumos:0, mao:0, total:0, semCusto:[] };
     const semCusto = [];
@@ -311,8 +313,8 @@
     const optIns = s => `<option value="">Escolha o insumo…</option>${P.filter(p => p.id !== f.produto_id).map(p => `<option value="${esc(p.id)}" ${p.id === s ? 'selected' : ''}>${esc(p.descricao)} (${esc(p.unidade || 'UN')})</option>`).join('')}`;
     openModal(`${mhead(f.id ? 'Ficha técnica' : 'Nova ficha técnica')}
       <label for="inFProd">Produto pronto</label><select id="inFProd" ${f.id ? 'disabled' : ''}><option value="">Escolha…</option>${P.filter(p => !usadas.has(p.id)).map(p => `<option value="${esc(p.id)}" ${p.id === f.produto_id ? 'selected' : ''}>${esc(p.descricao)}</option>`).join('')}</select>
-      <h4 style="margin:12px 0 4px">Insumos para fazer 1 peça</h4><p class="small" style="margin:0 0 6px">Na unidade do cadastro do insumo. Ex.: tecido em metro → 1,5 · fio em KG → 0,9 · embalagem → 1.</p>
-      <div class="in-itens">${f.insumos.map((i, k) => `<div class="in-item"><select data-infi="${k}" data-f="pid">${optIns(i.pid)}</select><input data-infi="${k}" data-f="q" inputmode="decimal" placeholder="Qtd por peça" value="${esc(i.q === '' ? '' : fmtQ(i.q))}"><span class="small in-u">${esc((prod(i.pid) || {}).unidade || '')}</span><button class="btn sm" data-act="inFRemIns" data-k="${k}" aria-label="Remover">×</button></div>`).join('')}</div>
+      <h4 style="margin:12px 0 4px">Insumos para fazer 1 peça</h4><p class="small" style="margin:0 0 6px">Na unidade do cadastro do insumo. Ex.: tecido em metro → 1,5 · fio em KG → 0,9 · embalagem → 1. O custo vem do <b>Preço de compra</b> do cadastro do produto (última nota de compra).</p>
+      <div class="in-itens">${f.insumos.map((i, k) => `<div class="in-item"><select data-infi="${k}" data-f="pid">${optIns(i.pid)}</select><input data-infi="${k}" data-f="q" inputmode="decimal" placeholder="Qtd por peça" value="${esc(i.q === '' ? '' : fmtQ(i.q))}"><span class="small in-u">${esc((prod(i.pid) || {}).unidade || '')}</span><span class="small in-c" id="inFc${k}">${linhaCustoIns(i)}</span><button class="btn sm" data-act="inFRemIns" data-k="${k}" aria-label="Remover">×</button></div>`).join('')}</div>
       <button class="btn sm" data-act="inFAddIns">+ Insumo</button>
       <h4 style="margin:14px 0 4px">Etapas da produção e mão de obra por peça</h4><p class="small" style="margin:0 0 6px">Valor pago por peça em cada etapa (deixe 0 se é feita pela própria equipe, sem pagar por peça).</p>
       <div class="in-itens">${f.etapas.map((e, k) => `<div class="in-item"><input data-infe="${k}" data-f="nome" placeholder="Etapa" value="${esc(e.nome)}"><input data-infe="${k}" data-f="valor" inputmode="decimal" placeholder="R$ por peça" value="${esc(num(e.valor) ? String(e.valor).replace('.', ',') : '')}"><button class="btn sm" data-act="inFRemEt" data-k="${k}" aria-label="Remover">×</button></div>`).join('')}</div>
@@ -430,7 +432,7 @@
     const t = ev.target; if (!meu()) return;
     if (t.id === 'inPedBusca'){ S.inPedBusca = t.value; render(); const c = $('#inPedBusca'); if (c){ c.focus(); c.setSelectionRange(c.value.length, c.value.length); } return; }
     if (t.dataset.inpi !== undefined && S.inPed){ const i = S.inPed.itens[+t.dataset.inpi]; i[t.dataset.f] = t.dataset.f === 'pid' ? t.value : t.value === '' ? '' : numIn(t.value); const b = $('#inPTot'); if (b) b.innerHTML = resumoItens(); }
-    if (t.dataset.infi !== undefined && S.inFicha){ const i = S.inFicha.insumos[+t.dataset.infi]; i[t.dataset.f] = t.dataset.f === 'pid' ? t.value : t.value === '' ? '' : numIn(t.value); const b = $('#inFCusto'); if (b) b.innerHTML = resumoFicha(); }
+    if (t.dataset.infi !== undefined && S.inFicha){ const i = S.inFicha.insumos[+t.dataset.infi]; i[t.dataset.f] = t.dataset.f === 'pid' ? t.value : t.value === '' ? '' : numQtd(t.value); const lc = $('#inFc' + t.dataset.infi); if (lc) lc.innerHTML = linhaCustoIns(i); const b = $('#inFCusto'); if (b) b.innerHTML = resumoFicha(); }
     if (t.dataset.infe !== undefined && S.inFicha){ const e = S.inFicha.etapas[+t.dataset.infe]; e[t.dataset.f] = t.dataset.f === 'nome' ? t.value : t.value === '' ? '' : numIn(t.value); const b = $('#inFCusto'); if (b) b.innerHTML = resumoFicha(); }
     if (t.id === 'inOpQtd') prevNovaOp();
   });
@@ -446,10 +448,10 @@
   // estilo próprio (uma vez)
   const css = document.createElement('style');
   css.textContent = `.in-stats{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}.in-stats>div{min-width:0}
-    .in-itens{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}.in-item{display:flex;gap:6px;align-items:center}.in-item select{flex:2;min-width:0}.in-item input{flex:1;min-width:0}.in-item .btn{flex:0 0 auto;width:auto;margin:0}.in-u{flex:0 0 28px}
+    .in-itens{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}.in-item{display:flex;gap:6px;align-items:center}.in-item select{flex:2;min-width:0}.in-item input{flex:1;min-width:0}.in-item .btn{flex:0 0 auto;width:auto;margin:0}.in-u{flex:0 0 28px}.in-c{flex:0 0 150px;text-align:right;white-space:nowrap}
     .in-etapas{display:flex;flex-direction:column;gap:6px}.in-etapa{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:1px solid #e3e7ef;border-radius:12px;padding:8px 10px}.in-etapa.ok{background:#eefaf2;border-color:#bfe5cc}.in-etapa select{flex:1;min-width:150px;width:auto}
     .in-prog{width:90px;height:8px;border-radius:5px;background:#edf0f5;overflow:hidden;display:inline-block}.in-prog i{display:block;height:100%;background:#13804a}
-    .in-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.in-2>.card{margin:0 0 12px;min-width:0}@media(max-width:760px){.in-2{grid-template-columns:1fr}.in-item{flex-wrap:wrap}.in-item select{flex:1 1 100%}}`;
+    .in-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.in-2>.card{margin:0 0 12px;min-width:0}@media(max-width:760px){.in-2{grid-template-columns:1fr}.in-item{flex-wrap:wrap}.in-item select{flex:1 1 100%}.in-c{flex:1 1 auto;text-align:left}}`;
   document.head.appendChild(css);
 
   // dados de exemplo para o modo de teste do Painel NotaOne

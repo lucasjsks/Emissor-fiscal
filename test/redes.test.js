@@ -52,3 +52,9 @@ test('redes: indústria usa o plano Indústria (R$ 119,99)', async () => {
   assert.equal(planoDaEmpresa(e).id, 'industria');
   assert.equal(planoDaEmpresa({ ...e, plano:{ id:'1caixa' } }), null); // plano do comércio não vale para indústria
 });
+test('redes: ficha técnica usa o preço de compra do produto (última nota), não o custo médio antigo', () => {
+  S.produtos.push({ id:'fg', descricao:'FIO RECICLADO (G)', unidade:'G', custo:0.0062, custo_medio:3.1 });
+  const c = custoFicha({ insumos:[{ pid:'fg', q:200 }], etapas:[] });
+  assert.equal(c.insumos, 1.24);   // 200 g × R$ 0,0062
+  S.produtos.pop();
+});
