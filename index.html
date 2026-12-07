@@ -4655,7 +4655,7 @@ async function proximoXml(){
     const porGtin = gtinOk(it.ean) ? S.produtos.find(p => p.gtin === dig(it.ean)) : null;
     it.produto_id = v ? v.produto_id : porGtin ? porGtin.id : 'novo';
     it.como = v ? 'lembrado' : porGtin ? 'código de barras' : '';
-    it.fator = v ? num(v.fator) || 1 : 1; it.preco = '';
+    it.fator = v ? num(v.fator) || 1 : (porGtin && fatorSugerido(it.uCom, porGtin.unidade)) || 1; it.preco = '';
   });
   x.modo = S.ciModoInicial === 'nota' ? 'nota' : 'estoque'; S.ciModoInicial = null;
   S.compraImport = x; renderCompraImport();
@@ -4667,10 +4667,15 @@ function linhaEntrada(it){
 }
 // "Entra no estoque: 120 UN a R$ 1,25 cada" + a conta da conversão quando 1 CX ≠ 1 (pedido do Lucas, 07/12/2026:
 // ao mudar a unidade/conversão, o preço de custo tem que mudar junto e aparecer na hora)
+// conversões que o sistema já sabe (pedido do Lucas, 07/12/2026: nota em KG e produto em G → 1 KG = 1.000 G, custo por G)
+const CONV_UN = { KG:{ G:1000, TON:0.001 }, G:{ KG:0.001 }, TON:{ KG:1000, G:1000000 }, L:{ ML:1000 }, ML:{ L:0.001 }, M3:{ L:1000 },
+  M:{ CM:100, MM:1000 }, DZ:{ UN:12, PC:12 }, CT:{ UN:1 } };
+const fatorSugerido = (de, para) => { de = (de || 'UN').toUpperCase(); para = (para || 'UN').toUpperCase(); return de === para ? 1 : (CONV_UN[de] || {})[para] || 0; };
+const brlCusto = v => v > 0 && v < 1 ? v.toLocaleString('pt-BR', { style:'currency', currency:'BRL', minimumFractionDigits:2, maximumFractionDigits:4 }) : brl(v);
 function linhaCustoEstoque(q, cu, un, uCom, fator, cuForn){
   const conv = fator > 0 && fator !== 1 && cuForn > 0
     ? ` <span class="mt">(${brl(Math.round(cuForn * 10000) / 10000)} por ${esc(uCom || 'UN')} ÷ ${qtdTxt(fator)})</span>` : '';
-  return `Entra no estoque: <b>${qtdTxt(q)} ${esc(un)}</b> · custo de <b>${brl(cu)}</b> por ${esc(un)}${conv}`;
+  return `Entra no estoque: <b>${qtdTxt(q)} ${esc(un)}</b> · custo de <b>${brlCusto(cu)}</b> por ${esc(un)}${conv}`;
 }
 function linhaEntradaManual(i){
   const q = Math.round(numIn(i.qCom) * (numIn(i.fator) || 0) * 1000) / 1000, cu = q > 0 ? Math.round(i.custoTotal / q * 10000) / 10000 : 0;
@@ -4957,19 +4962,21 @@ function quadroConversaoCompra(c){
     ${its.map(({ i, k }) => { const un = unEstoque(i.produto_id), f = num(i.fator) || 1;
       return `<div style="display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line, #E6EAF1)">
         <div style="flex:1;min-width:0"><div style="font-weight:600">${esc(nomeProd(i.produto_id))}</div>
-          <div class="small">1 ${esc(i.uCom || 'UN')} = ${qtdTxt(f)} ${esc(un)} · entrou <b>${qtdTxt(i.qtd_estoque)} ${esc(un)}</b> a <b>${brl(num(i.custo_unit))}</b> cada${i.fator_mudado_em ? ` · <span style="color:var(--warn, #B45309)">conversão mudada (antes 1 = ${qtdTxt(num(i.fator_antes) || 1)})</span>` : ''}</div></div>
+          <div class="small">1 ${esc(i.uCom || 'UN')} = ${qtdTxt(f)} ${esc(un)} · entrou <b>${qtdTxt(i.qtd_estoque)} ${esc(un)}</b> a <b>${brlCusto(num(i.custo_unit))}</b> cada${f === 1 && fatorSugerido(i.uCom, un) > 1 ? ` · <span style="color:var(--bad)">nota em ${esc(i.uCom)} e produto em ${esc(un)}: confira a conversão</span>` : ''}${i.fator_mudado_em ? ` · <span style="color:var(--warn, #B45309)">conversão mudada (antes 1 = ${qtdTxt(num(i.fator_antes) || 1)})</span>` : ''}</div></div>
         ${temDev ? '' : `<button class="btn sm" data-act="fatorCompra" data-id="${esc(c.id)}|${k}">Mudar conversão</button>`}</div>`; }).join('')}
   </div>`;
 }
 function formFatorCompra(ref){
   const [cid, k] = ref.split('|'), c = S.compras.find(x => x.id === cid), i = c && (c.itens || [])[+k]; if (!i) return;
   S.fc = { cid, k:+k };
-  const un = unEstoque(i.produto_id), f = num(i.fator) || 1;
+  const un = unEstoque(i.produto_id), f = num(i.fator) || 1, sug = fatorSugerido(i.uCom, un), usaSug = sug > 0 && sug !== f && f === 1;
+  const fIni = usaSug ? sug : f;
   openModal(`${mhead('Mudar conversão do item')}
   <p><b>${esc(nomeProd(i.produto_id))}</b><br><span class="small">Na nota: ${qtdTxt(i.qCom)} ${esc(i.uCom || 'UN')} × ${brl(num(i.vUnCom))} · custo total ${brl(num(i.custo_total ?? i.custoTotal))}</span></p>
-  <div class="msg info">Hoje: 1 ${esc(i.uCom || 'UN')} = ${qtdTxt(f)} ${esc(un)} · entrou ${qtdTxt(i.qtd_estoque)} ${esc(un)} a ${brl(num(i.custo_unit))} cada</div>
-  <label for="fcNovo">1 ${esc(i.uCom || 'UN')} = (unidades no estoque)</label><input id="fcNovo" inputmode="decimal" value="${v2(f)}">
-  <div class="small" id="fcPrev" style="margin-top:6px">${prevFatorCompra(i, f)}</div>
+  <div class="msg info">Hoje: 1 ${esc(i.uCom || 'UN')} = ${qtdTxt(f)} ${esc(un)} · entrou ${qtdTxt(i.qtd_estoque)} ${esc(un)} a ${brlCusto(num(i.custo_unit))} cada</div>
+  ${usaSug ? `<div class="msg warn">A nota está em <b>${esc(i.uCom)}</b> e o produto é vendido em <b>${esc(un)}</b>. Preenchemos a conversão: <b>1 ${esc(i.uCom)} = ${qtdTxt(sug)} ${esc(un)}</b>. Confira e salve.</div>` : ''}
+  <label for="fcNovo">1 ${esc(i.uCom || 'UN')} = quantos ${esc(un)}?</label><input id="fcNovo" inputmode="decimal" value="${v2(fIni)}">
+  <div class="small" id="fcPrev" style="margin-top:6px">${prevFatorCompra(i, fIni)}</div>
   <p class="small">O estoque recebe a diferença, o custo do item e o custo médio do produto são recalculados e o sistema passa a usar essa conversão nas próximas notas deste fornecedor.</p>
   <div id="errM"></div>
   <div class="actions"><button class="btn" data-act="verCompra" data-id="${esc(cid)}">Voltar</button><button class="btn pri" data-act="salvarFatorCompra">Salvar conversão</button></div>`);
@@ -5550,7 +5557,9 @@ function inputEstoque(t){
     if (['frete','seguro','outras'].includes(t.dataset.cm)){ $('#cmTotais').innerHTML = totaisCompraHtml(); custosManual(); } return true; }
   if (t.dataset.it !== undefined && S.cm){ const [k, f] = t.dataset.it.split(':'); S.cm.itens[+k][f] = t.value;
     if (['qCom','vUnCom'].includes(f)){ const i = S.cm.itens[+k], el = $('#cmIt' + k); if (el) el.textContent = brl(r2(numIn(i.qCom) * numIn(i.vUnCom))); }
-    if (f === 'uCom'){ const el = $('#cmFl' + k); if (el) el.textContent = `1 ${(t.value || 'UN').toUpperCase()} = (un. no estoque)`; }
+    if (f === 'uCom'){ const el = $('#cmFl' + k); if (el) el.textContent = `1 ${(t.value || 'UN').toUpperCase()} = (un. no estoque)`;
+      const i = S.cm.itens[+k], s = i.produto_id && i.produto_id !== 'novo' ? fatorSugerido(t.value, unEstoque(i.produto_id)) : 0;
+      if (s > 0){ i.fator = String(s).replace('.', ','); const fi = $(`[data-it="${k}:fator"]`); if (fi) fi.value = i.fator; } }
     $('#cmTotais').innerHTML = totaisCompraHtml(); custosManual(); return true; }
   if (t.dataset.dp !== undefined && S.cm){ const [k, f] = t.dataset.dp.split(':'); S.cm.duplicatas[+k][f] = t.value; $('#cmTotais').innerHTML = totaisCompraHtml(); return true; }
   if (t.id === 'fcNovo' && S.fc){ const c = S.compras.find(x => x.id === S.fc.cid), i = c && c.itens[S.fc.k]; if (i) $('#fcPrev').innerHTML = prevFatorCompra(i, numIn(t.value)); return true; }
@@ -5561,7 +5570,9 @@ function inputEstoque(t){
 function changeEstoque(t){
   if (t.id === 'compraXml'){ if (t.files.length) importarXmls([...t.files]); t.value = ''; return true; }
   if (t.id === 'cpMes'){ S.cpMes = t.value; S.cpLim = 30; render(); return true; }
-  if (t.dataset.ci !== undefined){ const it = S.compraImport.itens[+t.dataset.ci]; it.produto_id = t.value; it.como = ''; renderCompraImport(); return true; }
+  if (t.dataset.ci !== undefined){ const it = S.compraImport.itens[+t.dataset.ci]; it.produto_id = t.value; it.como = '';
+    if (t.value !== 'novo' && num(it.fator) === 1){ const s = fatorSugerido(it.uCom, unEstoque(t.value)); if (s > 0) it.fator = s; }
+    renderCompraImport(); return true; }
   if (t.id === 'ciPerf'){ S.ciPerf = t.value; return true; }
   if (t.dataset.cm !== undefined && S.cm){ S.cm[t.dataset.cm] = t.value; if (['modelo','pagamento','fornecedor_id'].includes(t.dataset.cm)) renderCompraManual(); return true; }
   return false;
