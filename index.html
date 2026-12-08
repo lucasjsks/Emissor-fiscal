@@ -2483,13 +2483,15 @@ function perguntarPdvSePreciso(){
 /* ---------- planos do NotaOne (lista oficial vem de /api/config; esta é a reserva) ---------- */
 const PLANOS_PADRAO = [
   { id:'cpf', nome:'Pessoa Física', valor:49.99, caixas:1, doc:'cpf', resumo:'Sem CNPJ: vendas com comprovante, estoque, financeiro e relatórios' },
-  { id:'1caixa', nome:'1 Caixa', valor:89.99, caixas:1, doc:'cnpj', resumo:'NF-e e NFC-e, 1 caixa (PDV), estoque, compras e financeiro' },
-  { id:'2caixas', nome:'2 Caixas', valor:129.99, caixas:2, doc:'cnpj', resumo:'NF-e e NFC-e, 2 caixas (PDV), estoque, compras e financeiro' },
+  { id:'1caixa', nome:'NotaOne Básico', valor:89.99, caixas:1, doc:'cnpj', resumo:'NF-e e NFC-e, 1 caixa (PDV), estoque, compras e financeiro' },
+  { id:'2caixas', nome:'NotaOne Plus', valor:129.99, caixas:2, doc:'cnpj', resumo:'NF-e e NFC-e, 2 caixas (PDV), estoque, compras e financeiro' },
   { id:'academia', nome:'Academia', valor:89.99, caixas:1, doc:'academia', resumo:'Alunos, check-in, mensalidades, avisos no WhatsApp, financeiro e relatórios' },
   { id:'protocolos', nome:'Protocolos', valor:89.99, caixas:1, doc:'protocolos', resumo:'Ordens de serviço, protocolo com acompanhamento on-line, prazos e documentos' },
   { id:'industria', nome:'Indústria', valor:119.99, caixas:1, doc:'industria', resumo:'NF-e e NFC-e, pedidos, ordens de produção, fichas técnicas, estoque e financeiro' },
   { id:'nfse', nome:'Emissor de NFS-e', valor:159.90, caixas:1, doc:'nfse', resumo:'NFS-e do Padrão Nacional de empresas clientes sem limite, por procuração ou certificado A1' }];
 const planos = () => S.planos || PLANOS_PADRAO;
+// nome do plano sempre pelo nome atual da lista (empresas antigas guardaram '1 Caixa'/'2 Caixas'; renomeados em 08/12/2026)
+const nomePlano = pl => ((pl && planos().find(x => x.id === pl.id)) || pl || {}).nome || '';
 const planosDoc = doc => planos().filter(p => p.doc === doc);
 // grupo de planos: academia (com CPF ou CNPJ, preço único — pedido do Lucas, 26/11/2026) ou, nos outros ramos, CPF / CNPJ
 const grupoPlano = (modulo, servico, tipo) => modulo === 'industria' ? 'industria' : modulo === 'servico' && ['academia', 'protocolos', 'nfse'].includes(servico) ? servico : tipo === 'cpf' ? 'cpf' : 'cnpj';
@@ -3165,7 +3167,7 @@ function vAdmin(){
   const certAlerta = L.filter(e => e.certificado && e.certificado.valido_ate && d(hoje, e.certificado.valido_ate) <= 30);
   const semPlano = L.filter(e => !(e.plano && e.plano.id)), parados = L.filter(e => !e.ultima_atividade || d(e.ultima_atividade, hoje) > 15), probl = L.filter(e => num(e.problemas_7d) > 0);
   const ramos = ['Comércio','Comércio PF','Indústria','Academia','Protocolos','NFS-e'].map((r, i) => ({ rot:r, v:L.filter(e => RAMO_NOME(e) === r).length, cor:['#0A1630','#257de0','#b07800','#13804a','#6a4ce2','#0ea5a4'][i] }));
-  const pl = {}; comPlano.forEach(e => { const k = e.plano.nome || e.plano.id; pl[k] = pl[k] || { n:0, v:0 }; pl[k].n++; pl[k].v = r2(pl[k].v + valorMensEmp(e)); });
+  const pl = {}; comPlano.forEach(e => { const k = nomePlano(e.plano) || e.plano.id; pl[k] = pl[k] || { n:0, v:0 }; pl[k].n++; pl[k].v = r2(pl[k].v + valorMensEmp(e)); });
   const meses = dUltMeses(m => L.filter(e => String(e.criado_em || '').slice(0, 7) === m).length);
   const alertas = [
     ...certAlerta.map(e => ({ e, cor:'var(--bad)', txt:`certificado ${d(hoje, e.certificado.valido_ate) < 0 ? 'vencido' : 'vence em ' + d(hoje, e.certificado.valido_ate) + ' dias'} (${dataBR(e.certificado.valido_ate)})` })),
@@ -3199,7 +3201,7 @@ function vAdmin(){
       <div class="fin-v">${e.ultima_atividade ? dataBR(e.ultima_atividade).slice(0, 5) : '—'}<small>último uso</small></div>
       <div class="fin-d"><b>${esc(nomeEmp(e))} <span class="tag">${RAMO_NOME(e)}</span>${e.ambiente === 'producao' ? ' <span class="tag g">produção</span>' : ''}</b>
         <span>${esc(fmtDoc(e.cnpj || e.cpf || ''))}${e.municipio ? ' · ' + esc(e.municipio) + (e.uf ? '/' + esc(e.uf) : '') : ''}${e.dono_email ? ' · ' + esc(e.dono_email) : ''} · desde ${e.criado_em ? dataBR(e.criado_em) : '—'}<br>
-        ${e.plano && e.plano.id ? esc(e.plano.nome) + ' ' + brl(e.plano.valor) + (mensEsp(e) ? ` → especial ${brl(mensEsp(e))}` : '') : 'sem plano'} · ${e.modulo === 'servico' && e.servico === 'protocolos' ? `${num(e.protocolos_abertos)} protocolo(s) em aberto · ${num(e.protocolos_mes)} aberto(s) no mês` : e.modulo === 'servico' && e.servico === 'nfse' ? `${num(e.nfse_clientes)} empresa(s) cliente(s) · ${num(e.nfse_mes)} NFS-e no mês (${brl(num(e.nfse_valor_mes))})${e.nfse_ambiente !== 'homologacao' ? ' · produção' : ' · teste'}${(e.nfse_cert || {}).valido_ate ? ' · certificado até ' + dataBR(String(e.nfse_cert.valido_ate).slice(0, 10)) : ' · sem certificado do escritório'}${num(e.nfse_problemas) ? ` · <b style="color:var(--bad)">${num(e.nfse_problemas)} com problema</b>` : ''}` : e.modulo === 'servico' ? `${num(e.alunos)} aluno(s) · ${brl(num(e.mensalidades_mes))} em mensalidades no mês` : `${num(e.vendas_mes)} venda(s) · ${brl(num(e.fat_mes))} no mês · ${num(e.notas_prod_mes)} nota(s) em produção`}</span></div>
+        ${e.plano && e.plano.id ? esc(nomePlano(e.plano)) + ' ' + brl(e.plano.valor) + (mensEsp(e) ? ` → especial ${brl(mensEsp(e))}` : '') : 'sem plano'} · ${e.modulo === 'servico' && e.servico === 'protocolos' ? `${num(e.protocolos_abertos)} protocolo(s) em aberto · ${num(e.protocolos_mes)} aberto(s) no mês` : e.modulo === 'servico' && e.servico === 'nfse' ? `${num(e.nfse_clientes)} empresa(s) cliente(s) · ${num(e.nfse_mes)} NFS-e no mês (${brl(num(e.nfse_valor_mes))})${e.nfse_ambiente !== 'homologacao' ? ' · produção' : ' · teste'}${(e.nfse_cert || {}).valido_ate ? ' · certificado até ' + dataBR(String(e.nfse_cert.valido_ate).slice(0, 10)) : ' · sem certificado do escritório'}${num(e.nfse_problemas) ? ` · <b style="color:var(--bad)">${num(e.nfse_problemas)} com problema</b>` : ''}` : e.modulo === 'servico' ? `${num(e.alunos)} aluno(s) · ${brl(num(e.mensalidades_mes))} em mensalidades no mês` : `${num(e.vendas_mes)} venda(s) · ${brl(num(e.fat_mes))} no mês · ${num(e.notas_prod_mes)} nota(s) em produção`}</span></div>
       <div class="fin-r"><div style="text-align:right;min-width:118px"><b style="font-family:'Space Grotesk',Inter,sans-serif;font-size:17px;white-space:nowrap">${valMens(e)}</b><div style="margin-top:2px">${sitMens(e)}</div>${sitNotaone(e).venc ? `<div class="small">${sitNotaone(e).k === 'atrasada' ? 'venceu' : 'vence'} ${dataBR(sitNotaone(e).venc)}</div>` : ''}</div>${precisaGerarAsaas(e) ? `<button class="btn sm" style="background:#C6F432;border-color:#C6F432;color:#0A1630;font-weight:700" data-act="admGerar" data-id="${esc(e.id)}" title="Cria a assinatura no Asaas e a 1ª mensalidade (boleto/PIX) no vencimento acima">Gerar cobrança</button>` : ''}${linkCobranca(e) ? `<a class="btn sm" target="_blank" rel="noopener" href="${esc(linkCobranca(e))}" title="Página da mensalidade no Asaas: boleto, PIX e cartão">Ver boleto</a>${zapCob(e)}` : ''}${e.plano && e.plano.id && !e.sem_mensalidade ? `<button class="btn sm" data-act="admValor" data-id="${esc(e.id)}" title="Editar o valor da mensalidade">Editar valor</button><button class="btn sm" data-act="admBaixa" data-id="${esc(e.id)}">Dar baixa</button>` : ''}${zap(e)}<button class="btn sm pri" data-act="admAbrir" data-id="${esc(e.id)}">Abrir</button><button class="btn sm" style="color:var(--bad);border-color:#F3C2C2" data-act="admExcluir" data-id="${esc(e.id)}" title="Excluir a empresa e todos os dados dela">Excluir</button></div></div>`).join('')}</div>
       ${lista.length > (S.admLim || 50) ? '<div class="actions"><button class="btn" data-act="admMais">Mostrar mais</button></div>' : ''}` : '<p class="empty">Nenhuma empresa encontrada.</p>'}</div>
   <p class="small">"Abrir" mostra o sistema da empresa como o cliente vê, para dar suporte — somente leitura. Esse acesso está previsto no item 8 dos <a href="/termos#t8" target="_blank" rel="noopener">Termos de Uso</a>.</p>`;
@@ -3211,7 +3213,7 @@ function formBaixaNotaone(id){
   const pelaAsaas = x.asaas && (a.aberta || {}).id;
   const mm = e.mensalidade_manual || {}, P = (mm.pagamentos || []).slice().reverse(), ultimo = (mm.pagamentos || []).slice(-1)[0];
   openModal(`${mhead('Dar baixa na mensalidade')}
-    <p><b>${esc(nomeEmp(e))}</b> · ${esc((e.plano || {}).nome || '')} <b>${brl(valor)}/mês</b> · <span class="tag ${x.cls}">${esc(x.txt)}</span>${x.venc ? ` · ${x.k === 'atrasada' ? 'venceu' : 'vence'} ${dataBR(x.venc)}` : ''}</p>
+    <p><b>${esc(nomeEmp(e))}</b> · ${esc(nomePlano(e.plano))} <b>${brl(valor)}/mês</b> · <span class="tag ${x.cls}">${esc(x.txt)}</span>${x.venc ? ` · ${x.k === 'atrasada' ? 'venceu' : 'vence'} ${dataBR(x.venc)}` : ''}</p>
     ${pelaAsaas ? `<div class="msg info">Esta empresa paga pelo Asaas. A baixa marca a mensalidade de ${dataBR(a.aberta.venc)} como <b>recebida</b> lá também.</div>
       <div class="row">${fld('bxValor', 'Valor recebido', brl(num(a.aberta.valor) || valor), 'data-rs inputmode="decimal"')}${fld('bxData', 'Data do pagamento', hoje, 'type="date"')}</div>`
     : `<div class="row">${sel('bxMeses', 'Pagando quantos meses', '1', [['1','1 mês'],['2','2 meses'],['3','3 meses'],['6','6 meses'],['12','12 meses']])}${fld('bxValor', 'Valor recebido', brl(valor), 'data-rs inputmode="decimal"')}</div>
@@ -3278,7 +3280,7 @@ function formValorNotaone(id){
   const e = ((S.adm || {}).lista || []).find(x => x.id === id); if (!e) return;
   const esp = (e.mensalidade_especial || {}), pl = e.plano || {};
   openModal(`${mhead('Valor da mensalidade')}
-    <p><b>${esc(nomeEmp(e))}</b> · plano ${esc(pl.nome || '')}: <b>${brl(num(pl.valor))}/mês</b></p>
+    <p><b>${esc(nomeEmp(e))}</b> · plano ${esc(nomePlano(pl))}: <b>${brl(num(pl.valor))}/mês</b></p>
     <div class="row">${fld('vmValor', 'Valor da mensalidade deste cliente', brl(valorMensEmp(e)), 'data-rs inputmode="decimal"')}</div>
     ${fld('vmObs', 'Motivo (opcional, só você vê)', esp.obs || '', 'placeholder="ex.: cliente piloto, desconto combinado"')}
     <p class="small">O novo valor aparece no painel e também no sistema do cliente (Empresa → Plano)${S.mensal ? ', e a cobrança do Asaas passa a usar esse valor (inclusive a mensalidade em aberto)' : ''}. As baixas já feitas não mudam.</p>
@@ -3318,7 +3320,7 @@ function demoDados(r){
   else if (r === 'protocolos') add('empresas', { ...base, cnpj:'12345678000195', razao:'ESCRITÓRIO EXEMPLO LTDA', fantasia:'Escritório Exemplo', modulo:'servico', servico:'protocolos', plano:{ id:'protocolos', nome:'Protocolos', valor:89.99, caixas:1 } });
   else if (r === 'redes') add('empresas', { ...base, cnpj:'12345678000195', ie:'194567890', razao:'INDÚSTRIA EXEMPLO LTDA', fantasia:'Indústria Exemplo', regime:'1', modulo:'industria', servico:'redes', serie_nfce:'1', prox_nfce:1, serie_nfe:'1', prox_nfe:1, plano:{ id:'industria', nome:'Indústria', valor:119.99, caixas:1 } });
   else if (r === 'comercio_pf') add('empresas', { ...base, doc_tipo:'cpf', cpf:'52998224725', cnpj:'', razao:'JOSÉ EXEMPLO', fantasia:'Loja Exemplo', modulo:'comercio', prox_venda:6, plano:{ id:'cpf', nome:'Pessoa Física', valor:49.99, caixas:1 } });
-  else add('empresas', { ...base, cnpj:'12345678000195', ie:'194567890', razao:'MERCADINHO EXEMPLO LTDA', fantasia:'Mercadinho Exemplo', regime:'1', modulo:'comercio', serie_nfce:'1', prox_nfce:6, serie_nfe:'1', prox_nfe:1, plano:{ id:'1caixa', nome:'1 Caixa', valor:89.99, caixas:1 } });
+  else add('empresas', { ...base, cnpj:'12345678000195', ie:'194567890', razao:'MERCADINHO EXEMPLO LTDA', fantasia:'Mercadinho Exemplo', regime:'1', modulo:'comercio', serie_nfce:'1', prox_nfce:6, serie_nfe:'1', prox_nfe:1, plano:{ id:'1caixa', nome:'NotaOne Básico', valor:89.99, caixas:1 } });
   if (r === 'comercio' || r === 'comercio_pf'){
     const fiscal = r === 'comercio' ? { ncm:'', origem:'0', cst_csosn:'102' } : {};
     const P = [['p1','ARROZ TIPO 1 5KG','10063021',27.9,18,40],['p2','FEIJAO CARIOCA 1KG','07133399',8.49,5.2,60],['p3','OLEO DE SOJA 900ML','15079011',7.99,5.1,3],['p4','CAFE TORRADO 250G','09012100',12.9,8.4,25],['p5','ACUCAR CRISTAL 2KG','17019900',9.5,6.1,0],['p6','REFRIGERANTE COLA 2L','22021000',9.99,6.3,48]];
@@ -3695,7 +3697,7 @@ async function acoesAdmin(a, t, id){
     const L = (S.adm || {}).lista || [], sit = e => sitNotaone(e).txt;
     const linhas = [['Empresa','Razão social','CNPJ/CPF','Ramo','Cidade','E-mail do dono','Telefone','Plano','Mensalidade (R$)','Situação','Próximo vencimento','Cliente desde','Último uso']]
       .concat(L.map(e => [nomeEmp(e), e.razao || '', fmtDoc(e.cnpj || e.cpf || ''), RAMO_NOME(e), [e.municipio, e.uf].filter(Boolean).join('/'), e.dono_email || '', e.telefone || '',
-        (e.plano || {}).nome || '', e.sem_mensalidade || !(e.plano || {}).id ? '' : String(valorMensEmp(e)).replace('.', ','), sit(e),
+        nomePlano(e.plano), e.sem_mensalidade || !(e.plano || {}).id ? '' : String(valorMensEmp(e)).replace('.', ','), sit(e),
         sitNotaone(e).venc ? dataBR(sitNotaone(e).venc) : '', e.criado_em ? dataBR(e.criado_em) : '', e.ultima_atividade ? dataBR(e.ultima_atividade) : '']));
     const csv = '\ufeff' + linhas.map(l => l.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(';')).join('\r\n');
     const u = URL.createObjectURL(new Blob([csv], { type:'text/csv;charset=utf-8' })), x = document.createElement('a');
