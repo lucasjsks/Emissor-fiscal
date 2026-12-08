@@ -1297,7 +1297,7 @@ function vNfeLista(){
   const nomeMes = m => ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+m.slice(5, 7) - 1] + '/' + m.slice(0, 4);
   const f = S.nfe, emAndamento = f && (f.itens.length || f.clienteId);
   const nVal = lista.filter(n => notaValida(n)).length, nCanc = lista.filter(n => n.status === 'cancelada').length;
-  return `<h2>NF-e emitidas</h2>${pode('emitir') ? '<div class="actions" style="margin:0 0 12px"><button class="btn pri" data-act="nfeNova" style="flex:1">+ Nova NF-e</button></div>' : ''}
+  return `<div class="row" style="align-items:center"><h2 style="flex:1">NF-e emitidas</h2>${botaoAtualizarNotas('55')}</div>${pode('emitir') ? '<div class="actions" style="margin:0 0 12px"><button class="btn pri" data-act="nfeNova" style="flex:1">+ Nova NF-e</button></div>' : ''}
   ${emAndamento ? `<div class="card" style="border-color:#f1d9a6;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:200px"><b>NF-e em andamento</b><div class="small">${f.op !== 'venda' ? (f.op === 'dev_venda' ? 'Devolução de venda · ' : 'Devolução de compra · ') : ''}${esc((S.clientes.find(c => c.id === f.clienteId) || {}).nome || 'sem destinatário')} · ${f.itens.length} produto(s)${f.reenviar ? ' · correção de nota rejeitada' : ''}</div></div>
     <button class="btn pri" data-act="nfeContinuar">Continuar</button><button class="btn bad" data-act="nfeDescartar">Descartar</button></div>` : ''}
   <div class="card"><div class="row" style="align-items:end"><div style="flex:2 1 220px"><label for="nfBusca">Buscar</label><input id="nfBusca" placeholder="Número, cliente, CPF/CNPJ ou chave" value="${esc(S.nfBusca || '')}" autocomplete="off"></div>
@@ -1415,7 +1415,7 @@ function vNotas(){
     : (n.devolucoes || []).length ? '<span class="tag w">devolvida</span>' : tagStatus(n);
   const meses = [...new Set([isoNow().slice(0, 7), ...S.notas.filter(n => S.ntTestes ? !daAmb(n) : daAmb(n)).map(n => (n.data || '').slice(0, 7)).filter(Boolean)])].sort().reverse();
   const nomeMes = m => ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+m.slice(5, 7) - 1] + '/' + m.slice(0, 4);
-  return `${bannerFila()}<div class="row" style="align-items:center"><h2 style="flex:1">${sn ? 'Vendas' : 'Notas emitidas'}${S.ntTestes ? ' <span class="tag w">de teste</span>' : ''}</h2></div>
+  return `${bannerFila()}<div class="row" style="align-items:center"><h2 style="flex:1">${sn ? 'Vendas' : 'Notas emitidas'}${S.ntTestes ? ' <span class="tag w">de teste</span>' : ''}</h2>${sn ? '' : botaoAtualizarNotas()}</div>
   ${pend.length ? `<div class="card" style="border-color:#efc5c2"><b>${pend.length} cupom(ns) em contingência</b><p class="small">Transmita assim que a internet voltar. Prazo: 24 horas após a emissão.${pend.some(n => prazoCont(n) < agora) ? ' <b style="color:var(--bad)">Há prazo vencido.</b>' : ''}</p>
     ${pode('emitir') ? '<button class="btn pri" data-act="transmitirTodas">Transmitir todos</button>' : ''}</div>` : ''}
   ${!sn && (pode('inutilizar') || pode('backup')) ? `<div class="actions" style="margin:0 0 12px">${pode('inutilizar') ? '<button class="btn" data-act="inutilizar">Inutilizar numeração</button>' : ''}${pode('backup') ? '<button class="btn" data-act="pacote">Pacote do mês p/ contador</button>' : ''}</div>` : ''}
@@ -4006,7 +4006,7 @@ window.addEventListener('online', () => { const p = S.notas.filter(n => n.status
 let SB = null;
 const CONTINGENCIA_DISPONIVEL = false; // contingência offline real depende do programa local (fase futura)
 const notaValida = n => !['cancelada','rejeitada','erro_envio','denegada'].includes(n.status);
-Object.assign(ACT_PERM, { convidar:'usuarios', cancConvite:'usuarios', remMembro:'usuarios', consultarNota:'emitir' });
+Object.assign(ACT_PERM, { convidar:'usuarios', cancConvite:'usuarios', remMembro:'usuarios', consultarNota:'emitir', atualizarNotas:'emitir' });
 
 // camada de dados: mesma interface do protótipo (doc/collection/onSnapshot) sobre a tabela "docs"
 function criarShim(sb){
@@ -4323,6 +4323,28 @@ function verNota(n){
   ${ev.length ? `<h3>Eventos</h3>${ev.map(x => `<div class="v ${x.tipo === 'cce' ? 'info' : 'erro'}"><b>${x.tipo === 'cce' ? `Carta de correção ${x.seq}ª` : 'Cancelamento'}</b> · ${fmtData(x.em)} — ${esc(x.texto)}${x.tipo === 'cce' ? botoesCce(n, x) : ''}</div>`).join('')}` : ''}
   ${n.modelo === '65' && !sn && S.dl && !(n.focus || {}).caminho_danfe ? `<div class="actions">${btn('imprimir', 'Baixar prévia (80 mm)')}</div>` : ''}`);
 }
+// Atualizar a situação das notas em processamento sem abrir cada uma (pedido do Lucas, 08/12/2026):
+// botão "↻ Atualizar" nas listas de Notas e de NF-e; com nota em processamento na tela, confere sozinho a cada 20 s.
+const emProcessamento = modelo => S.notas.filter(n => n.status === 'processando' && n.modelo !== '99' && daAmb(n) && (!modelo || n.modelo === modelo));
+function botaoAtualizarNotas(modelo){
+  if (!pode('emitir')) return '';
+  const n = emProcessamento(modelo).length;
+  return `<button class="btn sm${n ? ' pri' : ''}" data-act="atualizarNotas" data-m="${modelo || ''}" style="flex:0 0 auto" title="Consulta na SEFAZ as notas em processamento">↻ Atualizar${n ? ` (${n} em processamento)` : ''}</button>`;
+}
+async function atualizarNotas(modelo, t, quieto){
+  const L = emProcessamento(modelo).slice(0, 10);
+  if (!L.length){ if (!quieto) toast('Nenhuma nota em processamento: a lista já está atualizada.'); return; }
+  if (S.atualizandoNotas) return;
+  S.atualizandoNotas = true; if (t){ t.disabled = true; t.textContent = 'Consultando…'; }
+  let ok = 0, ainda = 0;
+  for (const n of L){
+    try { const r = await api('evento', { empresa_id:S.empId, tipo:'consultar', ref:n.id }); const st = r && r.nota && r.nota.status; if (st && st !== 'processando') ok++; else ainda++; }
+    catch(_){ ainda++; }
+  }
+  S.atualizandoNotas = false;
+  if (!quieto || ok){ toast(ok ? `${ok} nota(s) atualizada(s).${ainda ? ` ${ainda} ainda em processamento: tente de novo em alguns segundos.` : ''}` : 'Ainda em processamento na SEFAZ. Tente de novo em alguns segundos.'); render(); }
+}
+setInterval(() => { if (!document.hidden && S.empId && !S.demo && ['notas','nfe'].includes(S.tab) && emProcessamento().length && !(document.getElementById('modal') || {}).classList?.contains('on')) atualizarNotas(null, null, true); }, 20000);
 async function eventoServidor(body, ok){
   try {
     const r = await api('evento', { empresa_id:S.empId, ...body });
@@ -4342,6 +4364,7 @@ async function acoesV5(a, t, id){
         <div class="actions"><button class="btn" data-act="fechar">Continuar no sistema</button><button class="btn bad" data-act="sair">Sair</button></div>`);
       return true; }
     case 'sair': closeModal(); perfilMarcar(''); await SB.auth.signOut(); S.tab = 'inicio'; return true;
+    case 'atualizarNotas': await atualizarNotas(t.dataset.m || null, t); return true;
     case 'consultarNota': { t.disabled = true; const r = await eventoServidor({ tipo:'consultar', ref:id }); t.disabled = false; if (r) verNota(r.nota); return true; }
     case 'convidar': {
       const email = val('cvEmail'), papel = val('cvPapel');
