@@ -112,6 +112,10 @@ export function montarEnvio(cli, d){
   if (dig(s.local)) servico.localPrestacao = dig(s.local);
   if (txt(s.info)) servico.informacoesComplementares = txt(s.info, 2000);
   const valores = { total:r2(v.total), aliquotaIss:r2(v.aliquota), issRetido:!!v.iss_retido };
+  // regime do prestador também em cada nota (não depende só do que está gravado no projeto da Notaas)
+  const reg = regimeDe(cli);
+  if (reg === 'simples' || reg === 'excesso') valores.regimeApuracaoSimplesNacional = regimeIssDe(cli);
+  if (regimeEspDe(cli)) valores.regimeEspecialTributacao = regimeEspDe(cli);
   if (r2(v.desconto) > 0) valores.descontoIncondicionado = r2(v.desconto);
   // IBS/CBS (pedido do Lucas, 02/12/2026): vai explícito com o padrão da empresa cliente; vazio = a Notaas resolve pelo projeto/Anexo VIII.
   // A nota pode trocar o padrão (v.ibscbs, pedido do Lucas, 03/12/2026)
@@ -122,7 +126,7 @@ export function montarEnvio(cli, d){
   if (iop) ibscbs.indicadorOperacao = iop;
   if (Object.keys(ibscbs).length) valores.ibscbs = ibscbs;
   // tributos federais (pedido do Lucas, 03/12/2026): PIS/COFINS de apuração própria (empresa do regime normal) e retenções na fonte
-  const f = v.federais || {}, baseFed = r2(r2(v.total) - r2(v.desconto));
+  const f = reg === 'mei' ? {} : v.federais || {}, baseFed = r2(r2(v.total) - r2(v.desconto)); // MEI não destaca tributos federais
   const aP = r2(f.aliq_pis), aC = r2(f.aliq_cofins), pcst = dig(f.pis_cst).slice(0, 2);
   if (pcst || aP > 0 || aC > 0){
     valores.pisCofins = { ...(pcst ? { cst:pcst.padStart(2, '0') } : {}), baseCalculo:baseFed };
@@ -144,6 +148,7 @@ export function fedDaNota(val = {}){
 export function conferirNota(cli, d){
   const e = [], s = d.servico || {}, v = d.valores || {}, td = dig((d.tomador || {}).doc);
   if (!cli || cli.ativo === false) e.push('Escolha a empresa que vai emitir.');
+  else if (!regimeDe(cli)) e.push('Informe o regime tributário do prestador (Prestadores de serviços → Editar).');
   if (txt(s.descricao).length < 5) e.push('Descreva o serviço prestado.');
   if (!(r2(v.total) > 0)) e.push('Informe o valor do serviço.');
   if (!(r2(v.aliquota) >= 0 && r2(v.aliquota) <= 5)) e.push('A alíquota do ISS vai de 0% a 5%.');
@@ -161,12 +166,31 @@ export function conferirNota(cli, d){
 }
 
 // ---------- empresa cliente → projeto da Notaas ----------
-const REGIMES = ['1', '2', '3'];
+// Regime do prestador (revisão de 08/12/2026). Guardado por nome para não confundir com os códigos da Notaas:
+// 'simples' (ME/EPP), 'mei', 'excesso' (Simples com excesso de sublimite) e 'normal' (Lucro Presumido/Real = não optante).
+// Cadastros antigos usavam '1' = Simples/MEI, '2' = excesso, '3' = normal.
+// Na Notaas: "1" = Não Optante, "2" = MEI, "3" = SN ME/EPP, "3e" = SN excesso de sublimite.
+export const REGIMES = ['simples', 'mei', 'excesso', 'normal'];
+const REGIME_ANTIGO = { '1':'simples', '2':'excesso', '3':'normal' };
+export const regimeDe = c => { const r = String((c || {}).regime || ''); return REGIMES.includes(r) ? r : REGIME_ANTIGO[r] || ''; };
+export const REGIME_NOTAAS = { normal:'1', mei:'2', simples:'3', excesso:'3e' };
+// como o ISS é pago no Simples (regApTribSN): 1 = tudo no DAS, 2 = federais no DAS e ISS fora, 3 = tudo fora. No excesso de sublimite o ISS sai do DAS.
+export const regimeIssDe = c => { const r = regimeDe(c), v = Number((c || {}).regime_iss);
+  if (r === 'excesso') return v === 3 ? 3 : 2;
+  if (r === 'simples') return [1, 2, 3].includes(v) ? v : 1;
+  return 0; };
+const regimeEspDe = c => { const v = Number((c || {}).regime_especial); return [1, 2, 3, 4, 5, 6].includes(v) ? v : 0; };
 export function projetoDe(c, ambiente){
   const d = dig(c.doc), p = { name:txt(c.fantasia || c.razao, 80), razaoSocial:txt(c.razao, 150), [d.length === 11 ? 'cpf' : 'cnpj']:d };
   if (txt(c.fantasia)) p.nomeFantasia = txt(c.fantasia, 80);
   if (txt(c.im)) p.inscricaoMunicipal = txt(c.im, 20);
-  if (REGIMES.includes(String(c.regime))) p.regimeTributario = String(c.regime);
+  const reg = regimeDe(c);
+  if (reg) p.regimeTributario = REGIME_NOTAAS[reg];
+  if (reg === 'simples' || reg === 'excesso'){
+    p.regimeIss = regimeIssDe(c);
+    if (r2(c.aliquota_simples) > 0) p.aliquotaSimples = r2(c.aliquota_simples);
+  }
+  if (reg === 'normal' && dig((c.padrao || {}).pis_cst)) p.cstPisCofins = dig((c.padrao || {}).pis_cst).slice(0, 2).padStart(2, '0');
   if (dig(c.ibge).length === 7) p.codigoMunicipio = dig(c.ibge);
   if (txt(c.email)) p.email = txt(c.email, 80);
   if (dig(c.telefone)) p.telefone = dig(c.telefone);
@@ -184,7 +208,8 @@ function conferirCliente(c){
   if (!docValido(d)) e.push('CNPJ/CPF da empresa inválido.');
   if (txt(c.razao).length < 3) e.push('Informe a razão social.');
   if (dig(c.ibge).length !== 7) e.push('Informe o município (código IBGE com 7 dígitos; o CEP preenche sozinho).');
-  if (!REGIMES.includes(String(c.regime))) e.push('Escolha o regime tributário.');
+  if (!regimeDe(c)) e.push('Escolha o regime tributário.');
+  if (r2(c.aliquota_simples) < 0 || r2(c.aliquota_simples) > 33) e.push('A alíquota do Simples vai de 0% a 33%.');
   const p = c.padrao || {};
   if (dig(p.codigo) && dig(p.codigo).length !== 6) e.push('O código do serviço (tributação nacional) tem 6 dígitos.');
   if (p.aliquota !== undefined && p.aliquota !== '' && !(Number(p.aliquota) >= 0 && Number(p.aliquota) <= 5)) e.push('A alíquota padrão do ISS vai de 0% a 5%.');
@@ -230,7 +255,8 @@ export async function acaoNfse(req, b, u, papel){
     const c = b.cliente || {}, d = dig(c.doc), id = d;
     const erros = conferirCliente(c); if (erros.length) throw new Falha(erros.join(' '));
     const todos = await clientesDe(escId), antigo = todos.find(x => x.id === id);
-    const cli = { ...(antigo || {}), id, doc:d, razao:txt(c.razao, 150).toUpperCase(), fantasia:txt(c.fantasia, 80), im:txt(c.im, 20), regime:String(c.regime),
+    const cli = { ...(antigo || {}), id, doc:d, razao:txt(c.razao, 150).toUpperCase(), fantasia:txt(c.fantasia, 80), im:txt(c.im, 20), regime:regimeDe(c), regime_iss:regimeIssDe(c), regime_especial:regimeEspDe(c),
+      aliquota_simples:['simples', 'excesso'].includes(regimeDe(c)) ? Math.max(0, r2(c.aliquota_simples)) : 0,
       email:txt(c.email, 80), telefone:txt(c.telefone, 20), cep:dig(c.cep), logradouro:txt(c.logradouro, 120), numero:txt(c.numero, 10), bairro:txt(c.bairro, 60),
       municipio:txt(c.municipio, 60), uf:txt(c.uf, 2).toUpperCase(), ibge:dig(c.ibge),
       padrao:{ codigo:dig((c.padrao || {}).codigo), codigo_municipal:txt((c.padrao || {}).codigo_municipal, 20), nbs:dig((c.padrao || {}).nbs), cst_ibscbs:dig((c.padrao || {}).cst_ibscbs), cclasstrib:dig((c.padrao || {}).cclasstrib), indop:dig((c.padrao || {}).indop), descricao:txt((c.padrao || {}).descricao, 2000), aliquota:(c.padrao || {}).aliquota === '' || (c.padrao || {}).aliquota == null ? '' : r2((c.padrao || {}).aliquota),
@@ -256,7 +282,7 @@ export async function acaoNfse(req, b, u, papel){
       const chave = await chaveDo(escId, cli, u.id);
       await ligarWebhook(chave, hookUrl);
     }
-    cli.notaas = { ...(cli.notaas || {}), project_id:pid, ambiente:amb };
+    cli.notaas = { ...(cli.notaas || {}), project_id:pid, ambiente:amb, regime:REGIME_NOTAAS[cli.regime] };
     await putDoc(`empresas/${escId}/ns_empresas/${id}`, cli, u.id);
     return { ok:true, cliente:cli };
   }
@@ -326,6 +352,15 @@ export async function acaoNfse(req, b, u, papel){
     const ja = await getDoc(`empresas/${escId}/ns_notas/${id}`);
     if (ja && ja.invoice_id) return { ok:true, nota:ja, repetida:true }; // a mesma nota não sai duas vezes
     const envio = montarEnvio(cli, { ...d, ref:id });
+    // cadastros antigos foram para a Notaas com o código de regime trocado: acerta o projeto antes da primeira nota
+    const pid = (cli.notaas || {}).project_id, regN = REGIME_NOTAAS[regimeDe(cli)];
+    if (pid && regN && (cli.notaas || {}).regime !== regN){
+      const p = projetoDe(cli); delete p.cnpj; delete p.cpf;
+      const rp = await notaas('PATCH', `/org/projects/${encodeURIComponent(pid)}`, { body:p });
+      if (rp.status >= 300) throw new Falha('Não foi possível atualizar o regime da empresa na Notaas: ' + erroNotaas(rp), 502);
+      cli.notaas = { ...cli.notaas, regime:regN };
+      await putDoc(`empresas/${escId}/ns_empresas/${cli.id}`, { ...cli, regime:regimeDe(cli) }, u.id);
+    }
     const chave = await chaveDo(escId, cli, u.id);
     const r = await notaas('POST', '/emitir', { chave, body:{ ...envio, __idem:'notaone-' + id } });
     const v = d.valores || {}, tom = d.tomador || {};
