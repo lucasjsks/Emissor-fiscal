@@ -141,7 +141,7 @@ const fmtCpf = d => d.replace(/^(\d{3})(\d{3})(\d{3})(\d{0,2}).*/, '$1.$2.$3-$4'
 const TERMOS_VERSAO = '2026-12-03'; // muda quando os Termos de Uso mudarem (site/termos.html)
 let RAMO = 'comercio', TIPO = 'cnpj', PLANO = '1caixa';
 // planos (os mesmos de api/_planos.js; o valor só é cobrado 30 dias depois). Grupo: comércio com CNPJ, comércio PF (CPF) ou academia (CPF ou CNPJ)
-const PLANOS = { cnpj:[['1caixa','1 Caixa','R$ 89,99','emite NF-e e cupom'],['2caixas','2 Caixas','R$ 129,99','emite NF-e e cupom']], cpf:[['cpf','Pessoa Física','R$ 49,99','vendas sem nota']],
+const PLANOS = { cnpj:[['1caixa','NotaOne Básico','R$ 89,99','emite NF-e e cupom'],['2caixas','NotaOne Plus','R$ 129,99','emite NF-e e cupom']], cpf:[['cpf','Pessoa Física','R$ 49,99','vendas sem nota']],
   academia:[['academia','Academia','R$ 89,99','alunos, check-in e mensalidades']], protocolos:[['protocolos','Protocolos','R$ 89,99','protocolos com acompanhamento on-line']], industria:[['industria','Indústria','R$ 119,99','NF-e, pedidos, produção e fichas técnicas']], nfse:[['nfse','Emissor de NFS-e','R$ 159,90','NFS-e das empresas clientes, sem limite']] };
 const grupo = () => RAMO === 'servico' ? $('#servico').value : RAMO === 'industria' ? 'industria' : TIPO;
 function desenharPlanos(){

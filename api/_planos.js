@@ -2,8 +2,8 @@
 //   doc: para que tipo de empresa o plano vale ('cnpj' emite nota; 'cpf' vende sem nota; 'academia' = módulo Academia, com CPF ou CNPJ)
 export const PLANOS = [
   { id:'cpf',     nome:'Pessoa Física', valor:49.99,  caixas:1, doc:'cpf',  resumo:'Sem CNPJ: vendas com comprovante, estoque, financeiro e relatórios' },
-  { id:'1caixa',  nome:'1 Caixa',       valor:89.99,  caixas:1, doc:'cnpj', resumo:'NF-e e NFC-e, 1 caixa (PDV), estoque, compras e financeiro' },
-  { id:'2caixas', nome:'2 Caixas',      valor:129.99, caixas:2, doc:'cnpj', resumo:'NF-e e NFC-e, 2 caixas (PDV), estoque, compras e financeiro' },
+  { id:'1caixa',  nome:'NotaOne Básico', valor:89.99,  caixas:1, doc:'cnpj', resumo:'NF-e e NFC-e, 1 caixa (PDV), estoque, compras e financeiro' },
+  { id:'2caixas', nome:'NotaOne Plus', valor:129.99, caixas:2, doc:'cnpj', resumo:'NF-e e NFC-e, 2 caixas (PDV), estoque, compras e financeiro' },
   // academia (pedido do Lucas, 26/11/2026): preço único, com CPF ou CNPJ
   { id:'academia', nome:'Academia',     valor:89.99,  caixas:1, doc:'academia', resumo:'Alunos, check-in, mensalidades, avisos no WhatsApp, financeiro e relatórios' },
   // protocolos de serviços (pedido do Lucas, 30/11/2026): escritório/despachante, com CPF ou CNPJ
