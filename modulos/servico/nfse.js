@@ -460,8 +460,7 @@
       S.nsUltDoc = d;
       if (!cnpjOk(d)){ info.innerHTML = '<span style="color:var(--bad)">✕ CNPJ inválido.</span>'; return; }
       info.textContent = 'Buscando na Receita…';
-      try { const r = await fetch('https://brasilapi.com.br/api/cnpj/v1/' + d); if (!r.ok) throw new Error();
-        const j = await r.json(), set = (id, v) => { const el = $('#' + id); if (el && v && !el.value) el.value = v; };
+      try { const j = await consultaCnpj(d, t => { info.textContent = t; }), set = (id, v) => { const el = $('#' + id); if (el && v && !el.value) el.value = v; };
         set('nseRazao', (j.razao_social || '').toUpperCase()); set('nseFant', j.nome_fantasia); set('nseCep', dig(j.cep)); set('nseLog', [j.descricao_tipo_de_logradouro, j.logradouro].filter(Boolean).join(' '));
         set('nseNum', j.numero); set('nseBai', j.bairro); set('nseMun', j.municipio); set('nseUf', j.uf); set('nseIbge', j.codigo_municipio_ibge ? String(j.codigo_municipio_ibge) : ''); set('nseEmail', (j.email || '').toLowerCase()); set('nseFone', j.ddd_telefone_1);
         if (j.opcao_pelo_mei === true) $('#nseReg').value = 'mei'; else if (j.opcao_pelo_simples === true) $('#nseReg').value = 'simples'; else if (j.opcao_pelo_simples === false) $('#nseReg').value = 'normal';

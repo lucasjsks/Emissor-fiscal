@@ -4377,14 +4377,37 @@ async function preencherPorCep(f, cep, silencioso){
     const n = document.getElementById(m.num); if (n && !n.value && !silencioso) n.focus();
   } catch(e){ if (!silencioso) autoMsg(f, `<span style="color:var(--bad)">✕ ${esc(e.message)} Preencha o endereço à mão.</span>`); }
 }
+// Consulta de CNPJ com reserva (pedido do Lucas, 08/12/2026: "Failed to fetch" no cadastro de clientes quando a BrasilAPI
+// não respondia): tenta a BrasilAPI 2 vezes e, se falhar, minhareceita.org (mesmo formato) e publica.cnpj.ws (convertido). 9 s por tentativa.
+async function pegaJsonCnpj(url, ms = 9000){
+  const ab = new AbortController(), t = setTimeout(() => ab.abort(), ms);
+  try { const r = await fetch(url, { signal:ab.signal }); if (r.status === 404) return { naoExiste:true }; if (!r.ok) throw new Error('HTTP ' + r.status); return { j:await r.json() }; }
+  finally { clearTimeout(t); }
+}
+function deCnpjWs(w){
+  const e = w.estabelecimento || {}, s = w.simples || {}, sn = v => v == null ? null : /^s/i.test(v);
+  return { cnpj:e.cnpj, razao_social:w.razao_social, nome_fantasia:e.nome_fantasia, descricao_situacao_cadastral:e.situacao_cadastral,
+    opcao_pelo_simples:sn(s.simples), opcao_pelo_mei:sn(s.mei), descricao_tipo_de_logradouro:e.tipo_logradouro, logradouro:e.logradouro, numero:e.numero,
+    complemento:e.complemento, bairro:e.bairro, municipio:(e.cidade || {}).nome, uf:(e.estado || {}).sigla, cep:e.cep,
+    codigo_municipio_ibge:(e.cidade || {}).ibge_id || null, ddd_telefone_1:e.ddd1 && e.telefone1 ? e.ddd1 + e.telefone1 : '', email:e.email };
+}
+async function consultaCnpj(c, aviso){
+  const fontes = [['https://brasilapi.com.br/api/cnpj/v1/' + c, j => j], ['https://brasilapi.com.br/api/cnpj/v1/' + c, j => j],
+    ['https://minhareceita.org/' + c, j => j], ['https://publica.cnpj.ws/cnpj/' + c, deCnpjWs]];
+  let naoExiste = 0;
+  for (let i = 0; i < fontes.length; i++){
+    if (i && aviso) aviso('A consulta está demorando, tentando outro caminho…');
+    try { const r = await pegaJsonCnpj(fontes[i][0]); if (r.naoExiste){ naoExiste++; if (naoExiste >= 2) break; continue; } return fontes[i][1](r.j); }
+    catch(_){ if (i === 0) await new Promise(ok => setTimeout(ok, 1200)); }
+  }
+  throw new Error(naoExiste >= 2 ? 'CNPJ não encontrado na Receita Federal.' : 'A Receita não respondeu agora.');
+}
+window.consultaCnpj = consultaCnpj;
 async function preencherPorCnpj(f, cnpj){
   const m = AUTO[f];
   autoMsg(f, 'Buscando dados na Receita Federal…');
   try {
-    const r = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpj}`);
-    if (r.status === 404) throw new Error('CNPJ não encontrado na Receita.');
-    if (!r.ok) throw new Error('Consulta indisponível agora.');
-    const j = await r.json();
+    const j = await consultaCnpj(cnpj, t => autoMsg(f, esc(t)));
     setCampo(m.nome, (j.razao_social || '').toUpperCase()); setCampo(m.fantasia, j.nome_fantasia);
     setCampo(m.log, [j.descricao_tipo_de_logradouro, j.logradouro].filter(Boolean).join(' ')); setCampo(m.num, j.numero);
     setCampo(m.bai, j.bairro); setCampo(m.cep, j.cep); setCampo(m.mun, j.municipio); setCampo(m.uf, j.uf); setCampo(m.ibge, j.codigo_municipio_ibge);
@@ -4396,7 +4419,7 @@ async function preencherPorCnpj(f, cnpj){
     autoMsg(f, (sit && sit.toUpperCase() !== 'ATIVA' ? `<span style="color:var(--bad)">⚠ Situação na Receita: <b>${esc(sit)}</b>.</span><br>` : '')
       + `<span style="color:var(--ok)">✓ Dados preenchidos pela Receita.</span> <b>Confira tudo e informe a inscrição estadual</b> — ela não vem nessa consulta.`
       + (m.regime && j.opcao_pelo_simples == null ? ' Confira também o regime tributário.' : ''));
-  } catch(e){ autoMsg(f, (document.getElementById(AUTO[f].doc) || {}).readOnly ? '' : `<span style="color:var(--bad)">✕ ${esc(e.message)}</span> Você pode preencher à mão.`); } // CNPJ travado (cadastro do site): sem aviso de erro
+  } catch(e){ autoMsg(f, (document.getElementById(AUTO[f].doc) || {}).readOnly ? '' : `<span style="color:var(--bad)">✕ ${esc(/fetch|network|abort/i.test(e.message) ? 'A Receita não respondeu agora.' : e.message)}</span> Tente de novo em 1 minuto ou preencha à mão.`); } // CNPJ travado (cadastro do site): sem aviso de erro
 }
 function autoPreencher(t){
   const f = t.id === 'eCnpj' || t.id === 'eCep' ? 'empresa' : t.id === 'cDoc' || t.id === 'cCep' ? 'cliente' : t.id === 'fnCnpj' || t.id === 'fnCep' ? 'fornecedor' : null;
