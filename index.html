@@ -4689,7 +4689,7 @@ function linhaEntrada(it){
 // ao mudar a unidade/conversão, o preço de custo tem que mudar junto e aparecer na hora)
 // conversões que o sistema já sabe (pedido do Lucas, 07/12/2026: nota em KG e produto em G → 1 KG = 1.000 G, custo por G)
 const CONV_UN = { KG:{ G:1000, TON:0.001 }, G:{ KG:0.001 }, TON:{ KG:1000, G:1000000 }, L:{ ML:1000 }, ML:{ L:0.001 }, M3:{ L:1000 },
-  M:{ CM:100, MM:1000 }, DZ:{ UN:12, PC:12 }, CT:{ UN:1 } };
+  M:{ CM:100, MM:1000 }, MT:{ CM:100, MM:1000 }, CM:{ M:0.01, MT:0.01 }, DZ:{ UN:12, PC:12 }, CT:{ UN:1 } };
 const fatorSugerido = (de, para) => { de = (de || 'UN').toUpperCase(); para = (para || 'UN').toUpperCase(); return de === para ? 1 : (CONV_UN[de] || {})[para] || 0; };
 const brlCusto = v => v > 0 && v < 1 ? v.toLocaleString('pt-BR', { style:'currency', currency:'BRL', minimumFractionDigits:2, maximumFractionDigits:4 }) : brl(v);
 function linhaCustoEstoque(q, cu, un, uCom, fator, cuForn){
@@ -4828,7 +4828,7 @@ function calcCompraManual(){
 }
 // unidades de compra para escolher na lista (pedido do Lucas, 07/12/2026: o cliente seleciona, não digita)
 const UNIDADES_COMPRA = [['UN','Unidade'],['CX','Caixa'],['PCT','Pacote'],['FD','Fardo'],['DZ','Dúzia'],['KG','Quilo'],['G','Grama'],['TON','Tonelada'],
-  ['L','Litro'],['ML','Mililitro'],['M','Metro'],['M2','Metro quadrado'],['M3','Metro cúbico'],['PC','Peça'],['PAR','Par'],['KIT','Kit'],['CJ','Conjunto'],
+  ['L','Litro'],['ML','Mililitro'],['M','Metro'],['CM','Centímetro'],['M2','Metro quadrado'],['M3','Metro cúbico'],['PC','Peça'],['PAR','Par'],['KIT','Kit'],['CJ','Conjunto'],
   ['SC','Saco'],['FR','Frasco'],['GL','Galão'],['LT','Lata'],['BD','Balde'],['RL','Rolo'],['TB','Tubo'],['BL','Bloco'],['FL','Folha'],['ROL','Rolo'],['BJ','Bisnaga'],['BAR','Barra'],['CT','Cartela']]
   .filter((u, k, a) => a.findIndex(x => x[1] === u[1]) === k);
 function opcoesUnidade(atual){
