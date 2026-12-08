@@ -28,7 +28,15 @@
   const fedEnvio = n => { const v = (n.envio || {}).valores || {}, pc = v.pisCofins || {};
     const o = { pis_cst:pc.cst || '', aliq_pis:pc.aliquotaPis || 0, aliq_cofins:pc.aliquotaCofins || 0, ret_irrf:v.retencaoIrrf || 0, ret_cp:v.retencaoCp || 0, ret_csll:v.retencaoCsll || 0, ret_pis:v.retencaoPis || 0, ret_cofins:v.retencaoCofins || 0 };
     return Object.values(o).some(x => x) ? o : null; };
-  const REGIME = { '1':'Simples Nacional / MEI', '2':'Simples — excesso de sublimite', '3':'Regime normal (Lucro Presumido/Real)' };
+  // regime do prestador (revisão de 08/12/2026): guardado por nome; cadastros antigos usavam '1' = Simples/MEI, '2' = excesso, '3' = normal
+  const REGIME = { simples:'Simples Nacional (ME/EPP)', mei:'MEI', excesso:'Simples — excesso de sublimite', normal:'Regime normal (Lucro Presumido/Real)' };
+  const regimeDe = c => { const r = String((c || {}).regime || ''); return REGIME[r] ? r : ({ '1':'simples', '2':'excesso', '3':'normal' })[r] || ''; };
+  const nomeRegime = c => REGIME[regimeDe(c)] || 'regime não informado';
+  const ehSN = c => ['simples', 'excesso'].includes(regimeDe(c));
+  // como o ISS é pago no Simples (regApTribSN) e regime especial de tributação do ISS (regEspTrib)
+  const REG_ISS = [['1', 'No DAS (federais e ISS juntos)'], ['2', 'Federais no DAS e ISS fora (guia da prefeitura)'], ['3', 'Federais e ISS fora do DAS']];
+  const REG_ESP = [['0', 'Nenhum'], ['1', 'Ato cooperado (cooperativa)'], ['2', 'Estimativa'], ['3', 'Microempresa municipal'], ['4', 'Notário ou registrador'], ['5', 'Profissional autônomo'], ['6', 'Sociedade de profissionais']];
+  const tagRegime = c => { const r = regimeDe(c); return `<span class="tag ${r === 'normal' ? 'w' : r ? 'g' : 'b'}">${({ normal:'Regime normal', mei:'MEI', excesso:'Simples (sublimite)', simples:'Simples' })[r] || 'sem regime'}</span>`; };
 
   const clientes = () => (S.ns_empresas || []).slice().sort((a, b) => (a.fantasia || a.razao || '').localeCompare(b.fantasia || b.razao || ''));
   const ativos = () => clientes().filter(c => c.ativo !== false);
@@ -93,7 +101,7 @@
     const c = cliDe(base.cliente_id || S.nsCli) || A[0], p = c.padrao || {}, t = base.tomador || {};
     S.nsForm = { cliente_id:c.id };
     const E = t.endereco || {}, S_ = base.servico || {};
-    const aliq = base.aliquota !== undefined ? String(base.aliquota).replace('.', ',') : p.aliquota !== '' && p.aliquota !== undefined ? String(p.aliquota).replace('.', ',') : '';
+    const aliq = regimeDe(c) === 'mei' ? '0' : base.aliquota !== undefined ? String(base.aliquota).replace('.', ',') : p.aliquota !== '' && p.aliquota !== undefined ? String(p.aliquota).replace('.', ',') : '';
     // formulário compacto (pedido do Lucas, 02/12/2026): 3 ou 4 campos por linha no computador
     openModal(`${mhead('Nova NFS-e')}<div class="ns-form">
       ${ambiente() !== 'producao' ? '<div class="msg warn">Ambiente de teste: a nota não tem valor fiscal.</div>' : ''}
@@ -126,10 +134,11 @@
   function blocoTributos(c, base){
     const p = c.padrao || {}, F = base.federais || null, I = base.ibscbs || {};
     const temPadrao = p.pis_cst || p.aliq_pis || p.aliq_cofins || ['pr_irrf', 'pr_cp', 'pr_csll', 'pr_pis', 'pr_cofins'].some(k => p[k]);
-    const aberto = !!F || c.regime === '3' || temPadrao;
+    if (regimeDe(c) === 'mei') return `<div id="nsfTrib" class="small" style="margin:8px 0 0">MEI: a nota não leva tributos federais nem PIS/COFINS (tudo é pago no DAS).</div>`;
+    const aberto = !!F || regimeDe(c) === 'normal' || temPadrao;
     const vR = k => F ? (F[k] ? fmtRS(F[k]) : '') : '';
     S.nsRetAuto = !F; // nota nova: as retenções acompanham o valor pelos % do padrão (enquanto ninguém mexer nelas)
-    return `<details class="ns-det" id="nsfTrib" ${aberto ? 'open' : ''}><summary><b>5. Tributos federais e IBS/CBS</b> <span class="small">${c.regime === '3' ? '· empresa do regime normal: confira' : '· Simples: normalmente fica em branco'}</span></summary>
+    return `<details class="ns-det" id="nsfTrib" ${aberto ? 'open' : ''}><summary><b>5. Tributos federais e IBS/CBS</b> <span class="small">${regimeDe(c) === 'normal' ? '· empresa do regime normal: confira' : '· Simples: o PIS/COFINS próprio fica em branco; as retenções, só se o tomador reter'}</span></summary>
       <p class="small" style="margin:6px 0 2px"><b>PIS/COFINS — débito de apuração própria</b></p>
       <div class="ns-r4">${sp2(sel('nsfPisCst', 'CST PIS/COFINS', F ? F.pis_cst || '' : p.pis_cst || '', CST_PIS))}${fld('nsfAPis', 'Alíquota PIS (%)', fmtPct(F ? F.aliq_pis : p.aliq_pis), 'inputmode="decimal"')}${fld('nsfACof', 'Alíquota COFINS (%)', fmtPct(F ? F.aliq_cofins : p.aliq_cofins), 'inputmode="decimal"')}</div>
       <p class="small" style="margin:8px 0 2px"><b>Retenções na fonte</b> (R$) <label class="chk" style="display:inline-flex;margin:0 0 0 10px"><input type="checkbox" id="nsfRetFed" ${F ? (['ret_irrf', 'ret_cp', 'ret_csll', 'ret_pis', 'ret_cofins'].some(k => F[k]) ? 'checked' : '') : ['pr_irrf', 'pr_cp', 'pr_csll', 'pr_pis', 'pr_cofins'].some(k => p[k]) ? 'checked' : ''}> Tomador retém (calcula pelos % do prestador)</label></p>
@@ -183,7 +192,7 @@
         return `<div class="ncl-o${i === S.nsCliSel ? ' sel' : ''}${x.id === atual ? ' atual' : ''}" data-id="${esc(x.id)}" data-i="${i}">
           <span class="ncl-av" style="background:${cor}">${esc(ini || '?')}</span>
           <span class="ncl-t"><b>${esc(nm)}</b><small title="${esc(x.municipio ? x.municipio + '/' + (x.uf || '') : '')}">${esc(fmtDoc(x.doc))}</small></span>
-          <span class="ncl-tags"><span class="tag ${x.regime === '3' ? 'w' : 'g'}">${x.regime === '3' ? 'Regime normal' : x.regime === '2' ? 'Simples (sublimite)' : 'Simples'}</span><span class="tag ${ck}">${esc(ct)}</span></span>
+          <span class="ncl-tags">${tagRegime(x)}<span class="tag ${ck}">${esc(ct)}</span></span>
           ${x.id === atual ? '<span class="ncl-ok">✓</span>' : ''}</div>`; }).join('')
       : '<div class="ncl-vazio">Nenhuma empresa com esse nome ou CNPJ.</div>');
     const s = box.querySelector('.ncl-o.sel'); if (s) s.scrollIntoView({ block:'nearest' });
@@ -200,6 +209,7 @@
     $('#nsfCert').innerHTML = c ? avisoCert(c) : '<p class="small" style="margin:2px 0 0;color:#b45309">Escolha a empresa na lista.</p>';
     if (!c) return;
     if (p.codigo) $('#nsfCod').value = p.codigo; if (p.aliquota !== '' && p.aliquota !== undefined) $('#nsfAliq').value = String(p.aliquota).replace('.', ',');
+    if (regimeDe(c) === 'mei') $('#nsfAliq').value = '0';
     if (p.descricao && !val('nsfDesc')) $('#nsfDesc').value = p.descricao;
     const tb = $('#nsfTrib'); if (tb){ const aberto = tb.open; tb.outerHTML = blocoTributos(c, {}); if (aberto) $('#nsfTrib').open = true; calcRetencoes(true); }
     resumoForm();
@@ -208,7 +218,8 @@
     if (!c) return '';
     const [t, k] = certTxt(c);
     if (k === 'b' && !S.demo) return `<div class="msg ${t === 'sem certificado' ? 'warn' : 'err'}">${esc(nomeCli(c))}: <b>${t}</b>. ${t === 'sem certificado' ? 'Sem certificado a prefeitura recusa a nota.' : ''} ${pode('empresa') ? 'Envie em <b>Empresa → Emissor de NFS-e</b> (certificado do escritório) ou na ficha da empresa (certificado próprio).' : 'Peça ao gerente para enviar o certificado.'}</div>`;
-    return `<p class="small" style="margin:2px 0 0">${esc(REGIME[c.regime] || '')} · ${esc(c.municipio || '')}/${esc(c.uf || '')} · <span class="tag ${k}">${t}</span></p>`;
+    if (!regimeDe(c)) return `<div class="msg warn">${esc(nomeCli(c))}: <b>regime tributário não informado</b>. ${pode('empresa') ? 'Abra <b>Prestadores de serviços</b> → a empresa → <b>Editar</b> e escolha o regime.' : 'Peça ao gerente para informar o regime da empresa.'}</div>`;
+    return `<p class="small" style="margin:2px 0 0">${esc(nomeRegime(c))}${regimeDe(c) === 'mei' ? ' (ISS no DAS)' : ehSN(c) && Number(c.regime_iss) > 1 ? ' · ISS fora do DAS' : ''}${Number(c.regime_especial) ? ' · ' + esc((REG_ESP.find(x => x[0] === String(c.regime_especial)) || [])[1] || '') : ''} · ${esc(c.municipio || '')}/${esc(c.uf || '')} · <span class="tag ${k}">${t}</span></p>`;
   }
   function resumoForm(){
     const el = $('#nsfResumo'); if (!el) return;
@@ -232,6 +243,7 @@
   function conferir(d){
     const e = [], c = cliDe(d.cliente_id);
     if (!c) e.push('Escolha a empresa que presta o serviço.');
+    else if (!regimeDe(c)) e.push('Informe o regime tributário do prestador (Prestadores de serviços → Editar).');
     if (d.servico.descricao.length < 5) e.push('Descreva o serviço prestado.');
     if (!(d.valores.total > 0)) e.push('Informe o valor do serviço.');
     if (!(d.valores.aliquota >= 0 && d.valores.aliquota <= 5) || val('nsfAliq') === '') e.push('Informe a alíquota do ISS (de 0% a 5%).');
@@ -346,7 +358,7 @@
     <p class="small" style="margin:-4px 0 10px"><b>${at}</b> empresa(s) ativa(s). Cada empresa emite a própria NFS-e pelo Emissor Nacional.</p>
     ${C.length ? `<div class="card"><div class="fin-lista">${C.map(c => { const [ct, ck] = certTxt(c), nm = notas().filter(n => n.cliente_id === c.id && valida(n) && (n.criada_em || '').slice(0, 7) === mes);
       return `<div class="fin-l nt-l ${c.ativo === false ? 'ns-off' : ''}" data-act="nsEmpVer" data-id="${esc(c.id)}">
-        <div class="fin-d"><b>${esc(nomeCli(c))}${c.ativo === false ? ' <span class="tag">desativada</span>' : ''}</b><span>${fmtDoc(c.doc)} · ${esc(c.municipio || '')}/${esc(c.uf || '')} · ${esc(REGIME[c.regime] || '')}</span></div>
+        <div class="fin-d"><b>${esc(nomeCli(c))}${c.ativo === false ? ' <span class="tag">desativada</span>' : ''}</b><span>${fmtDoc(c.doc)} · ${esc(c.municipio || '')}/${esc(c.uf || '')} · ${esc(nomeRegime(c))}</span></div>
         <div class="fin-r" style="text-align:right"><span class="tag ${ck}">${ct}</span><div class="small">${nm.length} nota(s) no mês · ${brl(nm.reduce((a, n) => a + num(n.valor), 0))}</div></div></div>`; }).join('')}</div></div>`
       : `<div class="card empty">Nenhum prestador de serviços ainda.${pode('empresa') ? '<br><br><button class="btn pri" data-act="nsEmpNova">+ Cadastrar o primeiro</button>' : ''}</div>`}
     <div class="card"><h3 style="margin-top:0">Como autorizar o escritório a emitir (procuração)</h3>
@@ -360,7 +372,7 @@
     const c = cliDe(id); if (!c) return;
     const p = c.padrao || {}, [ct, ck] = certTxt(c), N = notas().filter(n => n.cliente_id === c.id);
     openModal(`${mhead(esc(nomeCli(c)))}
-      <p><b>${esc(c.razao)}</b><br>${fmtDoc(c.doc)}${c.im ? ' · IM ' + esc(c.im) : ''} · ${esc(REGIME[c.regime] || '')}<br>${esc(c.logradouro || '')}${c.numero ? ', ' + esc(c.numero) : ''}${c.bairro ? ' — ' + esc(c.bairro) : ''} · ${esc(c.municipio || '')}/${esc(c.uf || '')}</p>
+      <p><b>${esc(c.razao)}</b><br>${fmtDoc(c.doc)}${c.im ? ' · IM ' + esc(c.im) : ''} · ${esc(nomeRegime(c))}${ehSN(c) ? ' · ISS: ' + esc((REG_ISS.find(x => x[0] === String(c.regime_iss || (regimeDe(c) === 'excesso' ? 2 : 1))) || [])[1] || '') + (num(c.aliquota_simples) ? ' · alíquota do Simples ' + pct(c.aliquota_simples) : '') : ''}${Number(c.regime_especial) ? ' · regime especial: ' + esc((REG_ESP.find(x => x[0] === String(c.regime_especial)) || [])[1] || '') : ''}<br>${esc(c.logradouro || '')}${c.numero ? ', ' + esc(c.numero) : ''}${c.bairro ? ' — ' + esc(c.bairro) : ''} · ${esc(c.municipio || '')}/${esc(c.uf || '')}</p>
       <p><span class="tag ${ck}">${ct}</span> ${c.ativo === false ? '<span class="tag">desativada</span>' : ''} <span class="tag ${(c.notaas || {}).ambiente === 'producao' ? 'g' : 'w'}">${(c.notaas || {}).ambiente === 'producao' ? 'produção' : 'teste'}</span></p>
       <p class="small">Padrão das notas: ${p.codigo ? 'código ' + esc(p.codigo) : 'sem código'} · ISS ${p.aliquota !== '' && p.aliquota !== undefined ? pct(p.aliquota) : '—'}${p.descricao ? ' · "' + esc(p.descricao.slice(0, 80)) + '"' : ''}<br>IBS/CBS: CST ${esc(p.cst_ibscbs || '—')} · cClassTrib ${esc(p.cclasstrib || '—')} · cIndOp ${esc(p.indop || '—')} · NBS ${esc(p.nbs || '—')}</p>
       <p class="small">${N.filter(valida).length} nota(s) autorizada(s) · ${brl(N.filter(valida).reduce((a, n) => a + num(n.valor), 0))} no total</p>
@@ -372,12 +384,14 @@
         <button class="btn" data-act="nsVerNotasDe" data-id="${esc(c.id)}">Ver notas</button></div>`);
   }
   function formEmpresa(c){
-    const novo = !c; c = c || { regime:'1', padrao:{} }; const p = c.padrao || {};
+    const novo = !c; c = c || { regime:'simples', padrao:{} }; const p = c.padrao || {}, reg = regimeDe(c);
     const al = p.aliquota !== '' && p.aliquota !== undefined ? String(p.aliquota).replace('.', ',') : '';
     // formulário compacto (pedido do Lucas, 02/12/2026): 3 ou 4 campos por linha no computador
     openModal(`${mhead(novo ? 'Nova empresa cliente' : 'Editar · ' + esc(nomeCli(c)))}<div class="ns-form">
-      <div class="ns-r3 ns-rdoc">${fld('nseDoc', 'CNPJ (ou CPF) *', c.doc ? fmtDoc(c.doc) : '', `inputmode="numeric" autocomplete="off" ${novo ? '' : 'disabled'}`)}${fld('nseIm', 'Inscrição municipal', c.im)}${sel('nseReg', 'Regime tributário *', c.regime || '1', Object.entries(REGIME))}</div>
+      <div class="ns-r3 ns-rdoc">${fld('nseDoc', 'CNPJ (ou CPF) *', c.doc ? fmtDoc(c.doc) : '', `inputmode="numeric" autocomplete="off" ${novo ? '' : 'disabled'}`)}${fld('nseIm', 'Inscrição municipal', c.im)}${sel('nseReg', 'Regime tributário *', reg, [...(reg ? [] : [['', '— escolha —']]), ...Object.entries(REGIME)])}</div>
       <div id="nseInfo" class="small"></div>
+      <div class="ns-r4">${sp2(`<div id="nseSnIss" ${['simples', 'excesso'].includes(reg) ? '' : 'hidden'}>${sel('nseRegIss', 'Como paga o ISS no Simples', String(c.regime_iss || (reg === 'excesso' ? 2 : 1)), REG_ISS)}</div>`)}<div id="nseSnAliq" ${['simples', 'excesso'].includes(reg) ? '' : 'hidden'}>${fld('nseAliqSn', 'Alíquota do Simples (%)', num(c.aliquota_simples) ? String(c.aliquota_simples).replace('.', ',') : '', 'inputmode="decimal" placeholder="ex.: 6"')}</div>${sel('nseRegEsp', 'Regime especial do ISS', String(c.regime_especial || 0), REG_ESP)}</div>
+      <p class="small" id="nseRegDica" style="margin:2px 0 0">${dicaRegime(reg)}</p>
       <div class="ns-r4">${sp2(fld('nseRazao', 'Razão social *', c.razao))}${sp2(fld('nseFant', 'Nome fantasia', c.fantasia))}</div>
       <div class="ns-r4">${fld('nseCep', 'CEP', c.cep, 'inputmode="numeric" placeholder="preenche o endereço"')}${sp2(fld('nseLog', 'Rua', c.logradouro))}${fld('nseNum', 'Número', c.numero)}</div>
       <div class="ns-r4">${fld('nseBai', 'Bairro', c.bairro)}${fld('nseMun', 'Município', c.municipio)}${fld('nseUf', 'UF', c.uf, 'maxlength="2"')}${fld('nseIbge', 'Código IBGE *', c.ibge, 'inputmode="numeric" maxlength="7" placeholder="vem pelo CEP"')}</div>
@@ -387,20 +401,35 @@
       <h3>IBS/CBS <span class="small" style="font-weight:400">· vão em todas as notas desta empresa</span></h3>
       <div class="ns-r4">${fld('nsePCst', 'CST IBS/CBS', p.cst_ibscbs || '000', 'inputmode="numeric" maxlength="3"')}${fld('nsePClass', 'cClassTrib', p.cclasstrib || '000001', 'autocomplete="off" placeholder="código ou nome"')}${fld('nsePIndOp', 'cIndOp', p.indop, 'autocomplete="off" placeholder="código ou nome"')}${fld('nsePNbs', 'NBS', p.nbs ? fmtNbs(p.nbs) : '', 'autocomplete="off" placeholder="código ou nome"')}</div>
       <p class="small" style="margin:4px 0 0">💡 Comece a digitar o código ou o nome: o sistema mostra as opções da tabela oficial (Anexo VIII). Escolhendo o código do serviço e a NBS, o cIndOp e o cClassTrib vêm sozinhos.</p>
-      <h3>Tributos federais <span class="small" style="font-weight:400">· empresa do regime normal (Lucro Presumido/Real). No Simples, deixe em branco</span></h3>
+      <div id="nseFed" ${reg === 'mei' ? 'hidden' : ''}>
+      <h3>Tributos federais <span class="small" style="font-weight:400">· PIS/COFINS só para o regime normal (Lucro Presumido/Real). No Simples, deixe em branco; as retenções valem para todos (menos MEI)</span></h3>
       <div class="ns-r4">${sp2(sel('nsePPisCst', 'CST PIS/COFINS', p.pis_cst || '', CST_PIS))}${fld('nsePAPis', 'Alíquota PIS (%)', fmtPct(p.aliq_pis), 'inputmode="decimal" placeholder="ex.: 0,65"')}${fld('nsePACof', 'Alíquota COFINS (%)', fmtPct(p.aliq_cofins), 'inputmode="decimal" placeholder="ex.: 3"')}</div>
       <div class="actions" style="justify-content:flex-start;margin:4px 0 0"><button class="btn sm" style="flex:0 0 auto" data-act="nsPisPadrao" data-id="presumido">Lucro Presumido (0,65% e 3%)</button><button class="btn sm" style="flex:0 0 auto" data-act="nsPisPadrao" data-id="real">Lucro Real (1,65% e 7,6%)</button></div>
       <p class="small" style="margin:8px 0 2px"><b>Retenções na fonte</b> quando o tomador é empresa (%). Na nota elas vêm calculadas e dá para mudar ou tirar.</p>
       <div class="ns-r4 ns-r5">${fld('nsePRIr', 'IRRF (%)', fmtPct(p.pr_irrf), 'inputmode="decimal" placeholder="ex.: 1,5"')}${fld('nsePRCp', 'INSS / CP (%)', fmtPct(p.pr_cp), 'inputmode="decimal" placeholder="ex.: 11"')}${fld('nsePRCsll', 'CSLL (%)', fmtPct(p.pr_csll), 'inputmode="decimal" placeholder="ex.: 1"')}${fld('nsePRPis', 'PIS retido (%)', fmtPct(p.pr_pis), 'inputmode="decimal" placeholder="ex.: 0,65"')}${fld('nsePRCof', 'COFINS retida (%)', fmtPct(p.pr_cofins), 'inputmode="decimal" placeholder="ex.: 3"')}</div>
+      </div>
       <div id="errM"></div>
       <div class="actions"><button class="btn pri" data-act="nsEmpSalvar" data-id="${esc(c.id || '')}">${novo ? 'Cadastrar empresa' : 'Salvar'}</button></div></div>`);
     $('#mbox').classList.add('compacto');
     tabelas(); // já carrega as tabelas das sugestões
   }
-  const sp2 = h => h.replace(/^<div>/, '<div style="grid-column:span 2">'); // campo que ocupa duas colunas
+  const sp2 = h => h.replace(/^<div(?= |>)/, '<div style="grid-column:span 2"'); // campo que ocupa duas colunas
+  function dicaRegime(r){
+    return ({ simples:'Simples ME/EPP: o ISS normalmente vai no DAS. Se a prefeitura cobra o ISS por fora (ex.: ISS fixo), escolha "ISS fora". A alíquota do Simples (do Anexo, pela faixa) aparece na nota como tributos aproximados.',
+      excesso:'Excesso de sublimite: o ISS (e o ICMS) saem do DAS e são pagos à parte, com a alíquota normal do município.',
+      mei:'MEI: o ISS e os federais são pagos no DAS fixo. A nota sai sem destaque de ISS (alíquota 0) e sem tributos federais.',
+      normal:'Regime normal (Lucro Presumido ou Real): ISS pela alíquota do município e PIS/COFINS próprios (preencha abaixo).' })[r] || 'Escolha o regime da empresa na Receita (o CNPJ preenche sozinho).';
+  }
+  function trocarRegimeForm(){
+    const r = val('nseReg'), sn = ['simples', 'excesso'].includes(r);
+    $('#nseSnIss').hidden = !sn; $('#nseSnAliq').hidden = !sn; $('#nseFed').hidden = r === 'mei';
+    if (r === 'excesso' && val('nseRegIss') === '1') $('#nseRegIss').value = '2';
+    if (r === 'mei'){ const a = $('#nsePAliq'); if (a) a.value = '0'; }
+    $('#nseRegDica').textContent = dicaRegime(r);
+  }
   async function salvarEmpresa(id, t){
     const antigo = id ? cliDe(id) : null;
-    const c = { doc:antigo ? antigo.doc : dig(val('nseDoc')), im:val('nseIm'), razao:val('nseRazao'), fantasia:val('nseFant'), regime:val('nseReg'), email:val('nseEmail'),
+    const c = { doc:antigo ? antigo.doc : dig(val('nseDoc')), im:val('nseIm'), razao:val('nseRazao'), fantasia:val('nseFant'), regime:val('nseReg'), regime_iss:Number(val('nseRegIss')) || 1, regime_especial:Number(val('nseRegEsp')) || 0, aliquota_simples:num(val('nseAliqSn')), email:val('nseEmail'),
       cep:dig(val('nseCep')), logradouro:val('nseLog'), numero:val('nseNum'), bairro:val('nseBai'), municipio:val('nseMun'), uf:val('nseUf').toUpperCase(), ibge:dig(val('nseIbge')), telefone:val('nseFone'),
       padrao:{ codigo:dig(val('nsePCod')), aliquota:val('nsePAliq') === '' ? '' : num(val('nsePAliq')), descricao:val('nsePDesc'),
         cst_ibscbs:dig(val('nsePCst')), cclasstrib:dig(val('nsePClass')), indop:dig(val('nsePIndOp')), nbs:dig(val('nsePNbs')),
@@ -409,6 +438,9 @@
     const e = [];
     if (!docOk(c.doc)) e.push('CNPJ/CPF inválido.');
     if (c.razao.length < 3) e.push('Informe a razão social.');
+    if (!REGIME[c.regime]) e.push('Escolha o regime tributário.');
+    if (c.regime === 'excesso' && c.regime_iss === 1) e.push('No excesso de sublimite o ISS é pago fora do DAS.');
+    if (c.aliquota_simples < 0 || c.aliquota_simples > 33) e.push('A alíquota do Simples vai de 0% a 33%.');
     if (c.ibge.length !== 7) e.push('Informe o código IBGE do município (o CEP preenche sozinho).');
     if (c.padrao.codigo && c.padrao.codigo.length !== 6) e.push('O código do serviço tem 6 dígitos.');
     if (c.padrao.cst_ibscbs && c.padrao.cst_ibscbs.length !== 3) e.push('O CST do IBS/CBS tem 3 dígitos (ex.: 000).');
@@ -432,7 +464,8 @@
         const j = await r.json(), set = (id, v) => { const el = $('#' + id); if (el && v && !el.value) el.value = v; };
         set('nseRazao', (j.razao_social || '').toUpperCase()); set('nseFant', j.nome_fantasia); set('nseCep', dig(j.cep)); set('nseLog', [j.descricao_tipo_de_logradouro, j.logradouro].filter(Boolean).join(' '));
         set('nseNum', j.numero); set('nseBai', j.bairro); set('nseMun', j.municipio); set('nseUf', j.uf); set('nseIbge', j.codigo_municipio_ibge ? String(j.codigo_municipio_ibge) : ''); set('nseEmail', (j.email || '').toLowerCase()); set('nseFone', j.ddd_telefone_1);
-        if (j.opcao_pelo_simples === true || j.opcao_pelo_mei === true) $('#nseReg').value = '1'; else if (j.opcao_pelo_simples === false) $('#nseReg').value = '3';
+        if (j.opcao_pelo_mei === true) $('#nseReg').value = 'mei'; else if (j.opcao_pelo_simples === true) $('#nseReg').value = 'simples'; else if (j.opcao_pelo_simples === false) $('#nseReg').value = 'normal';
+        trocarRegimeForm();
         if (!val('nseIbge') && dig(j.cep).length === 8) await cepEmpresa(dig(j.cep));
         info.innerHTML = '<span style="color:var(--ok)">✓ Dados da Receita preenchidos. Confira e informe a inscrição municipal.</span>';
       } catch(_){ info.innerHTML = 'Não foi possível consultar agora: preencha à mão.'; }
@@ -654,9 +687,9 @@
 
   /* ---------------- modo de teste do Painel (tudo na memória) ---------------- */
   function demoDados(add, dh){
-    const C = [['11222333000181','PADARIA BOM PÃO LTDA','Padaria Bom Pão','1','171901','2','Serviços de assessoria contábil e fiscal'],
-      ['22333444000172','CLÍNICA SAÚDE MAIS LTDA','Clínica Saúde Mais','3','040301','2','Consulta médica'],
-      ['33444555000163','JOÃO SILVA CONSULTORIA ME','JS Consultoria','1','170101','5','Consultoria empresarial']];
+    const C = [['11222333000181','PADARIA BOM PÃO LTDA','Padaria Bom Pão','simples','171901','2','Serviços de assessoria contábil e fiscal'],
+      ['22333444000172','CLÍNICA SAÚDE MAIS LTDA','Clínica Saúde Mais','normal','040301','2','Consulta médica'],
+      ['33444555000163','JOÃO SILVA CONSULTORIA ME','JS Consultoria','simples','170101','5','Consultoria empresarial']];
     C.forEach(([doc, razao, fantasia, regime, codigo, aliq, desc], i) => add('ns_empresas', { id:doc, doc, razao, fantasia, regime, im:'00' + (1234 + i), municipio:'Rio de Janeiro', uf:'RJ', ibge:'3304557', cep:'20040002', logradouro:'Av. Rio Branco', numero:String(100 + i), bairro:'Centro', ativo:true,
       padrao:{ codigo, aliquota:Number(aliq), descricao:desc }, notaas:{ project_id:'demo-' + i, ambiente:'homologacao' }, cert:i < 2 ? { modo:'procuracao', valido_ate:'2027-08-15T23:59:59Z' } : null }));
     const T = [['52998224725','Maria Oliveira','maria@exemplo.com','(21) 99888-1122'],['11444777000161','Mercado Central Ltda','compras@mercadocentral.com','(21) 3222-1100'],['11144477735','Carlos Andrade','carlos@exemplo.com','(21) 99777-3344']];
@@ -758,6 +791,7 @@
       else if (t.dataset && t.dataset.ret !== undefined) resumoForm();
       else if (t.id === 'nsfRetido' || t.id === 'nsfValor' || t.id === 'nsfDescNt'){ if (t.id !== 'nsfRetido') calcRetencoes(); resumoForm(); }
       else if (t.id === 'nsfTomBusca') usarTomador(t.value);
+      else if (t.id === 'nseReg') trocarRegimeForm();
       else if (t.id === 'nsfCliBusca'){ const c = acharCli(t.value); if (c){ t.value = rotuloCli(c); if (c.id !== val('nsfCli')) trocarCli(c); } }
     });
   }

@@ -76,6 +76,29 @@ test('nfse: cadastrar empresa cliente cria o projeto, a chave (guardada em segre
   const c = docs['empresas/E1/ns_empresas/11444777000161'];
   assert.equal(c.razao, 'MERCADO CENTRAL'); assert.equal(c.uf, 'RJ'); assert.equal(c.notaas.project_id, 'P9'); assert.equal(c.padrao.aliquota, 5);
 });
+test('nfse: os quatro regimes vão para a Notaas com o código certo (1 normal, 2 MEI, 3 Simples, 3e excesso)', async () => {
+  const casos = [['normal', '1'], ['mei', '2'], ['simples', '3'], ['excesso', '3e'], ['3', '1'], ['1', '3']];
+  for (const [regime, esperado] of casos){
+    notaasCalls.length = 0; delete docs['empresas/E1/ns_empresas/11444777000161'];
+    const r = await tela('t1', { acao:'empresa_salvar', cliente:{ doc:'11444777000161', razao:'Mercado', regime, regime_iss:1, aliquota_simples:6, regime_especial:6, ibge:'3304557' } });
+    assert.equal(r.code, 200, regime + ': ' + JSON.stringify(r.body));
+    const p = notaasCalls.find(c => c.path === '/org/projects');
+    assert.equal(p.body.regimeTributario, esperado, regime);
+    if (esperado === '3'){ assert.equal(p.body.regimeIss, 1); assert.equal(p.body.aliquotaSimples, 6); }
+    else if (esperado === '3e') assert.equal(p.body.regimeIss, 2, 'no excesso de sublimite o ISS sai do DAS');
+    else { assert.ok(!('regimeIss' in p.body)); assert.ok(!('aliquotaSimples' in p.body)); }
+    assert.equal(docs['empresas/E1/ns_empresas/11444777000161'].regime_especial, 6);
+  }
+  assert.equal((await tela('t1', { acao:'empresa_salvar', cliente:{ doc:'11444777000161', razao:'Mercado', regime:'xyz', ibge:'3304557' } })).code, 400, 'regime desconhecido');
+});
+test('nfse: MEI não manda tributos federais; regime especial vai na nota', async () => {
+  docs['empresas/E1/ns_empresas/11222333000181'] = { ...docs['empresas/E1/ns_empresas/11222333000181'], regime:'mei', regime_especial:5, notaas:{ project_id:'P1', regime:'2' } };
+  const r = await tela('t1', { acao:'emitir', nota:{ id:'nsmei01', cliente_id:'11222333000181', servico:{ descricao:'Corte de cabelo' }, valores:{ total:100, aliquota:0, federais:{ ret_irrf:10, aliq_pis:1 } } } });
+  assert.equal(r.code, 200, JSON.stringify(r.body));
+  const env = notaasCalls.find(c => c.path === '/emitir');
+  assert.deepEqual(env.body.valores, { total:100, aliquotaIss:0, issRetido:false, regimeEspecialTributacao:5 });
+  assert.ok(!notaasCalls.some(c => c.method === 'PATCH'), 'projeto já está com o regime certo');
+});
 test('nfse: escritório que escolheu homologação cadastra a empresa em homologação', async () => {
   docs['empresas/E1'].nfse_ambiente = 'homologacao';
   await tela('t1', { acao:'empresa_salvar', cliente:{ doc:'11444777000161', razao:'Mercado', regime:'1', ibge:'3304557' } });
@@ -104,7 +127,12 @@ test('nfse: emitir manda a nota para a Notaas com a chave da empresa e não repe
   const env = notaasCalls.find(c => c.path === '/emitir');
   assert.equal(env.headers['x-api-key'], 'ntaas_proj1'); assert.equal(env.headers['Idempotency-Key'], 'notaone-nsteste01');
   assert.equal(env.body.tomador.cpf, '52998224725'); assert.equal(env.body.servico.codigo, '171901', 'usa o código padrão da empresa');
-  assert.deepEqual(env.body.valores, { total:850, aliquotaIss:2, issRetido:false, descontoIncondicionado:50 });
+  assert.deepEqual(env.body.valores, { total:850, aliquotaIss:2, issRetido:false, regimeApuracaoSimplesNacional:1, descontoIncondicionado:50 });
+  // cadastro antigo ('1' = Simples no NotaOne) tinha ido para a Notaas como "Não Optante": acerta o projeto antes da nota
+  const pt = notaasCalls.find(c => c.method === 'PATCH' && /\/org\/projects\//.test(c.path));
+  assert.ok(pt, 'atualiza o projeto'); assert.equal(pt.body.regimeTributario, '3', 'Simples ME/EPP na Notaas = "3"'); assert.equal(pt.body.regimeIss, 1);
+  assert.ok(notaasCalls.indexOf(pt) < notaasCalls.indexOf(env), 'antes de emitir');
+  assert.equal(docs['empresas/E1/ns_empresas/11222333000181'].regime, 'simples'); assert.equal(docs['empresas/E1/ns_empresas/11222333000181'].notaas.regime, '3');
   assert.equal(env.body.competencia, '2026-11'); assert.equal(env.body.referencia, 'nsteste01'); assert.ok(!('__idem' in env.body));
   const n = docs['empresas/E1/ns_notas/nsteste01'];
   assert.equal(n.status, 'processando'); assert.equal(n.invoice_id, 'INV1'); assert.equal(n.iss, 16); assert.equal(n.emitida_por, 'U3');
