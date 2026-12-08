@@ -162,22 +162,32 @@ export default async function handler(req, res){
     // ---- Vercel Cron (GET): procura as empresas no dia de envio ----
     if (req.method === 'GET'){
       if (!cronOk(req)) return responder(res, 401, { erro:'Acesso negado.' });
-      // mensalidades do NotaOne que faltam (empresas que escolheram plano antes da cobrança ser ligada) — mesmo cron diário
-      const mensalidades = await regularizarAssinaturas().catch(err => ({ ok:false, erro:err.message }));
-      if (!emailConfigurado()) return responder(res, 200, { ok:false, erro:'SMTP não configurado.', mensalidades });
-      const hoje = hojeBR();
+      const t0 = Date.now(), hoje = hojeBR();
+      // 1º o envio ao contador (antes a regularização das mensalidades vinha primeiro e, com muitas empresas,
+      // estourava o tempo da função: os XMLs não saíam e nada ficava registrado — problema de dez/2026)
       const rows = await sb('/rest/v1/docs?select=path,data&col=eq.empresas&data->contador->>ativo=eq.true&limit=5000') || [];
-      const fila = rows.filter(r => devido(r.data, hoje)).map(r => r.path.split('/')[1]);
-      const host = req.headers['x-forwarded-host'] || req.headers.host, proto = req.headers['x-forwarded-proto'] || 'https';
-      const out = []; let i = 0;
-      // cada empresa roda numa chamada separada (cada uma tem o seu tempo limite)
-      await Promise.all(Array.from({ length:4 }, async () => { while (i < fila.length){ const id = fila[i++];
-        try {
-          const r = await fetch(`${proto}://${host}/api/contador`, { method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + process.env.CRON_SECRET },
-            body:JSON.stringify({ cron:true, empresa_id:id }) });
-          out.push({ id, ...(await r.json().catch(() => ({ ok:false }))) });
-        } catch(err){ out.push({ id, ok:false, erro:err.message }); }
-      } }));
+      const fila = rows.filter(r => r.path.split('/').length === 2 && devido(r.data, hoje)).map(r => r.path.split('/')[1]);
+      const out = [];
+      if (fila.length && !emailConfigurado()){
+        // sem SMTP: registra o erro na empresa, para aparecer o aviso no Início (antes saía calado)
+        for (const id of fila){ const e = rows.find(r => r.path === 'empresas/' + id).data, ant = e.contador_envio || {}, mes = mesAnterior(hoje);
+          const reg = { mes, em:isoBR(), auto:true, ok:false, erro:'O envio de e-mails do NotaOne não está configurado (SMTP). Fale com o suporte.', tentativas:ant.mes === mes ? (ant.tentativas || 0) + 1 : 1 };
+          await rpc('gravar_campo_empresa', { e:id, caminho:['contador_envio'], valor:reg }).catch(() => {}); out.push({ id, ok:false, erro:reg.erro }); }
+      } else {
+        const host = req.headers['x-forwarded-host'] || req.headers.host, proto = req.headers['x-forwarded-proto'] || 'https';
+        let i = 0;
+        // cada empresa roda numa chamada separada (cada uma tem o seu tempo limite)
+        await Promise.all(Array.from({ length:4 }, async () => { while (i < fila.length){ const id = fila[i++];
+          try {
+            const r = await fetch(`${proto}://${host}/api/contador`, { method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + process.env.CRON_SECRET },
+              body:JSON.stringify({ cron:true, empresa_id:id }) });
+            out.push({ id, ...(await r.json().catch(() => ({ ok:false }))) });
+          } catch(err){ out.push({ id, ok:false, erro:err.message }); }
+        } }));
+      }
+      // depois, com o tempo que sobrar: mensalidades do NotaOne que faltam (empresas que escolheram plano antes da cobrança ser ligada)
+      const resta = 50000 - (Date.now() - t0);
+      const mensalidades = resta > 5000 ? await regularizarAssinaturas(50, resta).catch(err => ({ ok:false, erro:err.message })) : { ok:true, adiado:true };
       return responder(res, 200, { ok:true, hoje, mensalidades, enviadas:out.filter(o => o.ok).length, total:fila.length, resultado:out });
     }
     if (req.method !== 'POST') throw new Falha('Use POST.', 405);

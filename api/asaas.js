@@ -116,11 +116,15 @@ async function emailDoDono(empresa_id){
   } catch { return { id:'automatico' }; }
 }
 // chamada todo dia pelo Vercel Cron (junto com o do contador): cria as assinaturas que faltam
-export async function regularizarAssinaturas(max = 50){
+// prazoMs: tempo máximo (o cron diário divide os 60 s da função com o envio ao contador — sem prazo, muitas empresas
+// para regularizar estouravam o tempo e o envio dos XMLs ao contador não chegava a rodar)
+export async function regularizarAssinaturas(max = 50, prazoMs = 0){
   if (!asaasLigado()) return { ok:true, desligado:true, criadas:0 };
+  const fim = prazoMs ? Date.now() + prazoMs : 0;
   const rows = await sb('/rest/v1/docs?select=path,data&col=eq.empresas&data->plano->>id=not.is.null&limit=5000') || [];
   const fila = rows.filter(r => r.path.split('/').length === 2 && precisaAssinar(r.data)).slice(0, max), out = [];
   for (const r of fila){
+    if (fim && Date.now() > fim){ out.push({ id:r.path.split('/')[1], ok:false, erro:'Fica para amanhã (tempo do cron).' }); continue; }
     const id = r.path.split('/')[1];
     try { await assinar(id, r.data, await emailDoDono(id)); out.push({ id, ok:true }); }
     catch(err){ out.push({ id, ok:false, erro:err.message }); }
