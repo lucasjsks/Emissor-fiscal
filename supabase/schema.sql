@@ -669,13 +669,13 @@ create or replace function public.proteger_op() returns trigger
 language plpgsql as $$
 begin
   if new.col not like 'empresas/%/in_ops' or coalesce(current_setting('app.estoque', true), '') = '1' then return new; end if;
-  if tg_op = 'INSERT' then new.data := new.data - 'estoque_aplicado' - 'custo_unit'; return new; end if;
+  if tg_op = 'INSERT' then new.data := new.data - 'estoque_aplicado' - 'custo_unit' - 'produto_antes'; return new; end if;
   if coalesce((old.data->>'estoque_aplicado')::boolean, false) then -- já lançada no estoque: o que entrou/saiu não muda pela tela
-    new.data := (new.data - 'estoque_aplicado' - 'custo_unit' - 'insumos' - 'qtd_produzida' - 'produto_id' - 'situacao')
-      || jsonb_strip_nulls(jsonb_build_object('estoque_aplicado', old.data->'estoque_aplicado', 'custo_unit', old.data->'custo_unit', 'insumos', old.data->'insumos',
+    new.data := (new.data - 'estoque_aplicado' - 'custo_unit' - 'produto_antes' - 'insumos' - 'qtd_produzida' - 'produto_id' - 'situacao')
+      || jsonb_strip_nulls(jsonb_build_object('estoque_aplicado', old.data->'estoque_aplicado', 'custo_unit', old.data->'custo_unit', 'produto_antes', old.data->'produto_antes', 'insumos', old.data->'insumos',
            'qtd_produzida', old.data->'qtd_produzida', 'produto_id', old.data->'produto_id', 'situacao', old.data->'situacao'));
   else
-    new.data := (new.data - 'estoque_aplicado' - 'custo_unit') || jsonb_strip_nulls(jsonb_build_object('estoque_aplicado', old.data->'estoque_aplicado', 'custo_unit', old.data->'custo_unit'));
+    new.data := (new.data - 'estoque_aplicado' - 'custo_unit' - 'produto_antes') || jsonb_strip_nulls(jsonb_build_object('estoque_aplicado', old.data->'estoque_aplicado', 'custo_unit', old.data->'custo_unit', 'produto_antes', old.data->'produto_antes'));
   end if;
   return new;
 end $$;
@@ -686,7 +686,7 @@ create trigger proteger_op before insert or update on public.docs
 create or replace function public.lancar_producao(e text, op_id text, desfazer boolean) returns numeric
 language plpgsql security definer set search_path = public as $$
 declare o jsonb; caminho text := 'empresas/' || e || '/in_ops/' || op_id; it jsonb; qtd numeric; dir int; pid text; p jsonb;
-        ins numeric := 0; mao numeric := 0; cu numeric; est numeric; cm numeric; doc text; tipo text;
+        ins numeric := 0; mao numeric := 0; cu numeric; est numeric; cm numeric; doc text; tipo text; ant jsonb; resto numeric;
 begin
   if public.meu_papel(e) is null then raise exception 'Sem permissão.'; end if;
   if desfazer and coalesce(public.meu_papel(e), '') not in ('dono','gerente') then raise exception 'Só gerente ou dono pode desfazer a produção.'; end if;
@@ -713,11 +713,26 @@ begin
   if p is null then raise exception 'Produto da ordem não encontrado.'; end if;
   est := coalesce((p->>'estoque')::numeric, 0); cm := coalesce(nullif(p->>'custo_medio', '')::numeric, nullif(p->>'custo', '')::numeric, 0);
   if not desfazer then
-    update public.docs set data = data || jsonb_build_object('custo', cu, 'custo_medio', case when est > 0 then round((est * cm + qtd * cu) / (est + qtd), 4) else cu end)
+    resto := case when est > 0 then round((est * cm + qtd * cu) / (est + qtd), 4) else cu end; -- novo custo médio
+    -- para o desfazer voltar o custo como estava (medio_depois: se ninguém mexeu depois, volta exatamente o de antes)
+    ant := jsonb_build_object('custo', p->'custo', 'custo_medio', p->'custo_medio', 'medio_depois', resto);
+    update public.docs set data = data || jsonb_build_object('custo', cu, 'custo_medio', resto)
+     where path = 'empresas/' || e || '/produtos/' || pid;
+  else
+    -- desfazer (revisão de 08/12/2026): tira o custo desta produção do custo médio e volta o "preço de compra" de antes,
+    -- se ninguém mudou o custo depois (nova compra ou nova produção)
+    ant := coalesce(o->'produto_antes', '{}'::jsonb); resto := est - qtd;
+    cu := coalesce(nullif(o->>'custo_unit', '')::numeric, 0);
+    update public.docs set data = data
+      || case when nullif(ant->>'medio_depois', '')::numeric = cm then jsonb_build_object('custo_medio', coalesce(ant->'custo_medio', 'null'::jsonb))
+              when resto > 0 and est * cm - qtd * cu > 0 then jsonb_build_object('custo_medio', round((est * cm - qtd * cu) / resto, 4))
+              when ant ? 'custo_medio' and ant->'custo_medio' <> 'null'::jsonb then jsonb_build_object('custo_medio', ant->'custo_medio') else '{}'::jsonb end
+      || case when nullif(p->>'custo', '')::numeric = cu and ant ? 'custo' and ant->'custo' <> 'null'::jsonb then jsonb_build_object('custo', ant->'custo') else '{}'::jsonb end
      where path = 'empresas/' || e || '/produtos/' || pid;
   end if;
   perform public._mover(e, pid, dir * qtd, tipo, op_id, doc, case when desfazer then null else cu end, auth.uid());
-  update public.docs set data = data || jsonb_build_object('estoque_aplicado', not desfazer) || case when desfazer then '{}'::jsonb else jsonb_build_object('custo_unit', cu) end
+  update public.docs set data = data || jsonb_build_object('estoque_aplicado', not desfazer)
+      || case when desfazer then '{}'::jsonb else jsonb_build_object('custo_unit', cu, 'produto_antes', ant) end
    where path = caminho;
   return cu;
 end $$;
