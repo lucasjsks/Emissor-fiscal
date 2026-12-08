@@ -4988,33 +4988,44 @@ function quadroConversaoCompra(c){
 }
 function formFatorCompra(ref){
   const [cid, k] = ref.split('|'), c = S.compras.find(x => x.id === cid), i = c && (c.itens || [])[+k]; if (!i) return;
-  S.fc = { cid, k:+k };
   const un = unEstoque(i.produto_id), f = num(i.fator) || 1, sug = fatorSugerido(i.uCom, un), usaSug = sug > 0 && sug !== f && f === 1;
+  S.fc = { cid, k:+k, un };
   const fIni = usaSug ? sug : f;
   openModal(`${mhead('Mudar conversão do item')}
   <p><b>${esc(nomeProd(i.produto_id))}</b><br><span class="small">Na nota: ${qtdTxt(i.qCom)} ${esc(i.uCom || 'UN')} × ${brl(num(i.vUnCom))} · custo total ${brl(num(i.custo_total ?? i.custoTotal))}</span></p>
   <div class="msg info">Hoje: 1 ${esc(i.uCom || 'UN')} = ${qtdTxt(f)} ${esc(un)} · entrou ${qtdTxt(i.qtd_estoque)} ${esc(un)} a ${brlCusto(num(i.custo_unit))} cada</div>
   ${usaSug ? `<div class="msg warn">A nota está em <b>${esc(i.uCom)}</b> e o produto é vendido em <b>${esc(un)}</b>. Preenchemos a conversão: <b>1 ${esc(i.uCom)} = ${qtdTxt(sug)} ${esc(un)}</b>. Confira e salve.</div>` : ''}
-  <label for="fcNovo">1 ${esc(i.uCom || 'UN')} = quantos ${esc(un)}?</label><input id="fcNovo" data-qtd inputmode="decimal" value="${qtdTxt(fIni)}">
+  <div class="row" style="align-items:flex-end"><div style="flex:2"><label for="fcNovo">1 ${esc(i.uCom || 'UN')} da nota =</label><input id="fcNovo" data-qtd inputmode="decimal" value="${qtdTxt(fIni)}"></div>
+    <div style="flex:2"><label for="fcUn">Unidade no estoque</label><select id="fcUn">${opcoesUnidade(un)}</select></div></div>
   <div class="small" id="fcPrev" style="margin-top:6px">${prevFatorCompra(i, fIni)}</div>
-  <p class="small">O estoque recebe a diferença, o custo do item e o custo médio do produto são recalculados e o sistema passa a usar essa conversão nas próximas notas deste fornecedor.</p>
+  <p class="small">O estoque recebe a diferença, o custo do item e o custo médio do produto são recalculados e o sistema passa a usar essa conversão nas próximas notas deste fornecedor. Trocando a unidade, o produto inteiro passa a ser controlado na unidade nova.</p>
   <div id="errM"></div>
   <div class="actions"><button class="btn" data-act="verCompra" data-id="${esc(cid)}">Voltar</button><button class="btn pri" data-act="salvarFatorCompra">Salvar conversão</button></div>`);
   setTimeout(() => { const el = $('#fcNovo'); if (el){ el.focus(); el.select(); } }, 50);
 }
-function prevFatorCompra(i, f){
-  const q = Math.round(num(i.qCom) * f * 1000) / 1000, ct = num(i.custo_total ?? i.custoTotal), dif = Math.round((q - num(i.qtd_estoque)) * 1000) / 1000, un = unEstoque(i.produto_id);
+function prevFatorCompra(i, f, unNovo){
+  const unAt = unEstoque(i.produto_id), un = unNovo || unAt, troca = un !== unAt;
+  const q = Math.round(num(i.qCom) * f * 1000) / 1000, ct = num(i.custo_total ?? i.custoTotal), dif = Math.round((q - num(i.qtd_estoque)) * 1000) / 1000;
   if (!(f > 0)) return '<span style="color:var(--bad)">Informe uma conversão maior que zero.</span>';
-  return linhaCustoEstoque(q, q > 0 ? Math.round(ct / q * 10000) / 10000 : 0, un, i.uCom, f, num(i.qCom) > 0 ? ct / num(i.qCom) : 0)
-    + (dif ? `<br>Ajuste no estoque: <b style="color:${dif > 0 ? 'var(--ok)' : 'var(--bad)'}">${dif > 0 ? '+' : ''}${qtdTxt(dif)} ${esc(un)}</b>` : '<br>Sem mudança no estoque.');
+  const linha = linhaCustoEstoque(q, q > 0 ? Math.round(ct / q * 10000) / 10000 : 0, un, i.uCom, f, num(i.qCom) > 0 ? ct / num(i.qCom) : 0);
+  if (!troca) return linha + (dif ? `<br>Ajuste no estoque: <b style="color:${dif > 0 ? 'var(--ok)' : 'var(--bad)'}">${dif > 0 ? '+' : ''}${qtdTxt(dif)} ${esc(un)}</b>` : '<br>Sem mudança no estoque.');
+  // troca de unidade (pedido do Lucas, 08/12/2026): o produto inteiro passa para a unidade nova — k unidades novas em 1 antiga
+  const p = S.produtos.find(x => x.id === i.produto_id) || {}, k = f / (num(i.fator) || 1), est = num(p.estoque);
+  return linha + `<div class="msg warn" style="margin:8px 0 0">O produto passa de <b>${esc(unAt)}</b> para <b>${esc(un)}</b> (1 ${esc(unAt)} = ${qtdTxt(k)} ${esc(un)}):<br>
+    • Estoque: ${qtdTxt(est)} ${esc(unAt)} → <b>${qtdTxt(Math.round(est * k * 1000) / 1000)} ${esc(un)}</b>
+    ${num(p.custo_medio || p.custo) ? `<br>• Custo médio: ${brlCusto(num(p.custo_medio || p.custo))} por ${esc(unAt)} → <b>${brlCusto(num(p.custo_medio || p.custo) / k)} por ${esc(un)}</b>` : ''}
+    ${num(p.preco) > 0 ? `<br>• Preço de venda: ${brl(num(p.preco))} por ${esc(unAt)} → <b>${brlCusto(num(p.preco) / k)} por ${esc(un)}</b>` : ''}
+    <br>• As outras compras, as fichas técnicas e as ordens de produção abertas também passam para ${esc(un)}.</div>`;
 }
 async function salvarFatorCompra(btn){
-  const { cid, k } = S.fc || {}, f = numQtd(val('fcNovo'));
+  const { cid, k, un } = S.fc || {}, f = numQtd(val('fcNovo')), unNovo = val('fcUn') || un, troca = unNovo !== un;
   if (!(f > 0)) return $('#errM').innerHTML = '<div class="msg err">Informe uma conversão maior que zero.</div>';
+  if (troca && !confirm(`Trocar a unidade do produto de ${un} para ${unNovo}? O estoque, os custos e o preço de venda são convertidos.`)) return;
   btn.disabled = true; $('#errM').innerHTML = '<div class="msg info">Salvando…</div>';
-  const { error } = await SB.rpc('corrigir_fator_compra', { e:S.empId, cid, idx:k, novo_fator:f });
+  const { error } = troca ? await SB.rpc('trocar_unidade_compra', { e:S.empId, cid, idx:k, nova_un:unNovo, novo_fator:f })
+    : await SB.rpc('corrigir_fator_compra', { e:S.empId, cid, idx:k, novo_fator:f });
   if (error){ btn.disabled = false; return $('#errM').innerHTML = `<div class="msg err">${esc(/function .* does not exist|Could not find the function/i.test(error.message) ? 'Falta atualizar o banco de dados (rode o schema.sql no Supabase).' : error.message)}</div>`; }
-  S.fc = null; toast('Conversão alterada: estoque e custo acertados.'); setTimeout(() => verCompra(cid), 400);
+  S.fc = null; toast(troca ? `Produto passou para ${unNovo}: estoque, custos e preço convertidos.` : 'Conversão alterada: estoque e custo acertados.'); setTimeout(() => verCompra(cid), 400);
 }
 async function baixarXmlCompra(id){
   const c = S.compras.find(x => x.id === id), d = await xmlDaCompra(c);
@@ -5582,7 +5593,12 @@ function inputEstoque(t){
       if (s > 0){ i.fator = String(s); const fi = $(`[data-it="${k}:fator"]`); if (fi) fi.value = qtdTxt(s); } }
     $('#cmTotais').innerHTML = totaisCompraHtml(); custosManual(); return true; }
   if (t.dataset.dp !== undefined && S.cm){ const [k, f] = t.dataset.dp.split(':'); S.cm.duplicatas[+k][f] = t.value; $('#cmTotais').innerHTML = totaisCompraHtml(); return true; }
-  if (t.id === 'fcNovo' && S.fc){ const c = S.compras.find(x => x.id === S.fc.cid), i = c && c.itens[S.fc.k]; if (i) $('#fcPrev').innerHTML = prevFatorCompra(i, numQtd(t.value)); return true; }
+  if (t.id === 'fcNovo' && S.fc){ const c = S.compras.find(x => x.id === S.fc.cid), i = c && c.itens[S.fc.k]; if (i) $('#fcPrev').innerHTML = prevFatorCompra(i, numQtd(t.value), val('fcUn')); return true; }
+  if (t.id === 'fcUn' && S.fc){ // trocou a unidade: sugere a conversão (ex.: nota em M, estoque em CM → 100) e mostra na hora
+    const c = S.compras.find(x => x.id === S.fc.cid), i = c && c.itens[S.fc.k]; if (!i) return true;
+    const fa = num(i.fator) || 1, s = fatorSugerido(i.uCom, t.value) || (fatorSugerido(S.fc.un, t.value) ? fa * fatorSugerido(S.fc.un, t.value) : 0);
+    if (t.value === S.fc.un) $('#fcNovo').value = qtdTxt(fa); else if (s > 0) $('#fcNovo').value = qtdTxt(s);
+    $('#fcPrev').innerHTML = prevFatorCompra(i, numQtd(val('fcNovo')), t.value); return true; }
   if (t.dataset.cf !== undefined){ const it = S.compraImport.itens[+t.dataset.cf]; it.fator = numQtd(t.value); $('#cix-' + t.dataset.cf).innerHTML = linhaEntrada(it); return true; }
   if (t.dataset.cp !== undefined){ S.compraImport.itens[+t.dataset.cp].preco = t.value; return true; }
   return false;

@@ -322,3 +322,15 @@ select public.corrigir_fator_compra(:'e', :'cfc', 0, 0); -- conversão zero: fal
 reset role; select pg_temp.como('22222222-2222-2222-2222-222222222222','op@x.com'); set role authenticated;
 select public.corrigir_fator_compra(:'e', :'cfc', 0, 6); -- operador: falha
 reset role;
+-- trocar a unidade do produto pela nota de compra (pedido do Lucas, 08/12/2026): tecido em M passa para CM
+select pg_temp.como('11111111-1111-1111-1111-111111111111','dono@x.com'); set role authenticated;
+insert into docs(path,col,empresa_id,data) values ('empresas/'||:'e'||'/produtos/TEC','empresas/'||:'e'||'/produtos',:'e','{"descricao":"TECIDO","unidade":"M","preco":30,"estoque_min":5}'),
+  ('empresas/'||:'e'||'/in_fichas/FT','empresas/'||:'e'||'/in_fichas',:'e','{"produto_id":"R1","insumos":[{"pid":"TEC","q":1.5}]}');
+select public.lancar_compra(:'e', '{"numero":"40","fornecedor_cnpj":"11444777000161","itens":[{"produto_id":"TEC","xProd":"TECIDO","cProd":"T1","uCom":"M","qCom":100,"fator":1,"qtd_estoque":100,"custo_unit":20,"custo_total":2000,"vinc_chave":"11444777000161_T1"}]}') as ctec \gset
+select public.trocar_unidade_compra(:'e', :'ctec', 0, 'CM', 100) as qtd_10000;
+select data->>'unidade' un_cm, data->>'estoque' est_10000, data->>'custo_medio' cm_0_2, data->>'preco' preco_0_3, data->>'estoque_min' min_500 from docs where path='empresas/'||:'e'||'/produtos/TEC';
+select data->'itens'->0->>'fator' fator_100, data->'itens'->0->>'qtd_estoque' qtd_10000, data->'itens'->0->>'custo_unit' cu_0_2 from docs where path='empresas/'||:'e'||'/compras/'||:'ctec';
+select data->>'fator' vinculo_100 from docs where path='empresas/'||:'e'||'/vinculos/11444777000161_T1';
+select data->'insumos'->0->>'q' ficha_150 from docs where path='empresas/'||:'e'||'/in_fichas/FT';
+select public.trocar_unidade_compra(:'e', :'cfc', 0, 'XX!', 1); -- unidade inválida: falha
+reset role;

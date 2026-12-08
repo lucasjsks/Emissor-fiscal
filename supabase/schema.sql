@@ -868,6 +868,94 @@ end $$;
 revoke execute on function public.corrigir_fator_compra(text, text, int, numeric) from public, anon;
 grant execute on function public.corrigir_fator_compra(text, text, int, numeric) to authenticated;
 
+-- Trocar a unidade de estoque do produto pela nota de compra (pedido do Lucas, 08/12/2026: tecido em M passa a ser controlado em CM).
+-- k = quantas unidades novas há em 1 unidade antiga (= nova conversão ÷ conversão atual do item). O produto inteiro muda de unidade:
+-- estoque × k, custo, custo médio e preço de venda ÷ k, alerta de estoque × k; as compras lançadas, os vínculos dos fornecedores,
+-- as fichas técnicas e as ordens de produção ainda não lançadas passam a usar a nova unidade. Recusa produto já vendido ou usado em
+-- produção (as notas e ordens antigas estão na unidade velha).
+create or replace function public.trocar_unidade_compra(e text, cid text, idx int, nova_un text, novo_fator numeric) returns numeric
+language plpgsql security definer set search_path = public as $$
+declare c jsonb; it jsonb; caminho text := 'empresas/' || e || '/compras/' || cid; pid text; f_old numeric; k numeric; p jsonb; est numeric;
+        un text := upper(trim(coalesce(nova_un, ''))); r record; itens jsonb; j int; x jsonb; mudou boolean;
+begin
+  if coalesce(public.meu_papel(e), '') not in ('dono','gerente') then raise exception 'Só gerente ou dono pode mudar a unidade.'; end if;
+  if novo_fator is null or novo_fator <= 0 then raise exception 'Conversão inválida.'; end if;
+  if un !~ '^[A-Z0-9]{1,6}$' then raise exception 'Unidade inválida.'; end if;
+  select data into c from public.docs where path = caminho for update;
+  if c is null then raise exception 'Compra não encontrada.'; end if;
+  if c->>'status' = 'estornada' then raise exception 'Esta compra foi estornada.'; end if;
+  if coalesce((c->>'sem_estoque')::boolean, false) then raise exception 'Esta nota foi lançada sem entrada no estoque.'; end if;
+  if exists (select 1 from public.docs where col = 'empresas/' || e || '/notas' and data->>'op' = 'dev_compra' and data->>'compra_id' = cid
+             and coalesce(data->>'status', '') not in ('cancelada','rejeitada','erro_envio','denegada')) then
+    raise exception 'Esta compra já tem devolução ao fornecedor; a unidade não pode mais ser mudada.';
+  end if;
+  it := c->'itens'->idx;
+  if it is null then raise exception 'Item não encontrado.'; end if;
+  pid := nullif(it->>'produto_id', '');
+  if pid is null then raise exception 'Item sem produto vinculado.'; end if;
+  select data into p from public.docs where path = 'empresas/' || e || '/produtos/' || pid for update;
+  if p is null then raise exception 'Produto não encontrado.'; end if;
+  if upper(coalesce(p->>'unidade', 'UN')) = un then return public.corrigir_fator_compra(e, cid, idx, novo_fator); end if;
+  if exists (select 1 from public.docs where col = 'empresas/' || e || '/movimentos' and data->>'produto_id' = pid
+             and data->>'tipo' in ('venda','cancelamento','devolucao_venda','devolucao_compra','producao','estorno_producao')) then
+    raise exception 'Este produto já foi vendido ou usado na produção na unidade %. Para trocar a unidade, fale com o suporte.', coalesce(p->>'unidade', 'UN');
+  end if;
+  f_old := coalesce(nullif(it->>'fator', '')::numeric, 1);
+  k := novo_fator / f_old;
+  est := coalesce((p->>'estoque')::numeric, 0);
+  perform set_config('app.estoque', '1', true);
+  -- produto: unidade nova, custos e preço por unidade nova
+  update public.docs set data = data || jsonb_build_object('unidade', un, 'unidade_antes', coalesce(p->>'unidade', 'UN'), 'unidade_mudada_em', public._agora())
+      || case when nullif(p->>'custo', '') is not null then jsonb_build_object('custo', round((p->>'custo')::numeric / k, 6)) else '{}'::jsonb end
+      || case when nullif(p->>'custo_medio', '') is not null then jsonb_build_object('custo_medio', round((p->>'custo_medio')::numeric / k, 6)) else '{}'::jsonb end
+      || case when coalesce(nullif(p->>'preco', '')::numeric, 0) > 0 then jsonb_build_object('preco', round((p->>'preco')::numeric / k, 4)) else '{}'::jsonb end
+      || case when coalesce(nullif(p->>'estoque_min', '')::numeric, 0) > 0 then jsonb_build_object('estoque_min', round((p->>'estoque_min')::numeric * k, 3)) else '{}'::jsonb end
+   where path = 'empresas/' || e || '/produtos/' || pid;
+  if est <> 0 then
+    perform public._mover(e, pid, round(est * k, 3) - est, 'troca_unidade', cid, coalesce(p->>'unidade', 'UN') || ' → ' || un, null, auth.uid());
+  end if;
+  -- compras lançadas deste produto passam para a unidade nova
+  for r in select path, data from public.docs where col = 'empresas/' || e || '/compras' and data->'itens' @> jsonb_build_array(jsonb_build_object('produto_id', pid)) for update loop
+    itens := r.data->'itens'; mudou := false;
+    for j in 0 .. jsonb_array_length(itens) - 1 loop
+      x := itens->j;
+      if x->>'produto_id' = pid then
+        x := x || jsonb_build_object('fator', round(coalesce(nullif(x->>'fator', '')::numeric, 1) * k, 6),
+                 'qtd_estoque', round(coalesce(nullif(x->>'qtd_estoque', '')::numeric, 0) * k, 3),
+                 'custo_unit', round(coalesce(nullif(x->>'custo_unit', '')::numeric, 0) / k, 6));
+        if r.path = caminho and j = idx then
+          x := x || jsonb_build_object('fator', novo_fator, 'fator_antes', coalesce(it->'fator', '1'::jsonb), 'unidade_antes', coalesce(p->>'unidade', 'UN'),
+                   'fator_mudado_em', public._agora(), 'fator_mudado_por', auth.uid());
+        end if;
+        itens := jsonb_set(itens, array[j::text], x); mudou := true;
+      end if;
+    end loop;
+    if mudou then update public.docs set data = jsonb_set(data, '{itens}', itens) where path = r.path; end if;
+  end loop;
+  -- vínculos dos fornecedores
+  update public.docs set data = data || jsonb_build_object('fator', round(coalesce(nullif(data->>'fator', '')::numeric, 1) * k, 6))
+   where col = 'empresas/' || e || '/vinculos' and data->>'produto_id' = pid;
+  -- fichas técnicas e ordens de produção ainda não lançadas (indústria)
+  for r in select path, data, col from public.docs where (col = 'empresas/' || e || '/in_fichas'
+             or (col = 'empresas/' || e || '/in_ops' and not coalesce((data->>'estoque_aplicado')::boolean, false)))
+             and data->'insumos' @> jsonb_build_array(jsonb_build_object('pid', pid)) for update loop
+    itens := r.data->'insumos';
+    for j in 0 .. jsonb_array_length(itens) - 1 loop
+      x := itens->j;
+      if x->>'pid' = pid then
+        x := x || jsonb_build_object('q', round(coalesce(nullif(x->>'q', '')::numeric, 0) * k, 6))
+               || case when x ? 'por' then jsonb_build_object('por', round(coalesce(nullif(x->>'por', '')::numeric, 0) * k, 6)) else '{}'::jsonb end
+               || case when x ? 'u' then jsonb_build_object('u', un) else '{}'::jsonb end;
+        itens := jsonb_set(itens, array[j::text], x);
+      end if;
+    end loop;
+    update public.docs set data = jsonb_set(data, '{insumos}', itens) where path = r.path;
+  end loop;
+  return round(coalesce((it->>'qCom')::numeric, 0) * novo_fator, 3);
+end $$;
+revoke execute on function public.trocar_unidade_compra(text, text, int, text, numeric) from public, anon;
+grant execute on function public.trocar_unidade_compra(text, text, int, text, numeric) to authenticated;
+
 -- inventário: acerta o saldo para a quantidade contada
 create or replace function public.ajustar_estoque(e text, pid text, novo_saldo numeric, motivo text) returns numeric
 language plpgsql security definer set search_path = public as $$
