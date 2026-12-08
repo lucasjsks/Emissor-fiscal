@@ -233,6 +233,16 @@ insert into docs(path,col,empresa_id,data) values ('empresas/'||:'e'||'/in_ficha
 reset role; select pg_temp.como('11111111-1111-1111-1111-111111111111','dono@x.com'); set role authenticated;
 select public.lancar_producao(:'e','OP1',true) as desfeito;
 select (select data->>'estoque' from docs where path='empresas/'||:'e'||'/produtos/FIO') fio_volta_100, (select data->>'estoque' from docs where path='empresas/'||:'e'||'/produtos/R1') rede_0;
+-- desfazer volta o custo médio e o preço de compra do produto pronto como estavam (revisão de 08/12/2026)
+insert into docs(path,col,empresa_id,data) values ('empresas/'||:'e'||'/produtos/R2','empresas/'||:'e'||'/produtos',:'e','{"descricao":"REDE SOLTEIRO","preco":150}');
+select public.ajustar_estoque(:'e','R2',10,'inicial'); select public.definir_custo(:'e','R2',30);
+insert into docs(path,col,empresa_id,data) values ('empresas/'||:'e'||'/in_ops/OP2','empresas/'||:'e'||'/in_ops',:'e',
+  '{"numero":2,"produto_id":"R2","qtd":10,"insumos":[{"pid":"FIO","q":12}],"etapas":[{"nome":"Tecelagem","valor":20}],"produto_antes":{"custo":1}}');
+select public.lancar_producao(:'e','OP2',false) as custo_unit_44;
+select data->>'custo_medio' as r2_custo_medio_37, data->>'custo' as r2_custo_44 from docs where path='empresas/'||:'e'||'/produtos/R2';
+select data->'produto_antes'->>'custo' as antes_30_nao_o_forjado from docs where path='empresas/'||:'e'||'/in_ops/OP2';
+select public.lancar_producao(:'e','OP2',true) as desfeito;
+select data->>'estoque' r2_estoque_10, data->>'custo_medio' as r2_custo_medio_volta_30, data->>'custo' as r2_custo_volta_30 from docs where path='empresas/'||:'e'||'/produtos/R2';
 reset role;
 
 -- Uso do site dos contadores: contar_uso só pelo servidor (service_role); soma total, dia e mês

@@ -39,6 +39,7 @@
   const soInsumo = p => !num(p.preco) && !ficha(p.id) && fichas().some(f => (f.insumos || []).some(i => i.pid === p.id));
   const stat = (v, k, sub, attr = '') => `<div ${attr}><b>${v}</b>${k}${sub ? `<span class="small" style="display:block">${sub}</span>` : ''}</div>`;
   const proximo = L => L.reduce((m, x) => Math.max(m, num(x.numero)), 0) + 1;
+  const rsNum = v => { const n = numRS(v); return isNaN(n) ? 0 : n; }; // campo em reais: "1.250" = mil duzentos e cinquenta
 
   // custo de produção de 1 peça pela ficha técnica: insumos (preço de compra do produto) + mão de obra
   function custoFicha(f){
@@ -93,8 +94,8 @@
       ${fld('inPNome', 'Nome do cliente (se não estiver cadastrado)', p.cliente_id ? '' : p.cliente_nome)}
       <h4 style="margin:10px 0 6px">Produtos do pedido</h4>
       <div class="in-itens">${p.itens.map((i, k) => `<div class="in-item"><select data-inpi="${k}" data-f="pid">${opts(i.pid)}</select>
-        <input data-inpi="${k}" data-f="q" inputmode="decimal" placeholder="Qtd" value="${esc(i.q === '' ? '' : fmtQ(i.q))}">
-        <input data-inpi="${k}" data-f="v" inputmode="decimal" placeholder="Valor un." value="${esc(i.v === '' ? '' : String(i.v).replace('.', ','))}">
+        <input data-inpi="${k}" data-f="q" data-qtd inputmode="decimal" placeholder="Qtd" value="${esc(i.q === '' ? '' : qtdTxt(i.q))}">
+        <input data-inpi="${k}" data-f="v" data-rs inputmode="decimal" placeholder="Valor un." value="${esc(i.v === '' ? '' : fmtRS(i.v))}">
         <button class="btn sm" data-act="inPedRemItem" data-k="${k}" aria-label="Remover">×</button></div>`).join('')}</div>
       <button class="btn sm" data-act="inPedAddItem">+ Outro produto</button>
       <div class="small" style="margin:8px 0" id="inPTot">${resumoItens()}</div>
@@ -102,7 +103,7 @@
       <div id="errM"></div>
       <div class="actions"><button class="btn pri" data-act="inPedSalvar">Salvar pedido</button></div>`);
   }
-  const resumoItens = () => { const p = S.inPed, t = r2(p.itens.reduce((a, i) => a + num(i.q) * num(i.v), 0)), n = p.itens.reduce((a, i) => a + num(i.q), 0); return `Total: <b>${fmtQ(n)} peças · ${brl(t)}</b>`; };
+  const resumoItens = () => { const p = S.inPed, t = r2(p.itens.reduce((a, i) => a + num(i.q) * num(i.v), 0)), n = p.itens.reduce((a, i) => a + num(i.q), 0); return `Total: <b>${qtdTxt(n)} peças · ${brl(t)}</b>`; };
   function lerPedido(){
     const p = S.inPed; p.cliente_id = val('inPCli'); p.entrega = val('inPEnt'); p.obs = val('inPObs');
     const c = (S.clientes || []).find(x => x.id === p.cliente_id);
@@ -146,8 +147,9 @@
   }
   async function gerarOpsPedido(p){
     const OPs = opsDoPedido(p), novas = [];
-    for (const i of p.itens || []){
-      const f = ficha(i.pid); if (!f) continue;
+    const porProd = {}; (p.itens || []).forEach(i => { porProd[i.pid] = (porProd[i.pid] || 0) + num(i.q); }); // o mesmo produto em duas linhas vira uma ordem só
+    for (const [pid, q] of Object.entries(porProd)){
+      const i = { pid, q }, f = ficha(i.pid); if (!f) continue;
       const pr = prod(i.pid), emOp = OPs.filter(o => o.produto_id === i.pid && opAberta(o)).reduce((a, o) => a + num(o.qtd), 0);
       const falta = Math.ceil(num(i.q) - Math.max(0, num(pr && pr.estoque)) - emOp);
       if (falta > 0) novas.push(novaOp(pr, falta, { pedido:p, prazo:p.entrega }));
@@ -212,12 +214,12 @@
     if (!acabados.length) return openModal(`${mhead('Nova ordem de produção')}<div class="msg info">Primeiro crie a <b>ficha técnica</b> do produto (aba Fichas técnicas): o que vai nela e as etapas da produção.</div><div class="actions"><button class="btn pri" data-tab="in_fichas">Ir para Fichas técnicas</button></div>`);
     openModal(`${mhead('Nova ordem de produção')}
       ${sel('inOpProd', 'Produto a fabricar', '', [['', 'Escolha…'], ...acabados.map(p => [p.id, p.descricao])])}
-      <div class="row">${fld('inOpQtd', 'Quantidade', '', 'inputmode="decimal"')}${fld('inOpPrazo', 'Prazo', '', 'type="date"')}</div>
+      <div class="row">${fld('inOpQtd', 'Quantidade', '', 'inputmode="decimal" data-qtd')}${fld('inOpPrazo', 'Prazo', '', 'type="date"')}</div>
       <div id="inOpPrev" class="small"></div><div id="errM"></div>
       <div class="actions"><button class="btn pri" data-act="inOpCriar">Criar ordem</button></div>`);
   }
   function prevNovaOp(){
-    const p = prod(val('inOpProd')), q = numIn(val('inOpQtd')), box = $('#inOpPrev'); if (!box) return;
+    const p = prod(val('inOpProd')), q = numQtd(val('inOpQtd')), box = $('#inOpPrev'); if (!box) return;
     if (!p || !(q > 0)) { box.innerHTML = ''; return; }
     const o = novaOp(p, q), c = custoFicha(ficha(p.id));
     box.innerHTML = `<b>Vai usar:</b><br>${o.insumos.map(i => { const est = num((prod(i.pid) || {}).estoque); return `${esc(i.d)}: <b>${fmtQ(i.q)} ${esc(i.u)}</b> <span style="color:${est < i.q ? 'var(--bad)' : 'var(--muted)'}">(estoque ${fmtQ(est)})</span>`; }).join('<br>') || 'nenhum insumo na ficha'}
@@ -229,7 +231,7 @@
     const faltaIns = (o.insumos || []).filter(i => num((prod(i.pid) || {}).estoque) < num(i.q));
     openModal(`${mhead(`OP nº ${o.numero} · ${fmtQ(o.qtd)}× ${o.produto_nome}`)}
       <div class="small" style="margin-bottom:8px">${o.pedido_num ? `Pedido nº ${o.pedido_num} · ${esc(o.cliente_nome || '')}` : 'Produção para estoque'}${o.prazo ? ` · prazo ${dataBR(o.prazo)}` : ''} · criada em ${dataBR((o.criado_em || '').slice(0, 10))}
-        ${o.situacao === 'concluida' ? `<br><span class="tag g">Concluída em ${dataBR((o.concluida_em || '').slice(0, 10))}: ${fmtQ(o.qtd_produzida || o.qtd)} peças entraram no estoque</span>${verCusto() && o.custo_unit ? ` · custo ${brl(o.custo_unit)} por peça` : ''}` : o.situacao === 'cancelada' ? '<br><span class="tag b">Cancelada</span>' : ''}</div>
+        ${o.situacao === 'concluida' && !o.estoque_aplicado ? `<br><span class="tag b">Concluída, mas as peças não entraram no estoque</span>` : o.situacao === 'concluida' ? `<br><span class="tag g">Concluída em ${dataBR((o.concluida_em || '').slice(0, 10))}: ${fmtQ(o.qtd_produzida || o.qtd)} peças entraram no estoque</span>${verCusto() && o.custo_unit ? ` · custo ${brl(o.custo_unit)} por peça` : ''}` : o.situacao === 'cancelada' ? '<br><span class="tag b">Cancelada</span>' : ''}</div>
       <h4 style="margin:6px 0">Etapas</h4>
       <div class="in-etapas">${(o.etapas || []).map((e, k) => `<div class="in-etapa ${e.feita_em ? 'ok' : ''}">
         <label class="chk" style="margin:0;flex:1"><input type="checkbox" data-inet="${k}" ${e.feita_em ? 'checked' : ''} ${aberta ? '' : 'disabled'}> <b>${esc(e.nome)}</b>${e.feita_em ? ` <span class="small">feita em ${dataBR(e.feita_em)}</span>` : ''}</label>
@@ -244,7 +246,8 @@
       <div class="actions" style="flex-wrap:wrap">
         ${aberta ? `<button class="btn" data-act="inOpSalvar" data-id="${esc(o.id)}">Salvar etapas</button><button class="btn pri" data-act="inOpConcluir" data-id="${esc(o.id)}">Concluir produção</button>` : ''}
         ${aberta && pode('empresa') ? `<button class="btn bad" data-act="inOpCancelar" data-id="${esc(o.id)}">Cancelar ordem</button>` : ''}
-        ${o.situacao === 'concluida' && pode('empresa') ? `<button class="btn" data-act="inOpDesfazer" data-id="${esc(o.id)}">Desfazer conclusão</button>` : ''}
+        ${o.situacao === 'concluida' && !o.estoque_aplicado && pode('cadProduto') ? `<button class="btn pri" data-act="inOpLancar" data-id="${esc(o.id)}">Lançar no estoque agora</button>` : ''}
+        ${o.situacao === 'concluida' && o.estoque_aplicado && pode('empresa') ? `<button class="btn" data-act="inOpDesfazer" data-id="${esc(o.id)}">Desfazer conclusão</button>` : ''}
         <button class="btn" data-act="inOpImprimir" data-id="${esc(o.id)}">Imprimir ordem</button>
       </div>`);
   }
@@ -261,22 +264,31 @@
     if (SB && db){ const { error } = await SB.rpc('lancar_producao', { e:S.empId, op_id:o.id, desfazer:!!desfazer }); if (error) throw new Error(error.message); return; }
     const dir = desfazer ? -1 : 1, c = colOf('produtos'), P = local[c] || {}, qtd = num(o.qtd_produzida || o.qtd);
     (o.insumos || []).forEach(i => { if (P[i.pid]) P[i.pid].estoque = r2((num(P[i.pid].estoque) - dir * num(i.q)) * 1000) / 1000; });
-    const mao = (o.etapas || []).reduce((a, e) => a + num(e.valor), 0), ins = (o.insumos || []).reduce((a, i) => a + num(i.q) * custoProd(P[i.pid]), 0);
-    const cu = qtd ? r2((ins + mao * qtd) / qtd) : 0;
-    if (P[o.produto_id]){ const p = P[o.produto_id], est = num(p.estoque); if (!desfazer){ p.custo_medio = est > 0 ? r2((est * custoProd(p) + qtd * cu) / (est + qtd)) : cu; p.custo = cu; } p.estoque = est + dir * qtd; }
-    const x = (local[colOf('in_ops')] || {})[o.id]; if (x){ x.estoque_aplicado = !desfazer; if (!desfazer) x.custo_unit = cu; }
+    // como no banco: insumos pelo custo médio (o que de fato está no estoque); desfazer volta o custo do produto
+    const medio = p => num(p && (p.custo_medio || p.custo));
+    const mao = (o.etapas || []).reduce((a, e) => a + num(e.valor), 0), ins = (o.insumos || []).reduce((a, i) => a + num(i.q) * medio(P[i.pid]), 0);
+    const x = (local[colOf('in_ops')] || {})[o.id];
+    const cu = desfazer ? num(x && x.custo_unit) : qtd ? r2((ins + mao * qtd) / qtd) : 0;
+    if (P[o.produto_id]){ const p = P[o.produto_id], est = num(p.estoque), cm = medio(p), ant = (x && x.produto_antes) || {};
+      if (!desfazer){ const novo = est > 0 ? r2((est * cm + qtd * cu) / (est + qtd)) : cu; if (x) x.produto_antes = { custo:p.custo, custo_medio:p.custo_medio, medio_depois:novo }; p.custo_medio = novo; p.custo = cu; }
+      else { const resto = est - qtd; p.custo_medio = num(p.custo_medio) === num(ant.medio_depois) && ant.medio_depois !== undefined ? ant.custo_medio : resto > 0 && est * cm - qtd * cu > 0 ? r2((est * cm - qtd * cu) / resto) : ant.custo_medio ?? p.custo_medio; if (num(p.custo) === cu && ant.custo !== undefined) p.custo = ant.custo; }
+      p.estoque = est + dir * qtd; }
+    if (x){ x.estoque_aplicado = !desfazer; if (!desfazer) x.custo_unit = cu; }
     lsSave(); refreshFromLocal();
   }
   async function concluirOp(o, t){
-    const q = prompt(`Quantas peças ficaram prontas na OP nº ${o.numero}?`, fmtQ(o.qtd)); if (q === null) return;
-    const qtd = numIn(q); if (!(qtd > 0)) return toast('Informe a quantidade produzida.');
+    const q = prompt(`Quantas peças ficaram prontas na OP nº ${o.numero}?`, qtdTxt(o.qtd)); if (q === null) return;
+    const qtd = numQtd(q); if (!(qtd > 0)) return toast('Informe a quantidade produzida.');
     t.disabled = true;
     try {
       const etapas = $('[data-inet="0"]') ? etapasDaTela(o) : o.etapas;
       const prop = qtd / (num(o.qtd) || qtd); // produziu menos/mais que o planejado: os insumos acompanham
       const novo = { ...o, etapas:etapas.map(e => ({ ...e, feita_em:e.feita_em || hoje() })), qtd_produzida:qtd,
         insumos:(o.insumos || []).map(i => ({ ...i, q:r2(num(i.por) * qtd * 1000) / 1000 || r2(num(i.q) * prop * 1000) / 1000 })), situacao:'concluida', concluida_em:isoNow(), concluida_por:S.meuId || null };
-      await put('in_ops', novo); await lancarProducao(novo, false);
+      await put('in_ops', novo);
+      // o estoque não pôde ser lançado: a ordem volta a ficar aberta, para não parecer concluída sem as peças no estoque
+      try { await lancarProducao(novo, false); }
+      catch(e){ try { await put('in_ops', o); } catch(_){} throw new Error('A produção não entrou no estoque: ' + e.message + ' A ordem continua aberta; tente de novo.'); }
       const ped = o.pedido_id && pedidos().find(p => p.id === o.pedido_id);
       if (ped && ped.situacao !== 'entregue' && ped.situacao !== 'cancelado' && opsDoPedido(ped).every(x => x.id === o.id || x.situacao !== 'aberta')) await put('in_pedidos', { ...ped, situacao:'pronto' });
       closeModal(); toast(`${fmtQ(qtd)} peças entraram no estoque. Insumos baixados.`);
@@ -313,11 +325,11 @@
     const optIns = s => `<option value="">Escolha o insumo…</option>${P.filter(p => p.id !== f.produto_id).map(p => `<option value="${esc(p.id)}" ${p.id === s ? 'selected' : ''}>${esc(p.descricao)} (${esc(p.unidade || 'UN')})</option>`).join('')}`;
     openModal(`${mhead(f.id ? 'Ficha técnica' : 'Nova ficha técnica')}
       <label for="inFProd">Produto pronto</label><select id="inFProd" ${f.id ? 'disabled' : ''}><option value="">Escolha…</option>${P.filter(p => !usadas.has(p.id)).map(p => `<option value="${esc(p.id)}" ${p.id === f.produto_id ? 'selected' : ''}>${esc(p.descricao)}</option>`).join('')}</select>
-      <h4 style="margin:12px 0 4px">Insumos para fazer 1 peça</h4><p class="small" style="margin:0 0 6px">Na unidade do cadastro do insumo. Ex.: tecido em metro → 1,5 · fio em KG → 0,9 · embalagem → 1. O custo vem do <b>Preço de compra</b> do cadastro do produto (última nota de compra).</p>
-      <div class="in-itens">${f.insumos.map((i, k) => `<div class="in-item"><select data-infi="${k}" data-f="pid">${optIns(i.pid)}</select><input data-infi="${k}" data-f="q" inputmode="decimal" placeholder="Qtd por peça" value="${esc(i.q === '' ? '' : fmtQ(i.q))}"><span class="small in-u">${esc((prod(i.pid) || {}).unidade || '')}</span><span class="small in-c" id="inFc${k}">${linhaCustoIns(i)}</span><button class="btn sm" data-act="inFRemIns" data-k="${k}" aria-label="Remover">×</button></div>`).join('')}</div>
+      <h4 style="margin:12px 0 4px">Insumos para fazer 1 peça</h4><p class="small" style="margin:0 0 6px">Na unidade do cadastro do insumo. Ex.: tecido em metro → 1,5 · fio em KG → 0,9 · embalagem → 1. O custo vem do <b>Preço de compra</b> do cadastro do produto (última nota de compra). Ao concluir a produção, o custo que entra no estoque usa o custo médio dos insumos no estoque.</p>
+      <div class="in-itens">${f.insumos.map((i, k) => `<div class="in-item"><select data-infi="${k}" data-f="pid">${optIns(i.pid)}</select><input data-infi="${k}" data-f="q" data-qtd inputmode="decimal" placeholder="Qtd por peça" value="${esc(i.q === '' ? '' : qtdTxt(i.q))}"><span class="small in-u">${esc((prod(i.pid) || {}).unidade || '')}</span><span class="small in-c" id="inFc${k}">${linhaCustoIns(i)}</span><button class="btn sm" data-act="inFRemIns" data-k="${k}" aria-label="Remover">×</button></div>`).join('')}</div>
       <button class="btn sm" data-act="inFAddIns">+ Insumo</button>
       <h4 style="margin:14px 0 4px">Etapas da produção e mão de obra por peça</h4><p class="small" style="margin:0 0 6px">Valor pago por peça em cada etapa (deixe 0 se é feita pela própria equipe, sem pagar por peça).</p>
-      <div class="in-itens">${f.etapas.map((e, k) => `<div class="in-item"><input data-infe="${k}" data-f="nome" placeholder="Etapa" value="${esc(e.nome)}"><input data-infe="${k}" data-f="valor" inputmode="decimal" placeholder="R$ por peça" value="${esc(num(e.valor) ? String(e.valor).replace('.', ',') : '')}"><button class="btn sm" data-act="inFRemEt" data-k="${k}" aria-label="Remover">×</button></div>`).join('')}</div>
+      <div class="in-itens">${f.etapas.map((e, k) => `<div class="in-item"><input data-infe="${k}" data-f="nome" placeholder="Etapa" value="${esc(e.nome)}"><input data-infe="${k}" data-f="valor" data-rs inputmode="decimal" placeholder="R$ por peça" value="${esc(num(e.valor) ? fmtRS(e.valor) : '')}"><button class="btn sm" data-act="inFRemEt" data-k="${k}" aria-label="Remover">×</button></div>`).join('')}</div>
       <button class="btn sm" data-act="inFAddEt">+ Etapa</button>
       <div class="card" style="margin:12px 0 0;padding:10px 12px" id="inFCusto">${resumoFicha()}</div>
       <div id="errM"></div>
@@ -355,7 +367,7 @@
     const O = ops().filter(opAberta), mes = hoje().slice(0, 7), prodMes = ops().filter(o => o.situacao === 'concluida' && (o.concluida_em || '').slice(0, 7) === mes).reduce((a, o) => a + num(o.qtd_produzida || o.qtd), 0);
     const prontos = P.filter(p => p.situacao === 'pronto' && !notaDoPedido(p));
     return `<div class="card"><h3 style="margin-top:0">🏭 Produção</h3>
-      <div class="stats in-stats" style="margin:0">${stat(P.length, 'pedidos abertos', fmtQ(P.reduce((a, p) => a + pecasPed(p), 0)) + ' peças', 'data-tab="in_pedidos" style="cursor:pointer"')}${stat(fmtQ(O.reduce((a, o) => a + num(o.qtd), 0)), 'redes em produção', O.length + ' ordem(ns)', 'data-tab="in_producao" style="cursor:pointer"')}${stat(fmtQ(prodMes), 'produzidas no mês', 'redes prontas')}</div>
+      <div class="stats in-stats" style="margin:0">${stat(P.length, 'pedidos abertos', fmtQ(P.reduce((a, p) => a + pecasPed(p), 0)) + ' peças', 'data-tab="in_pedidos" style="cursor:pointer"')}${stat(fmtQ(O.reduce((a, o) => a + num(o.qtd), 0)), 'peças em produção', O.length + ' ordem(ns)', 'data-tab="in_producao" style="cursor:pointer"')}${stat(fmtQ(prodMes), 'produzidas no mês', 'peças prontas')}</div>
       ${atr.length ? `<div class="msg err" style="margin-top:10px">⚠ ${atr.length} pedido(s) atrasado(s): ${atr.slice(0, 4).map(p => `<a href="#" data-act="inPedVer" data-id="${esc(p.id)}">nº ${p.numero} (${esc(p.cliente_nome || '')})</a>`).join(', ')}</div>` : ''}
       ${sem7.length ? `<div class="msg warn" style="margin-top:8px">📦 Entregar nos próximos 7 dias: ${sem7.slice(0, 5).map(p => `<a href="#" data-act="inPedVer" data-id="${esc(p.id)}">nº ${p.numero} · ${esc(p.cliente_nome || '')} · ${dataBR(p.entrega)}</a>`).join(', ')}</div>` : ''}
       ${prontos.length && !semNota() ? `<div class="msg info" style="margin-top:8px">✅ ${prontos.length} pedido(s) pronto(s) para faturar: ${prontos.slice(0, 4).map(p => `<a href="#" data-act="inPedVer" data-id="${esc(p.id)}">nº ${p.numero}</a>`).join(', ')}</div>` : ''}
@@ -394,7 +406,7 @@
       case 'inOpF': S.inOpF = t.dataset.f; render(); return true;
       case 'inOpVer': verOp(id); return true;
       case 'inOpCriar': {
-        const p = prod(val('inOpProd')), q = numIn(val('inOpQtd'));
+        const p = prod(val('inOpProd')), q = numQtd(val('inOpQtd'));
         if (!p) return $('#errM').innerHTML = '<div class="msg err">Escolha o produto.</div>', true;
         if (!(q > 0)) return $('#errM').innerHTML = '<div class="msg err">Informe a quantidade.</div>', true;
         const o = novaOp(p, q, { prazo:val('inOpPrazo') }); o.numero = proximo(ops()); t.disabled = true;
@@ -405,6 +417,9 @@
       case 'inOpCancelar': { const o = ops().find(x => x.id === id); if (!o || !confirm(`Cancelar a OP nº ${o.numero}? Nada sai do estoque.`)) return true; await put('in_ops', { ...o, situacao:'cancelada', cancelada_em:isoNow() }); closeModal(); toast('Ordem cancelada.'); return true; }
       case 'inOpDesfazer': { const o = ops().find(x => x.id === id); if (!o || !confirm(`Desfazer a conclusão da OP nº ${o.numero}? As peças saem do estoque e os insumos voltam.`)) return true;
         try { await lancarProducao(o, true); const s = { ...o, situacao:'aberta', concluida_em:'', qtd_produzida:null }; await put('in_ops', s); toast('Conclusão desfeita.'); verOp(id, s); } catch(e){ toast(e.message); } return true; }
+      case 'inOpLancar': { const o = ops().find(x => x.id === id); if (!o) return true; t.disabled = true;
+        try { await lancarProducao(o, false); closeModal(); toast(`${fmtQ(o.qtd_produzida || o.qtd)} peças entraram no estoque.`); } catch(e){ t.disabled = false; $('#errM').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+        return true; }
       case 'inOpImprimir': { const o = ops().find(x => x.id === id); if (o) imprimirOp(o); return true; }
 
       case 'inFichaNova': formFicha(); return true;
@@ -431,9 +446,9 @@
   document.addEventListener('input', ev => {
     const t = ev.target; if (!meu()) return;
     if (t.id === 'inPedBusca'){ S.inPedBusca = t.value; render(); const c = $('#inPedBusca'); if (c){ c.focus(); c.setSelectionRange(c.value.length, c.value.length); } return; }
-    if (t.dataset.inpi !== undefined && S.inPed){ const i = S.inPed.itens[+t.dataset.inpi]; i[t.dataset.f] = t.dataset.f === 'pid' ? t.value : t.value === '' ? '' : numIn(t.value); const b = $('#inPTot'); if (b) b.innerHTML = resumoItens(); }
+    if (t.dataset.inpi !== undefined && S.inPed){ const i = S.inPed.itens[+t.dataset.inpi]; i[t.dataset.f] = t.dataset.f === 'pid' ? t.value : t.value === '' ? '' : t.dataset.f === 'q' ? numQtd(t.value) : rsNum(t.value); const b = $('#inPTot'); if (b) b.innerHTML = resumoItens(); }
     if (t.dataset.infi !== undefined && S.inFicha){ const i = S.inFicha.insumos[+t.dataset.infi]; i[t.dataset.f] = t.dataset.f === 'pid' ? t.value : t.value === '' ? '' : numQtd(t.value); const lc = $('#inFc' + t.dataset.infi); if (lc) lc.innerHTML = linhaCustoIns(i); const b = $('#inFCusto'); if (b) b.innerHTML = resumoFicha(); }
-    if (t.dataset.infe !== undefined && S.inFicha){ const e = S.inFicha.etapas[+t.dataset.infe]; e[t.dataset.f] = t.dataset.f === 'nome' ? t.value : t.value === '' ? '' : numIn(t.value); const b = $('#inFCusto'); if (b) b.innerHTML = resumoFicha(); }
+    if (t.dataset.infe !== undefined && S.inFicha){ const e = S.inFicha.etapas[+t.dataset.infe]; e[t.dataset.f] = t.dataset.f === 'nome' ? t.value : t.value === '' ? '' : rsNum(t.value); const b = $('#inFCusto'); if (b) b.innerHTML = resumoFicha(); }
     if (t.id === 'inOpQtd') prevNovaOp();
   });
   document.addEventListener('change', ev => {
@@ -492,7 +507,7 @@
     },
     // permissões: funcionário lança pedido e mexe na produção; fichas, prestadores, cancelar e desfazer só gerente/dono; faturar = emitir nota
     perm:{ inPedNovo:'cliente', inPedEditar:'cliente', inPedSalvar:'cliente', inPedSit:'cliente', inPedAddItem:'cliente', inPedRemItem:'cliente', inPedExcluir:'empresa', inPedFaturar:'emitir', inPedGerarOps:'cadProduto',
-      inOpNova:'cadProduto', inOpCriar:'cadProduto', inOpSalvar:'cadProduto', inOpConcluir:'cadProduto', inOpCancelar:'empresa', inOpDesfazer:'empresa',
+      inOpNova:'cadProduto', inOpCriar:'cadProduto', inOpSalvar:'cadProduto', inOpConcluir:'cadProduto', inOpLancar:'cadProduto', inOpCancelar:'empresa', inOpDesfazer:'empresa',
       inFichaNova:'empresa', inFichaEditar:'empresa', inFichaSalvar:'empresa', inFichaExcluir:'empresa', inFAddIns:'empresa', inFRemIns:'empresa', inFAddEt:'empresa', inFRemEt:'empresa',
       inPrestNovo:'empresa', inPrestEditar:'empresa', inPrestSalvar:'empresa', inPrestExcluir:'empresa' },
     acoes, inicioHtml, titulosFin, demoDados, soInsumo,
