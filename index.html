@@ -1018,7 +1018,9 @@ const ICON = {
 };
 const TABS = [['inicio','Início'],['venda','Cupom'],['nfe','NF-e'],['notas','Notas'],['caixa','Caixa'],['compras','Compras'],['produtos','Produtos'],['clientes','Clientes'],['financeiro','Financeiro'],['relatorios','Relatórios'],['empresa','Empresa']];
 const NAV_SEC = { venda:'Vendas', compras:'Gestão', empresa:'Configuração', admin:'NotaOne' };
-const navSec = () => { const m = modServ(); if (!m || !(m.abas || []).length) return NAV_SEC; const sec = { ...NAV_SEC }; sec[abas().find(([k]) => (m.abas || []).some(a => a[0] === k))?.[0]] = m.nome; return sec; };
+// aba de módulo com 4º item = seção própria no fim do menu (ex.: Captura NFS-e); as demais ficam na seção com o nome do módulo
+const navSec = () => { const m = modServ(); if (!m || !(m.abas || []).length) return NAV_SEC; const sec = { ...NAV_SEC }; sec[abas().find(([k]) => (m.abas || []).some(a => a[0] === k && !a[3]))?.[0]] = m.nome;
+  (m.abas || []).filter(a => a[3]).forEach(a => { sec[a[0]] = a[3]; }); return sec; };
 // empresa cadastrada com CPF: não emite nota fiscal (vende com comprovante não fiscal, modelo '99')
 const semNota = (e = emp()) => !!e && e.doc_tipo === 'cpf';
 // funcionário (operador): só vendas, caixa, produtos e clientes
@@ -1028,11 +1030,12 @@ function abas(){
   if (S.adminPlat && !emp()) return [['admin','Painel NotaOne'], ['minhasfin','Minhas finanças']];
   const sn = semNota(), op = S.papel === 'operador', m = modServ(), esc_ = (m && m.esconder) || [], ren = (m && m.renomear) || {};
   // abas do módulo de serviço entram logo depois do Início: [chave, rótulo, operador vê?]
-  const extra = m ? (m.abas || []).filter(([, , vOp]) => !op || vOp).map(([k, l]) => [k, l]) : [];
+  const extra = m ? (m.abas || []).filter(([, , vOp, s]) => (!op || vOp) && !s).map(([k, l]) => [k, l]) : [];
+  const fim = m ? (m.abas || []).filter(([, , vOp, s]) => (!op || vOp) && s).map(([k, l]) => [k, l]) : []; // abas com seção própria: depois de Empresa
   const base = TABS.filter(([k]) => !(sn && k === 'nfe') && !esc_.includes(k) && (!op || ABAS_OPERADOR.includes(k)) && !(op && k === 'nfe' && !pode('emitir')))
     .map(([k, l]) => [k, ren[k] || (sn && k === 'venda' ? 'Vender' : sn && k === 'notas' ? 'Vendas' : l)]);
   const i = base[0] && base[0][0] === 'inicio' ? 1 : 0; // funcionário não tem Início: as abas do módulo vêm primeiro
-  return [...base.slice(0, i), ...extra, ...base.slice(i), ...(S.adminPlat ? [['admin','Painel NotaOne'], ['minhasfin','Minhas finanças']] : [])]; // painel do administrador da plataforma
+  return [...base.slice(0, i), ...extra, ...base.slice(i), ...fim, ...(S.adminPlat ? [['admin','Painel NotaOne'], ['minhasfin','Minhas finanças']] : [])]; // painel do administrador da plataforma
 }
 const temAba = k => abas().some(([x]) => x === k);
 const nomeModelo = n => n.op === 'dev_venda' ? 'Devolução' : n.op === 'dev_compra' ? 'Dev. compra' : n.modelo === '99' ? 'Venda' : n.modelo === '65' ? 'Cupom' : 'NF-e';

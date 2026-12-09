@@ -634,42 +634,90 @@
   const tagPapel = r => { const p = PAPEL[r.papel] || [r.papel || 'recebida', '']; return `<span class="tag ${p[1]}">${esc(p[0])}</span>`; };
   const ultimaBusca = () => clientes().map(c => (c.notaas || {}).rec_sinc_em).filter(Boolean).sort().pop() || '';
   const errosBusca = () => ativos().filter(c => (c.notaas || {}).rec_erro);
+  /* Captura NFS-e (pedido do Lucas, 09/12/2026): separada por empresa; dentro dela, abas Notas tomadas e Notas prestadas,
+     com download de todos os XMLs (ZIP) e de todos os PDFs (DANFSe num arquivo só) */
+  const prestada = r => r.papel === 'prestador';
+  const mesCap = () => S.nsrMes === undefined ? mesAtual() : S.nsrMes;
+  const doMesCap = (L, m) => L.filter(r => !m || String(r.emissao || '').slice(0, 7) === m);
+  function selMesCap(L){
+    const m = mesCap(), meses = [...new Set([mesAtual(), ...L.map(r => String(r.emissao || '').slice(0, 7))].filter(Boolean))].sort().reverse();
+    return `<select id="nsrMes" style="flex:1;min-width:130px;max-width:200px"><option value="">Todos os meses</option>${meses.map(x => `<option value="${x}" ${m === x ? 'selected' : ''}>${mesNome(x)}</option>`).join('')}</select>`;
+  }
   function vRecebidas(){
     estilo();
-    const q = (S.nsrBusca || '').trim().toLowerCase(), qd = dig(q), m = S.nsrMes === undefined ? mesAtual() : S.nsrMes, fc = S.nsrCli || '', fp = S.nsrPapel || '';
-    const L = recebidas(), lim = S.nsrLim || 30;
-    const meses = [...new Set([mesAtual(), ...L.map(r => String(r.emissao || '').slice(0, 7))].filter(Boolean))].sort().reverse();
-    const doMes = L.filter(r => !m || String(r.emissao || '').slice(0, 7) === m);
-    const lista = (q ? L : doMes).filter(r => !fc || r.cliente_id === fc).filter(r => !fp || r.papel === fp)
-      .filter(r => !q || [r.numero, r.cliente_nome, (r.emitente || {}).nome, r.chave].some(x => String(x || '').toLowerCase().includes(q)) || (qd.length >= 4 && [(r.emitente || {}).doc, r.cliente_doc, r.chave].some(x => dig(x).includes(qd))));
-    const val = doMes.filter(r => !r.cancelada && (!fc || r.cliente_id === fc)), ult = ultimaBusca(), erros = errosBusca();
-    if (!S.demo && !S.nsrAuto && ativos().length && (!ult || Date.now() - Date.parse(ult) > 30 * 60e3)){ S.nsrAuto = true; setTimeout(() => buscarRec(null, true), 300); }
     if (!S.adminPlat) return '<p class="empty">Esta tela ainda está em teste.</p>';
-    return `<div class="msg info" style="margin-bottom:10px"><b>Em teste — só o administrador do NotaOne vê esta aba.</b> Os clientes ainda não têm acesso.</div>
-    <div class="row" style="align-items:center;flex-wrap:wrap"><h2 style="flex:1">NFS-e recebidas</h2>
-      <button class="btn${doMes.length ? '' : ' pri'}" data-act="nsrBuscar" style="flex:0 0 auto">↻ Buscar notas agora</button>
-      ${doMes.length ? `<button class="btn pri" data-act="nsrZip" data-id="${esc(fc || 'todas')}" style="flex:0 0 auto" title="Baixa num arquivo ZIP os XMLs das notas do mês">⤓ XMLs do mês (ZIP)</button>` : ''}</div>
-    <p class="small" style="margin:-2px 0 10px">Notas de serviço em que as empresas clientes aparecem — principalmente os <b>serviços contratados</b> (tomados) — buscadas no Ambiente Nacional da NFS-e com o certificado do escritório (procuração) ou o da própria empresa. ${ult ? 'Última busca: ' + dataBR(ult.slice(0, 10)) + ' às ' + ult.slice(11, 16) + '.' : 'Ainda não buscamos.'} A busca é feita ao abrir esta aba (se a última tiver mais de 30 min) ou no botão.</p>
-    ${erros.length ? `<div class="msg warn"><b>Não deu para buscar em ${erros.length} empresa(s):</b>${erros.slice(0, 4).map(c => `<br>· ${esc(nomeCli(c))}: ${esc(c.notaas.rec_erro)}`).join('')}</div>` : ''}
-    <div class="dsh-kpis">${dKpi('Notas no mês', val.length, m ? mesNome(m) : 'todos os meses', '#257de0')}${dKpi('Valor dos serviços', brl(val.reduce((a, r) => a + num(r.valor), 0)), 'sem as canceladas', '#13804a')}${dKpi('Tomadas', val.filter(r => r.papel === 'tomador').length, 'serviços contratados', '#6a4ce2')}${dKpi('Canceladas', doMes.filter(r => r.cancelada).length, 'no mês', '#c2362f')}</div>
-    <div class="card"><div class="row" style="margin:0;flex-wrap:wrap"><input id="nsrBusca" placeholder="Buscar por nº, prestador, CNPJ ou chave…" value="${esc(S.nsrBusca || '')}" autocomplete="off" style="flex:3;min-width:200px">
-      <select id="nsrMes" style="flex:1;min-width:120px"><option value="">Todos os meses</option>${meses.map(x => `<option value="${x}" ${m === x ? 'selected' : ''}>${mesNome(x)}</option>`).join('')}</select>
-      <select id="nsrCli" style="flex:1;min-width:150px"><option value="">Todas as empresas</option>${clientes().map(c => `<option value="${esc(c.id)}" ${fc === c.id ? 'selected' : ''}>${esc(nomeCli(c))}</option>`).join('')}</select></div>
-      <div class="seg" style="margin-top:8px;flex-wrap:wrap">${[['', 'Todas'], ['tomador', 'Tomadas'], ['prestador', 'Emitidas pela empresa'], ['intermediario', 'Intermediário']].map(([k, l]) => `<button data-act="nsrPapel" data-s="${k}" class="${fp === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-      ${q ? '<p class="small" style="margin:6px 0 0">Buscando em todos os meses.</p>' : ''}</div>
+    const ult = ultimaBusca();
+    if (!S.demo && !S.nsrAuto && ativos().length && (!ult || Date.now() - Date.parse(ult) > 30 * 60e3)){ S.nsrAuto = true; setTimeout(() => buscarRec(null, true), 300); }
+    const c = S.nscEmp && cliDe(S.nscEmp);
+    return `<div class="msg info" style="margin-bottom:10px"><b>Em teste — só o administrador do NotaOne vê esta aba.</b> Os clientes ainda não têm acesso.</div>` + (c ? vCapEmpresa(c) : vCapLista());
+  }
+  function vCapLista(){
+    const m = mesCap(), L = recebidas(), q = (S.nscBusca || '').trim().toLowerCase(), qd = dig(q), ult = ultimaBusca();
+    const emps = ativos().filter(c => !q || nomeCli(c).toLowerCase().includes(q) || (c.razao || '').toLowerCase().includes(q) || (qd && dig(c.doc).includes(qd)));
+    const doMes = doMesCap(L, m);
+    return `<div class="row" style="align-items:center;flex-wrap:wrap"><h2 style="flex:1">Captura NFS-e</h2>
+      <button class="btn pri" data-act="nsrBuscar" data-id="todas" style="flex:0 0 auto">↻ Buscar notas de todas as empresas</button></div>
+    <p class="small" style="margin:-2px 0 10px">Notas de serviço de cada empresa cliente buscadas no Ambiente Nacional da NFS-e com o certificado do escritório (procuração) ou o da própria empresa. Toque numa empresa para ver as <b>notas tomadas</b> e as <b>prestadas</b> e baixar XML e PDF. ${ult ? 'Última busca: ' + dataBR(ult.slice(0, 10)) + ' às ' + ult.slice(11, 16) + '.' : 'Ainda não buscamos.'}</p>
+    <div class="dsh-kpis">${dKpi('Empresas', ativos().length, 'com captura', '#0A1630')}${dKpi('Notas tomadas', doMes.filter(r => !prestada(r)).length, m ? mesNome(m) : 'todos os meses', '#6a4ce2')}${dKpi('Notas prestadas', doMes.filter(prestada).length, m ? mesNome(m) : 'todos os meses', '#257de0')}${dKpi('Valor capturado', brl(doMes.filter(r => !r.cancelada).reduce((a, r) => a + num(r.valor), 0)), 'sem as canceladas', '#13804a')}</div>
+    <div class="card"><div class="row" style="margin:0;flex-wrap:wrap"><input id="nscBusca" placeholder="Buscar empresa por nome ou CNPJ…" value="${esc(S.nscBusca || '')}" autocomplete="off" style="flex:3;min-width:200px">${selMesCap(L)}</div></div>
+    <div class="card">${emps.length ? `<div class="fin-lista">${emps.map(c => { const x = doMes.filter(r => r.cliente_id === c.id), t = x.filter(r => !prestada(r)), p = x.filter(prestada), n = c.notaas || {};
+      return `<div class="fin-l nt-l ${n.rec_erro ? 'vencido' : ''}" data-act="nsrEmp" data-id="${esc(c.id)}">
+        <div class="fin-d"><b>${esc(nomeCli(c))}</b><span>${fmtDoc(c.doc)} · ${n.rec_sinc_em ? 'buscado em ' + dataBR(n.rec_sinc_em.slice(0, 10)) + ' ' + n.rec_sinc_em.slice(11, 16) : 'ainda não buscado'}${n.rec_erro ? ' · <b style="color:#c2362f">' + esc(String(n.rec_erro).slice(0, 80)) + '</b>' : ''}</span></div>
+        <div class="fin-r" style="gap:6px;flex-wrap:wrap;justify-content:flex-end"><span class="tag g">${t.length} tomada${t.length === 1 ? '' : 's'}</span><span class="tag">${p.length} prestada${p.length === 1 ? '' : 's'}</span><b style="white-space:nowrap">${brl(x.filter(r => !r.cancelada).reduce((a, r) => a + num(r.valor), 0))}</b> ›</div></div>`; }).join('')}</div>`
+      : `<p class="empty">${ativos().length ? 'Nenhuma empresa nesta busca.' : 'Cadastre os prestadores de serviços (as empresas clientes) para capturar as notas deles.'}</p>`}</div>`;
+  }
+  function vCapEmpresa(c){
+    const ab = S.nscAba === 'prestadas' ? 'prestadas' : 'tomadas', m = mesCap(), q = (S.nsrBusca || '').trim().toLowerCase(), qd = dig(q), n = c.notaas || {};
+    const doCli = recebidas().filter(r => r.cliente_id === c.id), doMes = doMesCap(doCli, m);
+    const tom = doMes.filter(r => !prestada(r)), pre = doMes.filter(prestada), daAba = ab === 'prestadas' ? prestada : r => !prestada(r);
+    const lista = (q ? doCli : doMes).filter(daAba).filter(r => !q || [r.numero, (r.emitente || {}).nome, r.chave].some(x => String(x || '').toLowerCase().includes(q)) || (qd.length >= 4 && [(r.emitente || {}).doc, r.chave].some(x => dig(x).includes(qd))));
+    const val = (q ? lista : (ab === 'prestadas' ? pre : tom)).filter(r => !r.cancelada), lim = S.nsrLim || 30;
+    return `<div class="actions" style="justify-content:flex-start;margin:0 0 6px"><button class="btn sm" data-act="nsrVoltar" style="flex:0 0 auto">← Todas as empresas</button></div>
+    <div class="row" style="align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:200px"><h2 style="margin:0">${esc(nomeCli(c))}</h2><p class="small" style="margin:2px 0 0">${fmtDoc(c.doc)} · ${n.rec_sinc_em ? 'última busca em ' + dataBR(n.rec_sinc_em.slice(0, 10)) + ' às ' + n.rec_sinc_em.slice(11, 16) : 'ainda não buscado'}</p></div>
+      <button class="btn" data-act="nsrBuscar" data-id="${esc(c.id)}" style="flex:0 0 auto">↻ Buscar notas desta empresa</button></div>
+    ${n.rec_erro ? `<div class="msg warn" style="margin-top:10px">Não deu para buscar: ${esc(n.rec_erro)}</div>` : ''}
+    <div class="seg" style="margin:12px 0 10px"><button data-act="nsrAba" data-s="tomadas" class="${ab === 'tomadas' ? 'on' : ''}">Notas tomadas (${tom.length})</button><button data-act="nsrAba" data-s="prestadas" class="${ab === 'prestadas' ? 'on' : ''}">Notas prestadas (${pre.length})</button></div>
+    <p class="small" style="margin:-4px 0 10px">${ab === 'tomadas' ? 'Serviços que a empresa <b>contratou</b> (ela é a tomadora).' : 'Serviços que a empresa <b>prestou</b> (notas que ela emitiu, inclusive fora do NotaOne, quando o Ambiente Nacional as devolve).'}</p>
+    <div class="dsh-kpis">${dKpi('Notas', val.length, m && !q ? mesNome(m) : 'no filtro', ab === 'tomadas' ? '#6a4ce2' : '#257de0')}${dKpi('Valor', brl(val.reduce((a, r) => a + num(r.valor), 0)), 'sem as canceladas', '#13804a')}${dKpi('Canceladas', lista.filter(r => r.cancelada).length, 'no filtro', '#c2362f')}</div>
+    <div class="card"><div class="row" style="margin:0;flex-wrap:wrap"><input id="nsrBusca" placeholder="Buscar por nº, ${ab === 'tomadas' ? 'prestador' : 'nota'}, CNPJ ou chave…" value="${esc(S.nsrBusca || '')}" autocomplete="off" style="flex:3;min-width:200px">${selMesCap(doCli)}</div>
+      ${q ? '<p class="small" style="margin:6px 0 0">Buscando em todos os meses.</p>' : ''}
+      <div class="actions ns-acoes" style="justify-content:flex-start;flex-wrap:wrap;margin-top:10px">
+        <button class="btn pri" data-act="nsrZip" data-id="${esc(c.id)}" ${lista.length ? '' : 'disabled'}>⤓ Baixar todos os XMLs (ZIP)</button>
+        <button class="btn" data-act="nsrPdfs" data-id="${esc(c.id)}" ${lista.length ? '' : 'disabled'}>⤓ Baixar todos os PDFs</button></div>
+      ${!m && !q ? '<p class="small" style="margin:4px 0 0">Para baixar tudo, escolha um mês.</p>' : ''}</div>
     <div class="card">${lista.length ? `<div class="fin-lista">${lista.slice(0, lim).map(r => `
       <div class="fin-l nt-l ${r.cancelada ? 'vencido' : ''}" data-act="nsrVer" data-id="${esc(r.id)}">
-        <div class="fin-v">${String(r.emissao || '').slice(8, 10)}/${String(r.emissao || '').slice(5, 7)}<small>${String(r.emissao || '').slice(11, 16)}</small></div>
-        <div class="fin-d"><b>${r.numero ? 'NFS-e nº ' + esc(r.numero) + ' · ' : ''}${esc((r.emitente || {}).nome || fmtDoc((r.emitente || {}).doc || ''))}</b><span>${r.papel === 'prestador' ? 'emitida por' : 'para'} ${esc(r.cliente_nome)} · ${fmtDoc((r.emitente || {}).doc || '')}</span></div>
-        <div class="fin-r"><b style="white-space:nowrap">${brl(r.valor)}</b> ${r.cancelada ? '<span class="tag b">Cancelada</span>' : tagPapel(r)}</div></div>`).join('')}</div>
+        <div class="fin-v">${String(r.emissao || '').slice(8, 10)}/${String(r.emissao || '').slice(5, 7)}<small>${String(r.emissao || '').slice(0, 4)}</small></div>
+        <div class="fin-d"><b>${r.numero ? 'NFS-e nº ' + esc(r.numero) : 'NFS-e'}${ab === 'tomadas' ? ' · ' + esc((r.emitente || {}).nome || fmtDoc((r.emitente || {}).doc || '')) : ''}</b><span>${ab === 'tomadas' ? 'prestador ' + fmtDoc((r.emitente || {}).doc || '') : 'emitida por ' + esc(nomeCli(c))}${r.cancelada ? ' · <b style="color:#c2362f">cancelada</b>' : ''}</span></div>
+        <div class="fin-r" style="gap:6px"><b style="white-space:nowrap">${brl(r.valor)}</b><button class="btn sm" data-act="nsrXml" data-id="${esc(r.id)}" title="Baixar o XML">XML</button><button class="btn sm" data-act="nsrDanfse" data-id="${esc(r.id)}" title="Ver o DANFSe (PDF)">PDF</button></div></div>`).join('')}</div>
       ${lista.length > lim ? `<div class="actions"><button class="btn" data-act="nsrMais">Mostrar mais (${lista.length - lim})</button></div>` : ''}`
-      : `<p class="empty">${L.length ? 'Nenhuma nota neste filtro.' : ativos().length ? 'Nenhuma NFS-e recebida encontrada ainda. Toque em <b>↻ Buscar notas agora</b>.' : 'Cadastre os prestadores de serviços (as empresas clientes) para buscar as notas deles.'}</p>`}</div>`;
+      : `<p class="empty">${doCli.length ? 'Nenhuma nota neste filtro.' : 'Nenhuma nota capturada ainda para esta empresa. Toque em <b>↻ Buscar notas desta empresa</b>.'}</p>`}</div>`;
   }
-  async function buscarRec(t, quieto){
+  // todos os DANFSe do filtro num documento só (um por página) → Imprimir / salvar PDF
+  async function pdfsRec(id, t){
+    const c = cliDe(id); if (!c) return;
+    const ab = S.nscAba === 'prestadas' ? 'prestador' : 'tomador', m = mesCap();
+    const L = doMesCap(recebidas().filter(r => r.cliente_id === id), m).filter(r => (ab === 'prestador') === prestada(r));
+    if (!L.length) return toast('Nenhuma nota neste filtro.');
+    if (L.length > 60) return toast(`São ${L.length} notas. Escolha um mês para gerar os PDFs (até 60 por vez).`);
+    const w = window.open('', '_blank'); if (w) w.document.write('<p style="font-family:sans-serif;padding:20px">Montando os PDFs…</p>');
+    const txt = t.textContent; t.disabled = true; t.textContent = 'Montando…';
+    try {
+      let notas, falhas = [];
+      if (S.demo) notas = L.map(r => ({ id:r.id, xml:xmlDemo(r) }));
+      else ({ notas, falhas } = await nfse('recebidas_xmls', { cliente_id:id, mes:m, papel:ab }));
+      const pags = notas.map(x => { const r = recebidas().find(y => y.id === x.id); S.nsrXml = S.nsrXml || {}; S.nsrXml[x.id] = x.xml; return danfsePagina(lerNfseXml(x.xml), r); });
+      const html = danfseDoc(pags, `NFS-e ${ab === 'prestador' ? 'prestadas' : 'tomadas'} - ${nomeCli(c)}${m ? ' - ' + mesNome(m) : ''}`);
+      if (w){ w.document.open(); w.document.write(html); w.document.close(); } else toast('Libere as janelas (pop-ups) do navegador para ver os PDFs.');
+      toast(`${pags.length} DANFSe prontos. Use "Imprimir / salvar PDF".` + ((falhas || []).length ? ` ${falhas.length} não vieram agora.` : ''));
+    } catch(err){ if (w) w.close(); toast(err.message); }
+    t.disabled = false; t.textContent = txt;
+  }
+  async function buscarRec(t, quieto, cliId){
     if (S.demo){ if (!quieto) toast('Modo de teste: as notas recebidas são de exemplo.'); return; }
     const txt = t && t.textContent; if (t){ t.disabled = true; t.textContent = 'Buscando…'; }
     try {
-      const r = await nfse('recebidas_buscar', { cliente_id:S.nsrCli || 'todas' });
+      const r = await nfse('recebidas_buscar', { cliente_id:cliId || 'todas' });
       if (!quieto || r.novas) toast(r.novas ? `${r.novas} nota(s) nova(s) encontrada(s).` : 'Busca feita: nenhuma nota nova.');
       const f = (r.resultado || []).filter(x => x.erro); if (f.length && !quieto) toast(`Em ${f.length} empresa(s) não deu para buscar — veja o aviso na tela.`);
     } catch(err){ if (!quieto) toast(err.message); }
@@ -717,13 +765,13 @@
     t.disabled = false;
   }
   async function zipRec(id, t){
-    const m = S.nsrMes === undefined ? mesAtual() : S.nsrMes;
+    const m = mesCap();
     if (!m) return toast('Escolha um mês para baixar os XMLs.');
     if (S.demo) return toast('No modo de teste as notas são de exemplo e não têm XML de verdade.');
     const txt = t.textContent; t.disabled = true; t.textContent = 'Juntando…';
     toast('Juntando os XMLs de ' + mesNome(m) + '… pode levar alguns segundos.');
     try {
-      const r = await nfse('recebidas_zip', { cliente_id:id, mes:m });
+      const r = await nfse('recebidas_zip', { cliente_id:id, mes:m, papel:S.nscAba === 'prestadas' ? 'prestador' : 'tomador' });
       const bin = atob(r.arquivo), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
       if (await salvarArquivo(r.nome, new Blob([u8], { type:'application/zip' }))) toast(`${r.total} XML(s) baixados.` + (r.falhas ? ` ${r.falhas} não vieram agora (veja o LEIA-ME no ZIP).` : ''));
     } catch(err){ toast(err.message); }
@@ -749,7 +797,8 @@
       vPis:num(t(vd, 'vPis')), vCofins:num(t(vd, 'vCofins')), vBC:num(t(inf, 'vBC')), vIss:num(t(inf, 'vISSQN')), vRet:num(t(inf, 'vTotalRet')), vLiq:num(t(inf, 'vLiq')) };
   }
   // DANFSe (documento auxiliar) montado a partir do XML — pronto para imprimir ou salvar em PDF
-  function danfseHtml(x, r){
+  // conteúdo de um DANFSe (uma página)
+  function danfsePagina(x, r){
     const dt = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) + (s.length > 10 ? ' ' + s.slice(11, 16) : '') : '';
     const cmp = s => s ? s.slice(5, 7) + '/' + s.slice(0, 4) : '';
     const doc = d => d ? fmtDoc(d) : '';
@@ -757,17 +806,7 @@
     const blocoPessoa = (tit, p) => p ? `<div class="sec">${tit}</div><div class="g g4">${c('CNPJ / CPF', esc(doc(p.doc)))}${c('Inscrição municipal', esc(p.im))}${c('Telefone', esc(p.fone))}${c('E-mail', esc(p.email))}</div>
       <div class="g g2">${c('Nome / Razão social', esc(p.nome), 'w')}${c('Endereço', esc([p.end, p.cep ? 'CEP ' + p.cep : '', p.uf].filter(Boolean).join(' · ')))}</div>` : `<div class="sec">${tit}</div><div class="g"><div class="c"><b>Não identificado na NFS-e</b></div></div>`;
     const ret = x.tpRet === '2' || x.tpRet === '3';
-    return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>DANFSe ${esc(x.numero || '')}</title><style>
-      @page{size:A4;margin:10mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:0;padding:14px;font-size:11px}
-      .top{display:flex;gap:10px;align-items:stretch;border:1px solid #333}.top .t{flex:1;padding:8px 10px}.top h1{font-size:15px;margin:0 0 2px}.top .n{border-left:1px solid #333;padding:8px 12px;min-width:200px}
-      .sec{background:#eef1f5;border:1px solid #333;border-top:0;font-weight:700;font-size:10px;padding:3px 8px;text-transform:uppercase;letter-spacing:.3px}
-      .g{display:grid;border:1px solid #333;border-top:0}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
-      .c{padding:4px 8px;border-right:1px solid #ccc;min-height:30px}.c:last-child{border-right:0}.c small{display:block;font-size:8.5px;color:#444;text-transform:uppercase}.c b{font-size:11px;font-weight:600;word-break:break-word}
-      .desc{border:1px solid #333;border-top:0;padding:8px;white-space:pre-wrap;min-height:60px}.tot b{font-size:13px}.aviso{border:1px solid #333;border-top:0;padding:6px 8px;font-size:9.5px;color:#333}
-      .homolog{color:#b00;font-weight:700;text-align:center;font-size:13px;margin:6px 0}.bar{margin:0 0 10px;display:flex;gap:8px}.bar button{padding:8px 14px;font-size:13px;cursor:pointer}
-      @media print{.bar{display:none}body{padding:0}}</style></head><body>
-      <div class="bar"><button onclick="print()">Imprimir / salvar PDF</button><button onclick="close()">Fechar</button></div>
-      ${x.amb === '2' ? '<div class="homolog">NFS-e EMITIDA EM AMBIENTE DE HOMOLOGAÇÃO — SEM VALOR FISCAL</div>' : ''}
+    return `      ${x.amb === '2' ? '<div class="homolog">NFS-e EMITIDA EM AMBIENTE DE HOMOLOGAÇÃO — SEM VALOR FISCAL</div>' : ''}
       ${r && r.cancelada ? '<div class="homolog">NFS-e CANCELADA</div>' : ''}
       <div class="top"><div class="t"><h1>DANFSe — Documento Auxiliar da NFS-e</h1><div>Nota Fiscal de Serviço Eletrônica — Padrão Nacional</div><div style="margin-top:4px">Chave de acesso: <b style="word-break:break-all">${esc(x.chave)}</b></div></div>
         <div class="n"><div>Número da NFS-e: <b style="font-size:14px">${esc(x.numero)}</b></div><div>Competência: <b>${cmp(x.compet)}</b></div><div>Emissão: <b>${dt(x.dhEmi || x.dhProc)}</b></div>${x.serie || x.nDps ? `<div>DPS: <b>${esc(x.serie)}/${esc(x.nDps)}</b></div>` : ''}</div></div>
@@ -781,8 +820,24 @@
       <div class="g g2 tot">${c('Valor líquido da NFS-e', brl(x.vLiq || x.vServ), 'w')}${c('Autorizada em', dt(x.dhProc))}</div>
       ${x.info ? `<div class="sec">Informações complementares</div><div class="desc" style="min-height:0">${esc(x.info)}</div>` : ''}
       <div class="aviso">Documento auxiliar montado pelo NotaOne a partir do XML oficial da NFS-e. Confira a autenticidade em www.nfse.gov.br (Consulta Pública) com a chave de acesso.</div>
+`;
+  }
+  // documento com um ou vários DANFSe (um por página) — pronto para imprimir ou salvar em PDF
+  function danfseDoc(paginas, titulo){
+    return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>
+      @page{size:A4;margin:10mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:0;padding:14px;font-size:11px}
+      .top{display:flex;gap:10px;align-items:stretch;border:1px solid #333}.top .t{flex:1;padding:8px 10px}.top h1{font-size:15px;margin:0 0 2px}.top .n{border-left:1px solid #333;padding:8px 12px;min-width:200px}
+      .sec{background:#eef1f5;border:1px solid #333;border-top:0;font-weight:700;font-size:10px;padding:3px 8px;text-transform:uppercase;letter-spacing:.3px}
+      .g{display:grid;border:1px solid #333;border-top:0}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+      .c{padding:4px 8px;border-right:1px solid #ccc;min-height:30px}.c:last-child{border-right:0}.c small{display:block;font-size:8.5px;color:#444;text-transform:uppercase}.c b{font-size:11px;font-weight:600;word-break:break-word}
+      .desc{border:1px solid #333;border-top:0;padding:8px;white-space:pre-wrap;min-height:60px}.tot b{font-size:13px}.aviso{border:1px solid #333;border-top:0;padding:6px 8px;font-size:9.5px;color:#333}
+      .homolog{color:#b00;font-weight:700;text-align:center;font-size:13px;margin:6px 0}.bar{margin:0 0 10px;display:flex;gap:8px}.bar button{padding:8px 14px;font-size:13px;cursor:pointer}
+      @media print{.bar{display:none}body{padding:0}.pb{page-break-after:always;break-after:page}}.pb{height:24px}</style></head><body>
+      <div class="bar"><button onclick="print()">Imprimir / salvar PDF</button><button onclick="close()">Fechar</button></div>
+      ${paginas.join('<div class="pb"></div>')}
       </body></html>`;
   }
+  const danfseHtml = (x, r) => danfseDoc([danfsePagina(x, r)], 'DANFSe ' + (x.numero || ''));
   // modo de teste: um XML de exemplo com os dados da nota
   function xmlDemo(r){
     const em = r.emitente || {}, cli = cliDe(r.cliente_id) || {}, d = String(r.emissao || isoNow()).slice(0, 19);
@@ -868,6 +923,9 @@
     [[-8,0,'44555666000154','LIMPA TUDO SERVIÇOS LTDA',1200],[-5,1,'55666777000145','TI SOLUÇÕES EM SISTEMAS LTDA',3450],[-2,0,'66777888000136','CONTROLE DE PRAGAS RIO ME',380],[-1,2,'77888999000127','ESCRITÓRIO JURÍDICO SOUZA',2500]].forEach(([d, ci, doc, nome, valor], i) => {
       const c = C[ci], ch = '3304557' + '2' + doc + '000000000' + String(500 + i).padStart(13, '0') + '1' + '0';
       add('ns_recebidas', { id:c[0] + '_' + ch, cliente_id:c[0], cliente_nome:c[2], cliente_doc:c[0], chave:ch, papel:'tomador', emitente:{ doc, nome }, numero:String(500 + i), emissao:dh(d, '10:15'), valor, valor_liquido:valor, cancelada:false, eventos:[], chegou_em:dh(d, '11:00') }); });
+    // notas prestadas capturadas (emitidas pela própria empresa cliente)
+    [[-6,0,980],[-3,0,450],[-2,1,2300]].forEach(([d, ci, valor], i) => { const c = C[ci], ch = '3304557' + '2' + c[0] + '000000000' + String(800 + i).padStart(13, '0') + '1' + '0';
+      add('ns_recebidas', { id:c[0] + '_' + ch, cliente_id:c[0], cliente_nome:c[2], cliente_doc:c[0], chave:ch, papel:'prestador', emitente:{ doc:c[0], nome:c[1] }, numero:String(800 + i), emissao:dh(d, '14:30'), valor, valor_liquido:valor, cancelada:false, eventos:[], chegou_em:dh(d, '15:00') }); });
     N.forEach(([d, ci, ti, valor, status], i) => { const c = C[ci], t = T[ti], al = Number(c[5]);
       add('ns_notas', { id:'dn' + i, cliente_id:c[0], cliente_nome:c[2], cliente_doc:c[0], ambiente:'homologacao', tomador:{ doc:t[0], nome:t[1], email:t[2], telefone:t[3] }, servico:{ descricao:c[6], codigo:c[4] },
         valor, desconto:0, aliquota:al, iss:r2(valor * al / 100), iss_retido:ti === 1, competencia:dh(d).slice(0, 7), criada_em:dh(d, (9 + i) + ':20'), status, ...(status === 'autorizada' ? { numero:String(i + 1), chave:'33045572' + '1' + c[0] + '0000000000000' + String(i + 1).padStart(13, '0') + '00' } : { erro:{ mensagem:'E0310 — Código de tributação nacional não permitido para o município do prestador.', detalhes:[] } }) }); });
@@ -929,6 +987,7 @@
     document.addEventListener('input', ev => {
       const t = ev.target; if (!meu()) return;
       if (t.id === 'nsBusca'){ S.nsBusca = t.value; S.nsLim = 30; render(); const c = $('#nsBusca'); if (c){ c.focus(); c.setSelectionRange(c.value.length, c.value.length); } }
+      else if (t.id === 'nscBusca'){ S.nscBusca = t.value; render(); const c = $('#nscBusca'); if (c){ c.focus(); c.setSelectionRange(c.value.length, c.value.length); } }
       else if (t.id === 'nsrBusca'){ S.nsrBusca = t.value; S.nsrLim = 30; render(); const c = $('#nsrBusca'); if (c){ c.focus(); c.setSelectionRange(c.value.length, c.value.length); } }
       else if (t.id === 'nsTomBusca'){ S.nsTomBusca = t.value; render(); const c = $('#nsTomBusca'); if (c){ c.focus(); c.setSelectionRange(c.value.length, c.value.length); } }
       else if (t.id === 'nsfCliBusca'){ S.nsCliSel = 0; mostrarCliLista(t); }
@@ -1010,10 +1069,14 @@
       case 'nsTomExcluir': if (confirm('Excluir este tomador da lista? As notas já emitidas não mudam.') && await safe(() => del('ns_tomadores', id), 'Tomador excluído.')) closeModal(); return true;
       case 'nsRelPlanilha': relPlanilha(); return true;
       case 'nsXmlZip': await baixarXmlZip(id, t); return true;
-      case 'nsrBuscar': case 'nsrVer': case 'nsrXml': case 'nsrDanfse': case 'nsrZip': if (!S.adminPlat){ toast('Só o administrador do NotaOne.'); return true; } break;
+      case 'nsrBuscar': case 'nsrVer': case 'nsrXml': case 'nsrDanfse': case 'nsrZip': case 'nsrPdfs': case 'nsrEmp': if (!S.adminPlat){ toast('Só o administrador do NotaOne.'); return true; } break;
     }
     switch (a){
-      case 'nsrBuscar': await buscarRec(t); return true;
+      case 'nsrBuscar': await buscarRec(t, false, id); return true;
+      case 'nsrEmp': S.nscEmp = id; S.nscAba = 'tomadas'; S.nsrBusca = ''; S.nsrLim = 30; render(); scrollTo(0, 0); return true;
+      case 'nsrVoltar': S.nscEmp = null; S.nsrBusca = ''; render(); return true;
+      case 'nsrAba': S.nscAba = t.dataset.s; S.nsrLim = 30; render(); return true;
+      case 'nsrPdfs': await pdfsRec(id, t); return true;
       case 'nsrVer': verRecebida(id); return true;
       case 'nsrXml': await baixarXmlRec(id, t); return true;
       case 'nsrDanfse': await abrirDanfse(id, t); return true;
@@ -1029,7 +1092,8 @@
     cols:['ns_empresas', 'ns_notas', 'ns_tomadores', 'ns_recebidas'],
     // [chave, rótulo, funcionário vê?]
     // NFS-e recebidas: por enquanto só o administrador do NotaOne vê (modo suporte ou modo de teste do Painel; pedido do Lucas, 09/12/2026)
-    get abas(){ return [['ns_notas', 'Notas emitidas', true], ...(S.adminPlat ? [['ns_recebidas', 'NFS-e recebidas', false]] : []), ['ns_empresas', 'Prestadores de serviços', true], ['ns_tomadores', 'Tomadores de serviços', true]]; },
+    // Captura NFS-e: seção própria no fim do menu (4º item), pedido do Lucas, 09/12/2026
+    get abas(){ return [['ns_notas', 'Notas emitidas', true], ['ns_empresas', 'Prestadores de serviços', true], ['ns_tomadores', 'Tomadores de serviços', true], ...(S.adminPlat ? [['ns_recebidas', 'Captura NFS-e', false, 'Captura']] : [])]; },
     // escritório que só emite NFS-e: fica Início, Notas emitidas, Prestadores de serviços, Tomadores de serviços, Relatórios e Empresa
     esconder:['nfe', 'clientes', 'venda', 'notas', 'compras', 'produtos', 'caixa', 'financeiro'], // sem Financeiro (pedido do Lucas, 03/12/2026)
     views:{ ns_notas:vNotas, ns_recebidas:vRecebidas, ns_empresas:vEmpresas, ns_tomadores:vTomadores, relatorios:vRelNfse },
@@ -1039,6 +1103,6 @@
       nsEmpNova:'empresa', nsEmpEditar:'empresa', nsEmpSalvar:'empresa', nsEmpAtivar:'empresa', nsCertEsc:'empresa', nsCertProprio:'empresa', nsCertEnviar:'empresa', nsAmbiente:'empresa',
       nsTomNovo:'cliente', nsTomEditar:'cliente', nsTomSalvar:'cliente', nsTomExcluir:'empresa', nsRelPlanilha:'relatorio', nsXmlZip:'relatorio' },
     acoes, inicioHtml, empresaHtml, demoDados,
-    _teste:{ certTxt, msgNota, rs, SIT, filtrar, fmtNbs, itemDe, opcoes, lerNfseXml, danfseHtml, xmlDemo, usarTabelas:t => { TAB = t; } } // usado pelos testes automáticos
+    _teste:{ certTxt, msgNota, rs, SIT, filtrar, fmtNbs, itemDe, opcoes, lerNfseXml, danfseHtml, danfseDoc, danfsePagina, xmlDemo, usarTabelas:t => { TAB = t; } } // usado pelos testes automáticos
   };
 });

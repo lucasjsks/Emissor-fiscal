@@ -250,9 +250,16 @@ test('nfse recebidas: XML da nota e ZIP do mês (só o administrador)', async ()
   assert.equal(x.code, 200, JSON.stringify(x.body)); assert.match(x.body.xml, /<nNFSe>500<\/nNFSe>/);
   assert.equal((await tela('t1', { acao:'recebidas_zip', cliente_id:'todas', mes:'2026-11' })).code, 403);
   const z = await tela('ta', { acao:'recebidas_zip', cliente_id:'todas', mes:'2026-11' });
-  assert.equal(z.code, 200, JSON.stringify(z.body)); assert.equal(z.body.total, 2); assert.match(z.body.nome, /NFS-e recebidas todas as empresas 2026-11\.zip/);
+  assert.equal(z.code, 200, JSON.stringify(z.body)); assert.equal(z.body.total, 2); assert.match(z.body.nome, /NFS-e capturadas todas as empresas 2026-11\.zip/);
   const zip = Buffer.from(z.body.arquivo, 'base64').toString('latin1');
   assert.ok(zip.includes('Padaria - 11222333000181/NFSe-500'), 'uma pasta por empresa');
+  // separadas por tomadas × prestadas (Captura NFS-e, pedido do Lucas, 09/12/2026)
+  const zt = await tela('ta', { acao:'recebidas_zip', cliente_id:'11222333000181', mes:'2026-11', papel:'tomador' });
+  assert.equal(zt.body.total, 2); assert.match(zt.body.nome, /NFS-e tomadas Padaria 2026-11\.zip/);
+  assert.equal((await tela('ta', { acao:'recebidas_zip', cliente_id:'11222333000181', mes:'2026-11', papel:'prestador' })).body.erro, 'Nenhuma nota prestada neste mês.');
+  const px = await tela('ta', { acao:'recebidas_xmls', cliente_id:'11222333000181', mes:'2026-11', papel:'tomador' });
+  assert.equal(px.code, 200, JSON.stringify(px.body)); assert.deepEqual(px.body.notas.map(n => n.id), ['11222333000181_' + CH1, '11222333000181_' + CH2], 'em ordem de emissão');
+  assert.equal((await tela('t1', { acao:'recebidas_xmls', cliente_id:'11222333000181', mes:'2026-11' })).code, 403);
   assert.equal((await tela('ta', { acao:'recebidas_zip', cliente_id:'todas', mes:'2026-10' })).body.erro, 'Nenhuma NFS-e recebida neste mês.');
 });
 
@@ -269,7 +276,8 @@ test('nfse (tela): registro do módulo', () => {
   for (const k of ['nfe', 'venda', 'produtos', 'caixa', 'notas']) assert.ok(mod.esconder.includes(k));
   for (const [k] of mod.abas) assert.equal(typeof mod.views[k], 'function', 'cada aba tem sua tela: ' + k);
   assert.ok(!mod.abas.some(([k]) => k === 'ns_recebidas'), 'NFS-e recebidas some para o cliente');
-  ctx.S.adminPlat = true; assert.ok(mod.abas.some(([k]) => k === 'ns_recebidas'), 'o administrador do NotaOne vê'); ctx.S.adminPlat = false;
+  ctx.S.adminPlat = true; const cap = mod.abas.find(([k]) => k === 'ns_recebidas'); assert.ok(cap, 'o administrador do NotaOne vê');
+  assert.equal(cap[1], 'Captura NFS-e'); assert.equal(cap[3], 'Captura', 'seção própria no menu'); ctx.S.adminPlat = false;
   assert.equal(typeof mod.views.ns_recebidas, 'function');
   assert.equal(typeof mod.views.relatorios, 'function'); assert.equal(typeof mod.demoDados, 'function');
 });
