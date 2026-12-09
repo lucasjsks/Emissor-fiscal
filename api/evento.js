@@ -1,7 +1,7 @@
 // POST /api/evento — consultar, cancelar, carta de correção e inutilização.
 // Também atende o Emissor de NFS-e (tipo:'nfse', api/_nfse.js) e o webhook da Notaas (cabeçalho X-Notaas-Event).
 import { acaoNfse, webhookNotaas } from './_nfse.js';
-import { rota, Falha, usuario, papelDe, getDoc, putDoc, rpc, focus as focusAmb, statusDe, resumoFocus, mensagemFocus, isoBR, ambienteEmp, focusBase } from './_lib.js';
+import { rota, Falha, usuario, papelDe, sb, getDoc, putDoc, rpc, focus as focusAmb, statusDe, resumoFocus, mensagemFocus, isoBR, ambienteEmp, focusBase } from './_lib.js';
 
 const SO_GERENTE = ['cancelar','cce','inutilizar'];
 
@@ -11,6 +11,12 @@ export default rota(async (req, b) => {
   const u = await usuario(req);
   const { empresa_id, tipo } = b;
   if (!empresa_id || !tipo) throw new Falha('Requisição incompleta.');
+  // NFS-e recebidas: por enquanto só o administrador do NotaOne usa (pedido do Lucas, 09/12/2026)
+  if (tipo === 'nfse' && /^recebida/.test(String(b.acao || ''))){
+    const adm = await sb('/rest/v1/admins?select=user_id&user_id=eq.' + encodeURIComponent(u.id));
+    if (!(adm && adm.length)) throw new Falha('A busca de NFS-e recebidas ainda está em teste e é só para o administrador do NotaOne.', 403);
+    return acaoNfse(req, b, u, 'admin');
+  }
   const papel = await papelDe(empresa_id, u.id);
   if (!papel) throw new Falha('Você não tem acesso a esta empresa.', 403);
   if (tipo === 'nfse') return acaoNfse(req, b, u, papel);

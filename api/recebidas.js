@@ -93,6 +93,8 @@ async function cron(req, res){
     try { out.push({ id, ...(await buscarNotas(id, row.data, null)) }); }
     catch(err){ out.push({ id, ok:false, erro:err.message }); }
   } }));
+  // NFS-e recebidas dos escritórios do Emissor de NFS-e: desligado enquanto a captura está em teste só com o administrador
+  // (pedido do Lucas, 09/12/2026). Para ligar: const nfse = await cronRecebidasNfse(Math.max(0, 50000 - (Date.now() - agora)));
   return res.status(200).json({ ok:true, total:fila.length, novas:out.reduce((a, o) => a + (o.gravadas || 0), 0), resultado:out });
 }
 

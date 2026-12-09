@@ -11,7 +11,7 @@
 // e pelo webhook (POST /api/evento com o cabeçalho X-Notaas-Event), que só dispara uma nova consulta.
 //
 // Variáveis da Vercel: NOTAAS_ORG_TOKEN (Organization Token ntaas_org_… criado no painel da Notaas).
-import { Falha, env, getDoc, putDoc, sb, rpc, isoBR } from './_lib.js';
+import { Falha, env, getDoc, putDoc, putDocs, sb, rpc, isoBR } from './_lib.js';
 
 import { zipar } from './_zip.js';
 export const NOTAAS = 'https://platform.notaas.com.br/api/v1';
@@ -242,7 +242,7 @@ async function ligarWebhook(chave, url){
 }
 
 // ---------- ações (chamadas por api/evento.js) ----------
-const SO_GERENTE = ['empresa_salvar', 'empresa_ativar', 'certificado', 'ambiente', 'cancelar', 'xml_zip'];
+const SO_GERENTE = ['empresa_salvar', 'empresa_ativar', 'certificado', 'ambiente', 'cancelar', 'xml_zip', 'recebidas_zip'];
 export async function acaoNfse(req, b, u, papel){
   const acao = b.acao, escId = b.empresa_id;
   if (SO_GERENTE.includes(acao) && papel === 'operador') throw new Falha('Essa ação é só para gerente ou dono.', 403);
@@ -382,6 +382,15 @@ export async function acaoNfse(req, b, u, papel){
 
   // XMLs do mês num ZIP, por empresa cliente ou de todas (pedido do Lucas, 03/12/2026: Relatórios → Baixar XMLs)
   if (acao === 'xml_zip') return await xmlZip(escId, b, u);
+  // NFS-e recebidas (pedido do Lucas, 08/12/2026) — por enquanto só o administrador do NotaOne (pedido de 09/12/2026; conferido em api/evento.js)
+  if (/^recebida/.test(acao) && papel !== 'admin') throw new Falha('A busca de NFS-e recebidas ainda está em teste e é só para o administrador do NotaOne.', 403);
+  if (acao === 'recebidas_buscar') return await buscarRecebidas(escId, b.cliente_id && b.cliente_id !== 'todas' ? [String(b.cliente_id)] : null, u.id);
+  if (acao === 'recebida_xml'){
+    const r = await getDoc(`${REC_COL(escId)}/${String(b.id || '').replace(/[^\w-]/g, '')}`); if (!r) throw new Falha('Nota não encontrada.', 404);
+    const cli = await getDoc(`empresas/${escId}/ns_empresas/${r.cliente_id}`); if (!cli) throw new Falha('A empresa desta nota não foi encontrada.', 404);
+    return { ok:true, xml:await xmlRecebida(r, await chaveDo(escId, cli, u.id)) };
+  }
+  if (acao === 'recebidas_zip') return await recebidasZip(escId, b, u);
 
   // as demais ações são sobre uma nota já feita
   const path = `empresas/${escId}/ns_notas/${String(b.nota_id || '').replace(/[^\w-]/g, '')}`;
@@ -490,4 +499,120 @@ export async function webhookNotaas(b = {}){
   if (!s || !s.key) return { ok:true, ignorado:true };
   await atualizarNota(d.path, d.data, s.key, null);
   return { ok:true };
+}
+
+// ---------- NFS-e recebidas: notas em que a empresa cliente aparece (pedido do Lucas, 08/12/2026) ----------
+// A Notaas busca no Ambiente de Dados Nacional (ADN, distribuição por NSU) as NFS-e ligadas ao CNPJ do projeto
+// (principalmente as de serviços TOMADOS) com o certificado do projeto — o do escritório (procuração) ou o da própria empresa.
+// GET /recebidas?tipo=nfse&cursor=&limite=  ·  GET /recebidas/nfse/{chave}/xml  (x-api-key = chave do projeto).
+// Na Notaas o recurso está em acesso antecipado: precisa ser liberado no painel (platform.notaas.com.br/invoices/recebidas).
+// Só aparecem notas de cidades que usam o Emissor Nacional ou mandam as notas para o ADN.
+const REC_COL = esc => `empresas/${esc}/ns_recebidas`;
+export const idRecebida = (cliId, ch) => `${String(cliId).replace(/[^\w-]/g, '')}_${dig(ch)}`;
+const EVT_CANCEL = ['101101', '105102', '101103']; // cancelamento, cancelamento por substituição, cancelamento deferido em análise fiscal
+export function itemRecebida(cli, it = {}, antigo = null){
+  const ch = dig(it.chaveAcesso || it.chave || it.chNFSe), em = it.emitente || {}, emDoc = dig(em.documento || em.cnpj || em.cpf);
+  const evs = (Array.isArray(it.eventos) ? it.eventos : []).map(e => ({ tp:String(e.tpEvento || e.tipo || ''), em:e.dhRegEvento || e.registered || null, motivo:txt(e.xMotivo, 120) }));
+  const papel = emDoc && emDoc === dig(cli.doc) ? 'prestador' : ({ toma:'tomador', inter:'intermediario', interm:'intermediario' })[String(it.papelEmpresa || '')] || String(it.papelEmpresa || 'tomador');
+  return { id:idRecebida(cli.id, ch), cliente_id:cli.id, cliente_nome:cli.fantasia || cli.razao || '', cliente_doc:cli.doc, chave:ch, papel,
+    emitente:{ doc:emDoc, nome:txt(em.nome || em.razaoSocial, 150) }, numero:String(it.numero || numeroDaChave(ch) || ''), serie:String(it.serie || ''),
+    emissao:it.dhEmissao || it.dataEmissao || null, valor:r2(it.valorTotal), valor_liquido:r2(it.valorLiquido ?? it.valorTotal), nsu:it.nsu ?? null,
+    cancelada:evs.some(e => EVT_CANCEL.includes(e.tp)), eventos:evs.slice(0, 20), chegou_em:(antigo && antigo.chegou_em) || isoBR(), atualizada_em:isoBR() };
+}
+const itensDe = b => Array.isArray(b) ? b : (b && (b.items || b.data || b.itens || b.notas || b.recebidas || b.documentos)) || [];
+function erroRecebidas(r){
+  const cod = String(((r.body || {}).code || (r.body || {}).errorCode || ''));
+  if (r.status === 404 || r.status === 403 || /EARLY|BETA|NOT_ENABLED|FEATURE/i.test(cod)) return 'A busca de NFS-e recebidas ainda não está liberada na Notaas para esta empresa. Fale com o suporte do NotaOne.' + (cod ? ` (${cod})` : '');
+  return erroNotaas(r);
+}
+export async function buscarRecebidas(escId, cliIds, userId, prazoMs = 45000){
+  const fim = Date.now() + prazoMs;
+  const clis = (await clientesDe(escId)).filter(c => c.ativo !== false && (c.notaas || {}).project_id && (!cliIds || cliIds.includes(c.id)));
+  if (!clis.length) throw new Falha('Nenhuma empresa ligada à Notaas para buscar.');
+  // notas já guardadas (mantém a data em que chegaram ao NotaOne)
+  const chegou = new Map(((await sb('/rest/v1/docs?select=path,ch:data->>chegou_em&col=eq.' + encodeURIComponent(REC_COL(escId)))) || []).map(r => [r.path, r.ch]));
+  const out = []; let novas = 0;
+  for (const cli of clis){
+    if (Date.now() > fim){ out.push({ cliente_id:cli.id, ok:false, adiada:true }); continue; }
+    const ref = `empresas/${escId}/ns_empresas/${cli.id}`;
+    let cursor = (cli.notaas || {}).rec_cursor || '', lidas = 0, erro = null;
+    try {
+      const chave = await chaveDo(escId, cli, userId);
+      for (let p = 0; p < 20 && Date.now() < fim; p++){
+        const r = await notaas('GET', `/recebidas?tipo=nfse&limite=100${cursor ? '&cursor=' + encodeURIComponent(cursor) : ''}`, { chave });
+        if (r.status !== 200) throw new Error(erroRecebidas(r));
+        const itens = itensDe(r.body).filter(it => String(it.tipo || 'nfse').toLowerCase() === 'nfse' && dig(it.chaveAcesso || it.chave || it.chNFSe));
+        if (itens.length){
+          const docs = itens.map(it => { const id = idRecebida(cli.id, it.chaveAcesso || it.chave || it.chNFSe), path = `${REC_COL(escId)}/${id}`;
+            const data = itemRecebida(cli, it, chegou.has(path) ? { chegou_em:chegou.get(path) } : null);
+            if (!chegou.has(path)){ novas++; chegou.set(path, data.chegou_em); }
+            return { path, data }; });
+          await putDocs(docs, userId);
+          lidas += itens.length;
+        }
+        const prox = (r.body || {}).nextCursor || (r.body || {}).next_cursor || null;
+        if (prox && prox !== cursor) cursor = prox; else break;
+        if (!itens.length) break;
+      }
+    } catch(e){ erro = String(e.message || e).slice(0, 300); }
+    const atual = await getDoc(ref) || cli;
+    await putDoc(ref, { ...atual, notaas:{ ...(atual.notaas || {}), rec_cursor:cursor || null, rec_sinc_em:isoBR(), rec_erro:erro } }, userId);
+    out.push({ cliente_id:cli.id, ok:!erro, lidas, erro });
+  }
+  const erros = out.filter(o => o.erro);
+  if (erros.length === out.length && erros.length) throw new Falha(erros[0].erro, 502);
+  return { ok:true, novas, empresas:out.length, resultado:out };
+}
+// XML completo da nota recebida (texto)
+async function xmlRecebida(rec, chave){
+  let r;
+  try { r = await fetch(`${NOTAAS}/recebidas/nfse/${encodeURIComponent(rec.chave)}/xml`, { headers:{ 'x-api-key':chave, Authorization:'Bearer ' + chave } }); }
+  catch(e){ throw new Falha('Não foi possível conectar à Notaas: ' + e.message, 502); }
+  const t = await r.text();
+  if (r.ok && /<\w/.test(t)){
+    if (/^\s*[{[]/.test(t)){ try { const j = JSON.parse(t); const x = j.xml || j.conteudo || ''; if (x) return x; } catch { /* segue */ } }
+    return t;
+  }
+  let body = {}; try { body = JSON.parse(t); } catch { body = { error:t.slice(0, 300) }; }
+  if (r.status === 409) throw new Falha('O XML completo desta nota ainda não está disponível. Tente de novo em alguns minutos.');
+  throw new Falha('Não foi possível baixar o XML: ' + erroRecebidas({ status:r.status, body }), 502);
+}
+export async function recebidasZip(escId, b, u){
+  const mes = String(b.mes || ''); if (!/^\d{4}-\d{2}$/.test(mes)) throw new Falha('Escolha o mês.');
+  const todas = !b.cliente_id || b.cliente_id === 'todas';
+  const clis = (await clientesDe(escId)).filter(c => todas || c.id === b.cliente_id);
+  if (!clis.length) throw new Falha('Empresa não encontrada.', 404);
+  const ids = new Set(clis.map(c => c.id));
+  const L = ((await sb('/rest/v1/docs?select=data&col=eq.' + encodeURIComponent(REC_COL(escId)))) || []).map(r => r.data)
+    .filter(n => n && ids.has(n.cliente_id) && String(n.emissao || '').slice(0, 7) === mes);
+  if (!L.length) throw new Falha('Nenhuma NFS-e recebida neste mês.');
+  if (L.length > LIMITE_ZIP) throw new Falha(`São ${L.length} notas neste mês. Baixe por empresa (até ${LIMITE_ZIP} notas por vez).`);
+  const chaves = {}; for (const c of clis) if (L.some(n => n.cliente_id === c.id)) chaves[c.id] = await chaveDo(escId, c, u.id);
+  const cliDe = id => clis.find(c => c.id === id), pasta = c => todas ? nomeArq(c.fantasia || c.razao) + ' - ' + String(c.doc || c.id) + '/' : '';
+  const arquivos = [], falhas = [];
+  for (let i = 0; i < L.length; i += 8){
+    await Promise.all(L.slice(i, i + 8).map(async n => {
+      const c = cliDe(n.cliente_id), nome = `${pasta(c)}NFSe-${n.numero || n.chave}-${nomeArq(n.emitente && n.emitente.nome).slice(0, 30)}.xml`;
+      try { arquivos.push({ nome, dados:await xmlRecebida(n, chaves[n.cliente_id]) }); }
+      catch(e){ falhas.push(`${nomeArq(c.fantasia || c.razao)} · NFS-e ${n.numero || n.chave}: ${e.message}`); }
+    }));
+  }
+  if (!arquivos.length) throw new Falha('Não foi possível baixar os XMLs agora. Tente de novo em alguns minutos.' + (falhas[0] ? ' (' + falhas[0] + ')' : ''));
+  arquivos.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric:true }));
+  if (falhas.length) arquivos.push({ nome:'LEIA-ME - notas que faltaram.txt', dados:'Estes XMLs não puderam ser baixados agora. Tente de novo mais tarde:\r\n\r\n' + falhas.join('\r\n') });
+  const um = !todas ? clis[0] : null;
+  return { ok:true, nome:`NFS-e recebidas ${um ? nomeArq(um.fantasia || um.razao) + ' ' : 'todas as empresas '}${mes}.zip`, arquivo:zipar(arquivos).toString('base64'), total:arquivos.length - (falhas.length ? 1 : 0), falhas:falhas.length };
+}
+// cron diário (api/recebidas.js): busca as recebidas de todos os escritórios do Emissor de NFS-e
+export async function cronRecebidasNfse(prazoMs = 25000){
+  const fim = Date.now() + prazoMs;
+  const rows = await sb('/rest/v1/docs?select=path,data&col=eq.empresas&data->>servico=eq.nfse&limit=5000') || [];
+  const out = [];
+  for (const r of rows){
+    if (Date.now() > fim) break;
+    const id = r.path.split('/')[1];
+    try { const x = await buscarRecebidas(id, null, null, Math.max(3000, fim - Date.now())); out.push({ id, novas:x.novas }); }
+    catch(e){ out.push({ id, erro:e.message }); }
+  }
+  return out;
 }
