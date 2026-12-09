@@ -644,10 +644,12 @@
       .filter(r => !q || [r.numero, r.cliente_nome, (r.emitente || {}).nome, r.chave].some(x => String(x || '').toLowerCase().includes(q)) || (qd.length >= 4 && [(r.emitente || {}).doc, r.cliente_doc, r.chave].some(x => dig(x).includes(qd))));
     const val = doMes.filter(r => !r.cancelada && (!fc || r.cliente_id === fc)), ult = ultimaBusca(), erros = errosBusca();
     if (!S.demo && !S.nsrAuto && ativos().length && (!ult || Date.now() - Date.parse(ult) > 30 * 60e3)){ S.nsrAuto = true; setTimeout(() => buscarRec(null, true), 300); }
-    return `<div class="row" style="align-items:center;flex-wrap:wrap"><h2 style="flex:1">NFS-e recebidas</h2>
-      <button class="btn${pode('relatorio') && doMes.length ? '' : ' pri'}" data-act="nsrBuscar" style="flex:0 0 auto">↻ Buscar notas agora</button>
-      ${pode('relatorio') && doMes.length ? `<button class="btn pri" data-act="nsrZip" data-id="${esc(fc || 'todas')}" style="flex:0 0 auto" title="Baixa num arquivo ZIP os XMLs das notas do mês">⤓ XMLs do mês (ZIP)</button>` : ''}</div>
-    <p class="small" style="margin:-2px 0 10px">Notas de serviço em que as empresas clientes aparecem — principalmente os <b>serviços contratados</b> (tomados) — buscadas no Ambiente Nacional da NFS-e com o certificado do escritório (procuração) ou o da própria empresa. ${ult ? 'Última busca: ' + dataBR(ult.slice(0, 10)) + ' às ' + ult.slice(11, 16) + '.' : 'Ainda não buscamos.'} O sistema busca sozinho todo dia.</p>
+    if (!S.adminPlat) return '<p class="empty">Esta tela ainda está em teste.</p>';
+    return `<div class="msg info" style="margin-bottom:10px"><b>Em teste — só o administrador do NotaOne vê esta aba.</b> Os clientes ainda não têm acesso.</div>
+    <div class="row" style="align-items:center;flex-wrap:wrap"><h2 style="flex:1">NFS-e recebidas</h2>
+      <button class="btn${doMes.length ? '' : ' pri'}" data-act="nsrBuscar" style="flex:0 0 auto">↻ Buscar notas agora</button>
+      ${doMes.length ? `<button class="btn pri" data-act="nsrZip" data-id="${esc(fc || 'todas')}" style="flex:0 0 auto" title="Baixa num arquivo ZIP os XMLs das notas do mês">⤓ XMLs do mês (ZIP)</button>` : ''}</div>
+    <p class="small" style="margin:-2px 0 10px">Notas de serviço em que as empresas clientes aparecem — principalmente os <b>serviços contratados</b> (tomados) — buscadas no Ambiente Nacional da NFS-e com o certificado do escritório (procuração) ou o da própria empresa. ${ult ? 'Última busca: ' + dataBR(ult.slice(0, 10)) + ' às ' + ult.slice(11, 16) + '.' : 'Ainda não buscamos.'} A busca é feita ao abrir esta aba (se a última tiver mais de 30 min) ou no botão.</p>
     ${erros.length ? `<div class="msg warn"><b>Não deu para buscar em ${erros.length} empresa(s):</b>${erros.slice(0, 4).map(c => `<br>· ${esc(nomeCli(c))}: ${esc(c.notaas.rec_erro)}`).join('')}</div>` : ''}
     <div class="dsh-kpis">${dKpi('Notas no mês', val.length, m ? mesNome(m) : 'todos os meses', '#257de0')}${dKpi('Valor dos serviços', brl(val.reduce((a, r) => a + num(r.valor), 0)), 'sem as canceladas', '#13804a')}${dKpi('Tomadas', val.filter(r => r.papel === 'tomador').length, 'serviços contratados', '#6a4ce2')}${dKpi('Canceladas', doMes.filter(r => r.cancelada).length, 'no mês', '#c2362f')}</div>
     <div class="card"><div class="row" style="margin:0;flex-wrap:wrap"><input id="nsrBusca" placeholder="Buscar por nº, prestador, CNPJ ou chave…" value="${esc(S.nsrBusca || '')}" autocomplete="off" style="flex:3;min-width:200px">
@@ -1008,6 +1010,9 @@
       case 'nsTomExcluir': if (confirm('Excluir este tomador da lista? As notas já emitidas não mudam.') && await safe(() => del('ns_tomadores', id), 'Tomador excluído.')) closeModal(); return true;
       case 'nsRelPlanilha': relPlanilha(); return true;
       case 'nsXmlZip': await baixarXmlZip(id, t); return true;
+      case 'nsrBuscar': case 'nsrVer': case 'nsrXml': case 'nsrDanfse': case 'nsrZip': if (!S.adminPlat){ toast('Só o administrador do NotaOne.'); return true; } break;
+    }
+    switch (a){
       case 'nsrBuscar': await buscarRec(t); return true;
       case 'nsrVer': verRecebida(id); return true;
       case 'nsrXml': await baixarXmlRec(id, t); return true;
@@ -1023,7 +1028,8 @@
     id:'nfse', nome:'Emissor de NFS-e',
     cols:['ns_empresas', 'ns_notas', 'ns_tomadores', 'ns_recebidas'],
     // [chave, rótulo, funcionário vê?]
-    abas:[['ns_notas', 'Notas emitidas', true], ['ns_recebidas', 'NFS-e recebidas', true], ['ns_empresas', 'Prestadores de serviços', true], ['ns_tomadores', 'Tomadores de serviços', true]],
+    // NFS-e recebidas: por enquanto só o administrador do NotaOne vê (modo suporte ou modo de teste do Painel; pedido do Lucas, 09/12/2026)
+    get abas(){ return [['ns_notas', 'Notas emitidas', true], ...(S.adminPlat ? [['ns_recebidas', 'NFS-e recebidas', false]] : []), ['ns_empresas', 'Prestadores de serviços', true], ['ns_tomadores', 'Tomadores de serviços', true]]; },
     // escritório que só emite NFS-e: fica Início, Notas emitidas, Prestadores de serviços, Tomadores de serviços, Relatórios e Empresa
     esconder:['nfe', 'clientes', 'venda', 'notas', 'compras', 'produtos', 'caixa', 'financeiro'], // sem Financeiro (pedido do Lucas, 03/12/2026)
     views:{ ns_notas:vNotas, ns_recebidas:vRecebidas, ns_empresas:vEmpresas, ns_tomadores:vTomadores, relatorios:vRelNfse },
@@ -1031,7 +1037,7 @@
     // emitir: qualquer pessoa da equipe; empresas, certificado, ambiente e cancelamento: gerente/dono
     perm:{ nsNova:'emitir', nsNovaDe:'emitir', nsEmitir:'emitir', nsCorrigir:'emitir', nsCopiar:'emitir', nsCancelar:'empresa', nsCancelarOk:'empresa',
       nsEmpNova:'empresa', nsEmpEditar:'empresa', nsEmpSalvar:'empresa', nsEmpAtivar:'empresa', nsCertEsc:'empresa', nsCertProprio:'empresa', nsCertEnviar:'empresa', nsAmbiente:'empresa',
-      nsTomNovo:'cliente', nsTomEditar:'cliente', nsTomSalvar:'cliente', nsTomExcluir:'empresa', nsRelPlanilha:'relatorio', nsXmlZip:'relatorio', nsrZip:'relatorio' },
+      nsTomNovo:'cliente', nsTomEditar:'cliente', nsTomSalvar:'cliente', nsTomExcluir:'empresa', nsRelPlanilha:'relatorio', nsXmlZip:'relatorio' },
     acoes, inicioHtml, empresaHtml, demoDados,
     _teste:{ certTxt, msgNota, rs, SIT, filtrar, fmtNbs, itemDe, opcoes, lerNfseXml, danfseHtml, xmlDemo, usarTabelas:t => { TAB = t; } } // usado pelos testes automáticos
   };

@@ -41,7 +41,8 @@ beforeEach(() => {
       if (typeof r[0] === 'string') return { ok:(r[1] || 200) < 400, status:r[1] || 200, text:async () => r[0], headers:{ get:() => null } };
       return json(...r);
     }
-    if (u.pathname === '/auth/v1/user') return opt.headers.Authorization === 'Bearer t1' ? json({ id:'U1' }) : opt.headers.Authorization === 'Bearer t3' ? json({ id:'U3' }) : json({ id:'U9' });
+    if (u.pathname === '/auth/v1/user') return opt.headers.Authorization === 'Bearer t1' ? json({ id:'U1' }) : opt.headers.Authorization === 'Bearer t3' ? json({ id:'U3' }) : opt.headers.Authorization === 'Bearer ta' ? json({ id:'UA' }) : json({ id:'U9' });
+    if (u.pathname === '/rest/v1/admins') return json(u.searchParams.get('user_id') === 'eq.UA' ? [{ user_id:'UA' }] : []);
     if (u.pathname === '/rest/v1/membros'){ const e = u.searchParams.get('empresa_id').slice(3), id = u.searchParams.get('user_id').slice(3); const p = membros[e + '|' + id]; return json(p ? [{ papel:p }] : []); }
     if (u.pathname === '/rest/v1/rpc/gravar_campo_empresa'){ const b = JSON.parse(opt.body); docs['empresas/' + b.e][b.caminho[0]] = b.valor; return json(null); }
     if (u.pathname === '/rest/v1/docs'){
@@ -214,7 +215,10 @@ const lote = [{ tipo:'nfse', chaveAcesso:CH1, papelEmpresa:'toma', emitente:{ do
   { tipo:'nfse', chaveAcesso:CH2, papelEmpresa:'toma', emitente:{ documento:'55666777000145', nome:'TI SOLUCOES' }, numero:'501', dhEmissao:'2026-11-25T09:00:00-03:00', valorTotal:3450, nsu:11, eventos:[{ tpEvento:'101101', dhRegEvento:'2026-11-26T10:00:00-03:00' }] }];
 test('nfse recebidas: busca pela chave do projeto, grava as notas, guarda o cursor e não conta de novo', async () => {
   notaasResp['GET /recebidas'] = p => /cursor=c1/.test(p) ? [{ items:[], nextCursor:'c1' }] : [{ items:lote, nextCursor:'c1' }];
-  const r = await tela('t3', { acao:'recebidas_buscar' }); // o funcionário também busca
+  // por enquanto só o administrador do NotaOne (pedido do Lucas, 09/12/2026): nem o dono nem o funcionário do escritório
+  for (const t of ['t1', 't3']){ const x = await tela(t, { acao:'recebidas_buscar' }); assert.equal(x.code, 403); assert.match(x.body.erro, /administrador do NotaOne/); }
+  assert.equal(notaasCalls.length, 0);
+  const r = await tela('ta', { acao:'recebidas_buscar' });
   assert.equal(r.code, 200, JSON.stringify(r.body)); assert.equal(r.body.novas, 2);
   const chamadas = notaasCalls.filter(c => c.path.startsWith('/recebidas'));
   assert.match(chamadas[0].path, /tipo=nfse/); assert.equal(chamadas[0].headers['x-api-key'], 'ntaas_proj1', 'usa a chave do projeto da empresa cliente');
@@ -226,29 +230,30 @@ test('nfse recebidas: busca pela chave do projeto, grava as notas, guarda o curs
   assert.equal(cli.notaas.rec_cursor, 'c1'); assert.ok(cli.notaas.rec_sinc_em); assert.equal(cli.notaas.rec_erro, null); assert.equal(cli.notaas.project_id, 'P1', 'não perde os dados do projeto');
   const chegou = a.chegou_em; a.chegou_em = '2026-11-01T00:00:00-03:00';
   notaasResp['GET /recebidas'] = [{ items:lote, nextCursor:'c1' }];
-  const r2 = await tela('t1', { acao:'recebidas_buscar' });
+  const r2 = await tela('ta', { acao:'recebidas_buscar' });
   assert.equal(r2.body.novas, 0, 'nota já guardada não conta como nova'); assert.ok(chegou);
   assert.equal(docs['empresas/E1/ns_recebidas/11222333000181_' + CH1].chegou_em, '2026-11-01T00:00:00-03:00', 'mantém a data em que chegou');
 });
 test('nfse recebidas: recurso não liberado na Notaas vira aviso simples e fica anotado na empresa', async () => {
   notaasResp['GET /recebidas'] = [{ error:'Not found' }, 404];
-  const r = await tela('t1', { acao:'recebidas_buscar' });
+  const r = await tela('ta', { acao:'recebidas_buscar' });
   assert.equal(r.code, 502); assert.match(r.body.erro, /ainda não está liberada na Notaas/);
   assert.match(docs['empresas/E1/ns_empresas/11222333000181'].notaas.rec_erro, /liberada/);
 });
-test('nfse recebidas: XML da nota e ZIP do mês (ZIP só gerente/dono)', async () => {
+test('nfse recebidas: XML da nota e ZIP do mês (só o administrador)', async () => {
   notaasResp['GET /recebidas'] = [{ items:lote }];
-  await tela('t1', { acao:'recebidas_buscar' });
+  await tela('ta', { acao:'recebidas_buscar' });
   notaasResp['GET /recebidas/nfse/' + CH1 + '/xml'] = ['<?xml version="1.0"?><NFSe><infNFSe Id="NFS' + CH1 + '"><nNFSe>500</nNFSe></infNFSe></NFSe>'];
   notaasResp['GET /recebidas/nfse/' + CH2 + '/xml'] = ['<?xml version="1.0"?><NFSe><infNFSe Id="NFS' + CH2 + '"><nNFSe>501</nNFSe></infNFSe></NFSe>'];
-  const x = await tela('t3', { acao:'recebida_xml', id:'11222333000181_' + CH1 });
+  assert.equal((await tela('t1', { acao:'recebida_xml', id:'11222333000181_' + CH1 })).code, 403);
+  const x = await tela('ta', { acao:'recebida_xml', id:'11222333000181_' + CH1 });
   assert.equal(x.code, 200, JSON.stringify(x.body)); assert.match(x.body.xml, /<nNFSe>500<\/nNFSe>/);
-  assert.equal((await tela('t3', { acao:'recebidas_zip', cliente_id:'todas', mes:'2026-11' })).code, 403);
-  const z = await tela('t1', { acao:'recebidas_zip', cliente_id:'todas', mes:'2026-11' });
+  assert.equal((await tela('t1', { acao:'recebidas_zip', cliente_id:'todas', mes:'2026-11' })).code, 403);
+  const z = await tela('ta', { acao:'recebidas_zip', cliente_id:'todas', mes:'2026-11' });
   assert.equal(z.code, 200, JSON.stringify(z.body)); assert.equal(z.body.total, 2); assert.match(z.body.nome, /NFS-e recebidas todas as empresas 2026-11\.zip/);
   const zip = Buffer.from(z.body.arquivo, 'base64').toString('latin1');
   assert.ok(zip.includes('Padaria - 11222333000181/NFSe-500'), 'uma pasta por empresa');
-  assert.equal((await tela('t1', { acao:'recebidas_zip', cliente_id:'todas', mes:'2026-10' })).body.erro, 'Nenhuma NFS-e recebida neste mês.');
+  assert.equal((await tela('ta', { acao:'recebidas_zip', cliente_id:'todas', mes:'2026-10' })).body.erro, 'Nenhuma NFS-e recebida neste mês.');
 });
 
 // ---------- tela (módulo) ----------
@@ -263,6 +268,9 @@ test('nfse (tela): registro do módulo', () => {
   assert.deepEqual([...mod.cols], ['ns_empresas', 'ns_notas', 'ns_tomadores', 'ns_recebidas']);
   for (const k of ['nfe', 'venda', 'produtos', 'caixa', 'notas']) assert.ok(mod.esconder.includes(k));
   for (const [k] of mod.abas) assert.equal(typeof mod.views[k], 'function', 'cada aba tem sua tela: ' + k);
+  assert.ok(!mod.abas.some(([k]) => k === 'ns_recebidas'), 'NFS-e recebidas some para o cliente');
+  ctx.S.adminPlat = true; assert.ok(mod.abas.some(([k]) => k === 'ns_recebidas'), 'o administrador do NotaOne vê'); ctx.S.adminPlat = false;
+  assert.equal(typeof mod.views.ns_recebidas, 'function');
   assert.equal(typeof mod.views.relatorios, 'function'); assert.equal(typeof mod.demoDados, 'function');
 });
 test('nfse (tela): certificado, valores e mensagem', () => {

@@ -4,7 +4,6 @@
 //   acao 'xml'         → XML completo (liberado pela SEFAZ depois da ciência), para dar entrada na aba Compras
 // GET /api/recebidas (Vercel Cron, com o CRON_SECRET) → busca sozinha as notas novas de todas as empresas com Manifestação
 import { rota, Falha, usuario, papelDe, getDoc, putDoc, putDocs, rpc, sb, focus, mensagemFocus, isoBR, ambienteMde } from './_lib.js';
-import { cronRecebidasNfse } from './_nfse.js';
 
 const dig = s => String(s || '').replace(/\D/g, '');
 export const TIPOS = { ciencia:'ciencia', confirmacao:'confirmacao', desconhecimento:'desconhecimento', nao_realizada:'nao_realizada' };
@@ -94,9 +93,9 @@ async function cron(req, res){
     try { out.push({ id, ...(await buscarNotas(id, row.data, null)) }); }
     catch(err){ out.push({ id, ok:false, erro:err.message }); }
   } }));
-  // NFS-e recebidas dos escritórios do Emissor de NFS-e (pedido do Lucas, 08/12/2026), com o tempo que sobra
-  const nfse = await cronRecebidasNfse(Math.max(0, 50000 - (Date.now() - agora))).catch(err => [{ erro:err.message }]);
-  return res.status(200).json({ ok:true, total:fila.length, novas:out.reduce((a, o) => a + (o.gravadas || 0), 0), resultado:out, nfse });
+  // NFS-e recebidas dos escritórios do Emissor de NFS-e: desligado enquanto a captura está em teste só com o administrador
+  // (pedido do Lucas, 09/12/2026). Para ligar: const nfse = await cronRecebidasNfse(Math.max(0, 50000 - (Date.now() - agora)));
+  return res.status(200).json({ ok:true, total:fila.length, novas:out.reduce((a, o) => a + (o.gravadas || 0), 0), resultado:out });
 }
 
 export default async function handler(req, res){

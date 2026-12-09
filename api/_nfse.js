@@ -382,7 +382,8 @@ export async function acaoNfse(req, b, u, papel){
 
   // XMLs do mês num ZIP, por empresa cliente ou de todas (pedido do Lucas, 03/12/2026: Relatórios → Baixar XMLs)
   if (acao === 'xml_zip') return await xmlZip(escId, b, u);
-  // NFS-e recebidas (pedido do Lucas, 08/12/2026)
+  // NFS-e recebidas (pedido do Lucas, 08/12/2026) — por enquanto só o administrador do NotaOne (pedido de 09/12/2026; conferido em api/evento.js)
+  if (/^recebida/.test(acao) && papel !== 'admin') throw new Falha('A busca de NFS-e recebidas ainda está em teste e é só para o administrador do NotaOne.', 403);
   if (acao === 'recebidas_buscar') return await buscarRecebidas(escId, b.cliente_id && b.cliente_id !== 'todas' ? [String(b.cliente_id)] : null, u.id);
   if (acao === 'recebida_xml'){
     const r = await getDoc(`${REC_COL(escId)}/${String(b.id || '').replace(/[^\w-]/g, '')}`); if (!r) throw new Falha('Nota não encontrada.', 404);
