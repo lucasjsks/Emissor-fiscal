@@ -1031,11 +1031,12 @@ function abas(){
   const sn = semNota(), op = S.papel === 'operador', m = modServ(), esc_ = (m && m.esconder) || [], ren = (m && m.renomear) || {};
   // abas do módulo de serviço entram logo depois do Início: [chave, rótulo, operador vê?]
   const extra = m ? (m.abas || []).filter(([, , vOp, s]) => (!op || vOp) && !s).map(([k, l]) => [k, l]) : [];
-  const fim = m ? (m.abas || []).filter(([, , vOp, s]) => (!op || vOp) && s).map(([k, l]) => [k, l]) : []; // abas com seção própria: depois de Empresa
+  const fim = m ? (m.abas || []).filter(([, , vOp, s]) => (!op || vOp) && s).map(([k, l]) => [k, l]) : []; // abas com seção própria: logo antes de Configuração (Empresa)
   const base = TABS.filter(([k]) => !(sn && k === 'nfe') && !esc_.includes(k) && (!op || ABAS_OPERADOR.includes(k)) && !(op && k === 'nfe' && !pode('emitir')))
     .map(([k, l]) => [k, ren[k] || (sn && k === 'venda' ? 'Vender' : sn && k === 'notas' ? 'Vendas' : l)]);
   const i = base[0] && base[0][0] === 'inicio' ? 1 : 0; // funcionário não tem Início: as abas do módulo vêm primeiro
-  return [...base.slice(0, i), ...extra, ...base.slice(i), ...fim, ...(S.adminPlat ? [['admin','Painel NotaOne'], ['minhasfin','Minhas finanças']] : [])]; // painel do administrador da plataforma
+  const resto = base.slice(i), ie = resto.findIndex(([k]) => k === 'empresa'), j = ie < 0 ? resto.length : ie;
+  return [...base.slice(0, i), ...extra, ...resto.slice(0, j), ...fim, ...resto.slice(j), ...(S.adminPlat ? [['admin','Painel NotaOne'], ['minhasfin','Minhas finanças']] : [])]; // painel do administrador da plataforma
 }
 const temAba = k => abas().some(([x]) => x === k);
 const nomeModelo = n => n.op === 'dev_venda' ? 'Devolução' : n.op === 'dev_compra' ? 'Dev. compra' : n.modelo === '99' ? 'Venda' : n.modelo === '65' ? 'Cupom' : 'NF-e';
