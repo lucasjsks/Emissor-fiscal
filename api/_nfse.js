@@ -391,6 +391,7 @@ export async function acaoNfse(req, b, u, papel){
     return { ok:true, xml:await xmlRecebida(r, await chaveDo(escId, cli, u.id)) };
   }
   if (acao === 'recebidas_zip') return await recebidasZip(escId, b, u);
+  if (acao === 'recebidas_xmls') return await recebidasXmls(escId, b, u);
 
   // as demais ações são sobre uma nota já feita
   const path = `empresas/${escId}/ns_notas/${String(b.nota_id || '').replace(/[^\w-]/g, '')}`;
@@ -584,8 +585,8 @@ export async function recebidasZip(escId, b, u){
   if (!clis.length) throw new Falha('Empresa não encontrada.', 404);
   const ids = new Set(clis.map(c => c.id));
   const L = ((await sb('/rest/v1/docs?select=data&col=eq.' + encodeURIComponent(REC_COL(escId)))) || []).map(r => r.data)
-    .filter(n => n && ids.has(n.cliente_id) && String(n.emissao || '').slice(0, 7) === mes);
-  if (!L.length) throw new Falha('Nenhuma NFS-e recebida neste mês.');
+    .filter(n => n && ids.has(n.cliente_id) && String(n.emissao || '').slice(0, 7) === mes && papelOk(n, b.papel));
+  if (!L.length) throw new Falha(b.papel === 'prestador' ? 'Nenhuma nota prestada neste mês.' : b.papel === 'tomador' ? 'Nenhuma nota tomada neste mês.' : 'Nenhuma NFS-e recebida neste mês.');
   if (L.length > LIMITE_ZIP) throw new Falha(`São ${L.length} notas neste mês. Baixe por empresa (até ${LIMITE_ZIP} notas por vez).`);
   const chaves = {}; for (const c of clis) if (L.some(n => n.cliente_id === c.id)) chaves[c.id] = await chaveDo(escId, c, u.id);
   const cliDe = id => clis.find(c => c.id === id), pasta = c => todas ? nomeArq(c.fantasia || c.razao) + ' - ' + String(c.doc || c.id) + '/' : '';
@@ -601,7 +602,27 @@ export async function recebidasZip(escId, b, u){
   arquivos.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric:true }));
   if (falhas.length) arquivos.push({ nome:'LEIA-ME - notas que faltaram.txt', dados:'Estes XMLs não puderam ser baixados agora. Tente de novo mais tarde:\r\n\r\n' + falhas.join('\r\n') });
   const um = !todas ? clis[0] : null;
-  return { ok:true, nome:`NFS-e recebidas ${um ? nomeArq(um.fantasia || um.razao) + ' ' : 'todas as empresas '}${mes}.zip`, arquivo:zipar(arquivos).toString('base64'), total:arquivos.length - (falhas.length ? 1 : 0), falhas:falhas.length };
+  return { ok:true, nome:`NFS-e ${({ tomador:'tomadas', prestador:'prestadas' })[b.papel] || 'capturadas'} ${um ? nomeArq(um.fantasia || um.razao) + ' ' : 'todas as empresas '}${mes}.zip`, arquivo:zipar(arquivos).toString('base64'), total:arquivos.length - (falhas.length ? 1 : 0), falhas:falhas.length };
+}
+// tomadas = a empresa contratou o serviço; prestadas = a empresa emitiu (aparece como prestador)
+const papelOk = (n, p) => !p || (p === 'prestador' ? n.papel === 'prestador' : n.papel !== 'prestador');
+// XMLs de várias notas de uma vez (a tela monta todos os DANFSe num PDF só) — até 60 por vez
+export async function recebidasXmls(escId, b, u){
+  const cli = await getDoc(`empresas/${escId}/ns_empresas/${String(b.cliente_id || '').replace(/[^\w-]/g, '')}`);
+  if (!cli) throw new Falha('Empresa não encontrada.', 404);
+  const mes = String(b.mes || '');
+  const L = ((await sb('/rest/v1/docs?select=data&col=eq.' + encodeURIComponent(REC_COL(escId)))) || []).map(r => r.data)
+    .filter(n => n && n.cliente_id === cli.id && (!mes || String(n.emissao || '').slice(0, 7) === mes) && papelOk(n, b.papel))
+    .sort((a, c) => String(a.emissao || '').localeCompare(String(c.emissao || '')));
+  if (!L.length) throw new Falha('Nenhuma nota neste filtro.');
+  if (L.length > 60) throw new Falha(`São ${L.length} notas. Escolha um mês para gerar os PDFs (até 60 por vez).`);
+  const chave = await chaveDo(escId, cli, u.id), out = [], falhas = [];
+  for (let i = 0; i < L.length; i += 8){
+    await Promise.all(L.slice(i, i + 8).map(async n => { try { out.push({ id:n.id, xml:await xmlRecebida(n, chave) }); } catch(e){ falhas.push(`NFS-e ${n.numero || n.chave}: ${e.message}`); } }));
+  }
+  if (!out.length) throw new Falha('Não foi possível baixar as notas agora. Tente de novo em alguns minutos.' + (falhas[0] ? ' (' + falhas[0] + ')' : ''));
+  const ordem = new Map(L.map((n, i) => [n.id, i])); out.sort((a, c) => ordem.get(a.id) - ordem.get(c.id));
+  return { ok:true, notas:out, falhas };
 }
 // cron diário (api/recebidas.js): busca as recebidas de todos os escritórios do Emissor de NFS-e
 export async function cronRecebidasNfse(prazoMs = 25000){
