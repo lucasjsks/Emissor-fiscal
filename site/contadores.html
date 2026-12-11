@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NotaOne para contadores — ferramentas para escritórios de contabilidade</title>
-<meta name="description" content="Ferramentas grátis para escritórios de contabilidade: DANFE em PDF a partir do XML, conferência de chave de acesso, consulta de CNPJ, consulta de CNAE com anexo do Simples Nacional, calculadora de rescisão trabalhista 2026 e emissor de NFS-e para empresas clientes.">
+<meta name="description" content="Ferramentas grátis para escritórios de contabilidade: DANFE em PDF a partir do XML, conferência de chave de acesso, consulta de CNPJ, consulta de CNAE com anexo do Simples Nacional, calculadora de rescisão trabalhista 2026, simulador da reforma tributária (IBS e CBS) e emissor de NFS-e para empresas clientes.">
 <meta property="og:title" content="NotaOne para contadores">
 <meta property="og:description" content="XML da NF-e para PDF (DANFE), vários de uma vez, sem cadastro.">
 <meta property="og:image" content="/img/logo.png">
@@ -94,7 +94,25 @@ main{padding:0 0 70px}
 .rs>*,.rs-r>*{min-width:0}.rs-t{table-layout:auto}.rs-t td:first-child{word-break:break-word}
 @media (max-width:820px){.rs{grid-template-columns:1fr}}
 @media (max-width:640px){.rs-o{padding:12px}.rs-t{font-size:13px}.rs-f input,.rs-f select{font-size:16px;padding:9px 10px}}
-@media print{header,footer,.volta,#rsForm,.rs-ac,.parc,#zapSite,.cn-av{display:none!important}.rs{display:block}.card{box-shadow:none;border:0}}
+@media print{header,footer,.volta,#rsForm,.rs-ac,.rf-tabs,.rf-f,.rf-al,.parc,#zapSite,.cn-av{display:none!important}.rs{display:block}.card{box-shadow:none;border:0}}
+/* Simulador da reforma tributária (pedido do Lucas, 11/12/2026; conta em site/reforma.js) */
+.rf-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 18px;border-bottom:1.5px solid #E6EAF1;padding-bottom:10px}
+.rf-tabs button{border:1.5px solid #D5DCE8;background:#fff;border-radius:999px;padding:8px 16px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;color:#0A1630}
+.rf-tabs button.on{background:#0A1630;border-color:#0A1630;color:#C6F432}
+.rf-p{display:none}.rf-p.on{display:block}.rf-p .rs{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}@media (max-width:820px){.rf-p .rs{grid-template-columns:1fr}}
+.rf-al{border:1px solid #E6EAF1;border-radius:14px;padding:10px 16px;margin-bottom:16px;background:#FBFCFE}.rf-al summary{cursor:pointer;font-weight:700;font-size:14.5px}.rf-al .rs-r{margin-top:10px}.rf-al p{margin:4px 0 0;color:#4A5875;font-size:13.5px;line-height:1.5}
+.rf-t{width:100%;border-collapse:collapse;font-size:13.5px}.rf-t th{font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;color:#4A5875;text-align:right;padding:6px 6px;border-bottom:1.5px solid #E1E6EF;white-space:nowrap}.rf-t th:first-child,.rf-t td:first-child{text-align:left}
+.rf-t td{padding:7px 5px;border-bottom:1px solid #EEF1F6;text-align:right;white-space:nowrap}.rf-t tr.hj td{background:#F3F6FB;font-weight:700}.rf-t tr.of td:first-child b::after{content:' oficial';font-size:10px;color:#0b5f43;background:#E3F7EC;border-radius:6px;padding:1px 5px;margin-left:5px;font-weight:700}
+.rf-t tr.es td:first-child b::after{content:' estimado';font-size:10px;color:#8A5A00;background:#FFF4DB;border-radius:6px;padding:1px 5px;margin-left:5px;font-weight:700}
+.rf-t tr.ts td:first-child b::after{content:' teste';font-size:10px;color:#24406E;background:#EEF3FC;border-radius:6px;padding:1px 5px;margin-left:5px;font-weight:700}
+.rf-up{color:#A1271F;font-weight:700}.rf-dn{color:#0b5f43;font-weight:700}
+.rf-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.rf-bar{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:13px}.rf-bar span{flex:0 0 46px;font-weight:700}.rf-bar i{display:block;height:14px;border-radius:7px;background:#0A1630;min-width:2px}.rf-bar i.hj{background:#B9C3D6}.rf-bar em{font-style:normal;color:#4A5875;white-space:nowrap}
+.rf-cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.rf-cmp>div{border:1.5px solid #E1E6EF;border-radius:16px;padding:14px;background:#fff}.rf-cmp>div.win{border-color:#0E7A5A;background:#F2FBF6}
+.rf-cmp h4{margin:0 0 8px;font-size:14px}.rf-cmp .rs-t td{padding:5px 2px;font-size:13px}
+.rf-ver{border-radius:16px;padding:14px 16px;font-size:14.5px;line-height:1.55;margin-bottom:12px}.rf-ver.sair{background:#EEFAF3;color:#0b5f43}.rf-ver.ficar{background:#EEF3FC;color:#24406E}.rf-ver.depende{background:#FFF7E6;color:#7A4E00}
+@media (max-width:640px){.rf-cmp{grid-template-columns:1fr}.rf-t{font-size:12.5px}}
+@media print{.rf-tabs,.rf-f,.rf-al{display:none!important}.rf-p .rs{display:block}}
 footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{color:#fff}
 @media (max-width:640px){.hero h1{font-size:38px}nav .lk{display:none}.card{padding:22px}.it{flex-wrap:wrap;row-gap:2px}.it .d{order:5;flex:1 1 100%;white-space:normal}.it .n{flex:1 1 auto}.it .v{min-width:0}}
 </style>
@@ -110,7 +128,7 @@ footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{c
 <div class="hero">
 <span class="tag">FERRAMENTAS GRÁTIS · SEM CADASTRO</span>
 <h1 class="g">Tudo o que o <span>escritório de contabilidade</span> usa no dia a dia.</h1>
-<p>DANFE em PDF a partir do XML, conferência de chave de acesso, consulta completa de CNPJ e de CNAE com o anexo do Simples Nacional, calculadora de rescisão trabalhista e emissor de <span style="white-space:nowrap">NFS-e</span> para as suas empresas clientes. Direto no navegador, sem instalar nada.</p>
+<p>DANFE em PDF a partir do XML, conferência de chave de acesso, consulta completa de CNPJ e de CNAE com o anexo do Simples Nacional, calculadora de rescisão trabalhista, simulador da reforma tributária e emissor de <span style="white-space:nowrap">NFS-e</span> para as suas empresas clientes. Direto no navegador, sem instalar nada.</p>
 <div class="atal"><a class="bt lim" href="#ferramentas">Ver todas as ferramentas</a><a class="bt cla" href="/site/cadastro?plano=nfse" style="border-color:#fff">Emissor de NFS-e</a></div>
 </div>
 </div>
@@ -124,6 +142,7 @@ footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{c
 <div class="fc"><span class="sel gratis">GRÁTIS</span><h3 class="g">Consulta de CNPJ completa</h3><p>Situação cadastral, Simples Nacional e MEI, CNAE principal e secundários, sócios e endereço da empresa.</p><a class="bt esc" href="#cnpj">Abrir ferramenta</a></div>
 <div class="fc"><span class="sel gratis">GRÁTIS</span><h3 class="g">Consulta CNAE + Anexos do Simples Nacional</h3><p>Digite a atividade ou o código CNAE e veja o anexo provável do Simples, se há Fator R e se a atividade permite MEI.</p><a class="bt esc" href="#cnae">Abrir ferramenta</a></div>
 <div class="fc"><span class="sel gratis">GRÁTIS</span><h3 class="g">Calculadora de rescisão trabalhista</h3><p>Saldo de salário, aviso prévio, férias, 13º, multa do FGTS e descontos de INSS e IRRF com as tabelas de 2026.</p><a class="bt esc" href="#rescisao">Abrir ferramenta</a></div>
+<div class="fc"><span class="sel gratis">GRÁTIS</span><h3 class="g">Simulador da reforma tributária</h3><p>Veja o preço de venda, a carga da empresa e se vale sair do DAS com o IBS/CBS, ano a ano de 2026 a 2033, já com a CBS de 10,5% de 2027.</p><a class="bt esc" href="#reforma">Abrir ferramenta</a></div>
 <div class="fc pago"><span class="sel">PAGO · R$ 159,90/mês</span><h3 class="g">Emissor de NFS-e para escritórios</h3><p>Emita a NFS-e do Padrão Nacional das suas empresas clientes num lugar só, com a procuração do escritório. Sem limite de empresas.</p><a class="bt esc" href="/site/cadastro?plano=nfse">Contratar</a></div>
 <div class="fc breve"><span class="sel">EM BREVE</span><h3 class="g">Tarefas e obrigações acessórias</h3><p>Controle as tarefas do escritório e as obrigações de cada cliente, com responsáveis, prazos e entregas.</p><button class="bt esc" disabled>Em breve</button></div>
 </section>
@@ -199,6 +218,58 @@ footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{c
 <div class="rs-o" id="rsRes"><div class="rs-vz">Preencha os dados e clique em <b>Calcular rescisão</b>.</div></div>
 </div>
 <p class="cn-av">Cálculo estimativo. Não considera convenção coletiva, insalubridade ou periculosidade, faltas, férias em dobro, estabilidades nem rescisão antecipada do contrato de experiência. Férias e aviso prévio indenizados não têm INSS nem IRRF. Confira sempre com o contador.</p>
+</section>
+</div>
+
+<div class="tool" id="t-reforma"><a class="volta" href="#ferramentas">← Todas as ferramentas</a>
+<section class="card" id="reforma">
+<div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-6"/><path d="M16 8h4v4"/></svg></div>
+<h2 class="g">Simulador da reforma tributária</h2>
+<p class="sub">IBS e CBS substituem PIS, Cofins, ICMS e ISS aos poucos, de 2026 a 2033. Simule o efeito no preço, na carga da empresa e no Simples Nacional. A CBS de 2027 já usa a alíquota de referência de <b>10,5%</b> fixada pelo Senado (Resolução nº 61/2026).</p>
+<div class="rf-tabs" id="rfTabs"><button class="on" data-rf="preco">Preço do produto ou serviço</button><button data-rf="carga">Carga da empresa</button><button data-rf="simples">Simples: ficar ou sair</button><button data-rf="tempo">Linha do tempo</button></div>
+<details class="rf-al"><summary>Alíquotas usadas no simulador (pode mudar)</summary>
+<div class="rs-f rs-r"><label>CBS — alíquota de referência (%)<input id="rfCbs" inputmode="decimal" value="10,5"></label><label>IBS cheio, a partir de 2033 (%) <small>estimativa</small><input id="rfIbs" inputmode="decimal" value="17,4"></label></div>
+<p>A CBS de 2027 é oficial; de 2028 em diante o Senado fixa um valor novo a cada ano. O IBS cheio ainda não foi definido: usamos 17,4% para a soma ficar perto da estimativa de 27,91% do Comitê Gestor do IBS.</p></details>
+
+<div class="rf-p on" id="rf-preco"><div class="rs">
+<div class="rs-f rf-f">
+<label>Preço de venda hoje (R$)<input id="rpPreco" data-rs inputmode="decimal" placeholder="R$ 0,00"></label>
+<div class="rs-r"><label>ICMS no preço (%)<input id="rpIcms" inputmode="decimal" placeholder="Ex.: 20,5"></label><label>ISS no preço (%)<input id="rpIss" inputmode="decimal" placeholder="Ex.: 5"></label></div>
+<label>PIS e Cofins no preço<select id="rpPc"><option value="3,65">3,65% — Lucro Presumido (cumulativo)</option><option value="9,25">9,25% — Lucro Real (não cumulativo)</option><option value="0">Não tem</option></select></label>
+<label>Tipo do produto ou serviço na reforma<select id="rpRed"><option value="padrao">Alíquota padrão</option><option value="r30">Redução de 30% (profissões regulamentadas)</option><option value="r60">Redução de 60% (saúde, educação, alimentos, insumos agro…)</option><option value="zero">Alíquota zero (cesta básica nacional e outros)</option></select></label>
+<button class="bt esc" id="rpBt" style="width:100%;margin-top:6px">Simular preço</button><div id="rpErro"></div>
+</div>
+<div class="rs-o" id="rpRes"><div class="rs-vz">Informe o preço e os impostos de hoje e clique em <b>Simular preço</b>.</div></div>
+</div></div>
+
+<div class="rf-p" id="rf-carga"><div class="rs">
+<div class="rs-f rf-f">
+<label>Regime de hoje<select id="rcReg"><option value="presumido">Lucro Presumido</option><option value="real">Lucro Real</option></select></label>
+<label>Faturamento no ano (R$)<input id="rcFat" data-rs inputmode="decimal" placeholder="R$ 0,00"></label>
+<div class="rs-r"><label>Compras de mercadorias e insumos no ano<input id="rcCom" data-rs inputmode="decimal" placeholder="R$ 0,00"></label><label>Outras despesas com nota <small>(aluguel, energia, serviços)</small><input id="rcDes" data-rs inputmode="decimal" placeholder="R$ 0,00"></label></div>
+<div class="rs-r"><label>ICMS pago (% do faturamento)<input id="rcIcms" inputmode="decimal" placeholder="Já com os créditos"></label><label>ISS pago (% do faturamento)<input id="rcIss" inputmode="decimal" placeholder="Ex.: 5"></label></div>
+<label>Tipo da maior parte das vendas<select id="rcRed"><option value="padrao">Alíquota padrão</option><option value="r30">Redução de 30% (profissões regulamentadas)</option><option value="r60">Redução de 60% (saúde, educação, alimentos, insumos agro…)</option><option value="zero">Alíquota zero (cesta básica nacional e outros)</option></select></label>
+<button class="bt esc" id="rcBt" style="width:100%;margin-top:6px">Simular carga</button><div id="rcErro"></div>
+</div>
+<div class="rs-o" id="rcRes"><div class="rs-vz">Informe os números do ano e clique em <b>Simular carga</b>.</div></div>
+</div></div>
+
+<div class="rf-p" id="rf-simples"><div class="rs">
+<div class="rs-f rf-f">
+<label>Faturamento no ano (R$)<input id="rsnFat" data-rs inputmode="decimal" placeholder="R$ 0,00"></label>
+<label>Compras com nota no ano <small>(mercadorias, insumos, serviços)</small><input id="rsnCom" data-rs inputmode="decimal" placeholder="R$ 0,00"></label>
+<div class="rs-r"><label>Alíquota efetiva do DAS (%)<input id="rsnDas" inputmode="decimal" placeholder="Ex.: 7,3"></label><label>Ano da simulação<select id="rsnAno"><option value="2027">2027</option><option value="2028">2028</option><option value="2029">2029</option><option value="2030">2030</option><option value="2031">2031</option><option value="2032">2032</option><option value="2033" selected>2033</option></select></label></div>
+<label>Anexo do Simples<select id="rsnAnx"><option value="I">Anexo I — Comércio</option><option value="II">Anexo II — Indústria</option><option value="III">Anexo III — Serviços</option><option value="IV">Anexo IV — Serviços (obra, limpeza, vigilância, advocacia)</option><option value="V">Anexo V — Serviços intelectuais</option></select></label>
+<label>Tipo do produto ou serviço na reforma<select id="rsnRed"><option value="padrao">Alíquota padrão</option><option value="r30">Redução de 30% (profissões regulamentadas)</option><option value="r60">Redução de 60% (saúde, educação, alimentos, insumos agro…)</option><option value="zero">Alíquota zero (cesta básica nacional e outros)</option></select></label>
+<label>Quem compra da empresa?<select id="rsnCli"><option value="empresas">Principalmente empresas</option><option value="consumidor">Principalmente consumidor final</option></select></label>
+<button class="bt esc" id="rsnBt" style="width:100%;margin-top:6px">Comparar</button><div id="rsnErro"></div>
+</div>
+<div class="rs-o" id="rsnRes"><div class="rs-vz">Informe os dados da empresa e clique em <b>Comparar</b>.</div></div>
+</div></div>
+
+<div class="rf-p" id="rf-tempo"><div class="rf-scroll" id="rtRes"></div></div>
+
+<p class="cn-av">Simulação estimativa e simplificada. Não considera Imposto Seletivo, IPI, ICMS-ST, DIFAL, benefícios fiscais estaduais, créditos presumidos, regimes específicos (combustíveis, financeiro, imóveis…) nem compras de fornecedores do Simples (que dão menos crédito). As alíquotas de 2028 em diante e o IBS cheio são estimativas. Confira sempre com o contador.</p>
 </section>
 </div>
 
@@ -524,6 +595,125 @@ addEventListener('DOMContentLoaded', () => {
     q('#rsAniv').value = 'nao'; q('#rsAdiSim').value = 'nao'; mostrarOpcoes();
     q('#rsRes').innerHTML = '<div class="rs-vz">Preencha os dados e clique em <b>Calcular rescisão</b>.</div>';
     q('#rescisao').scrollIntoView({ behavior:'smooth', block:'start' }); setTimeout(() => q('#rsSal').focus(), 300);
+  });
+});
+</script>
+<script src="/site/reforma.js"></script>
+<script>
+/* ---------- Simulador da reforma tributária (conta em site/reforma.js) ---------- */
+addEventListener('DOMContentLoaded', () => {
+  const F = window.REFORMA, q = s => document.querySelector(s), n = F.num;
+  const brl = v => (Number(v) || 0).toLocaleString('pt-BR', { style:'currency', currency:'BRL' });
+  const escR = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+  const par = () => ({ cbsRef:n(q('#rfCbs').value), ibsCheio:n(q('#rfIbs').value) });
+  const VAZIO = { rp:'Informe o preço e os impostos de hoje e clique em <b>Simular preço</b>.', rc:'Informe os números do ano e clique em <b>Simular carga</b>.', rsn:'Informe os dados da empresa e clique em <b>Comparar</b>.' };
+  const cls = A => A.teste ? 'ts' : A.estimado ? 'es' : 'of';
+  const dif = (v, rs) => v > 0 ? `<span class="rf-up">+${rs ? brl(v) : F.pct(v)}</span>` : v < 0 ? `<span class="rf-dn">−${rs ? brl(-v) : F.pct(-v)}</span>` : '—';
+  const barras = (lista, max) => lista.map(([r, v, hj, c]) => `<div class="rf-bar"><span>${r}</span><i class="${hj ? 'hj' : ''}" style="width:${max ? Math.max(1, v / max * 62) : 1}%"></i><em>${brl(v)}${c != null ? ' · ' + F.pct(c) + ' do faturamento' : ''}</em></div>`).join('');
+  const acoes = id => `<div class="rs-ac"><button class="bt esc" onclick="print()">Imprimir / salvar PDF</button><button class="bt cla" data-rfnovo="${id}">Nova simulação</button></div>`;
+  const erro = (id, m) => { q('#' + id + 'Erro').innerHTML = m ? `<div class="msg err">${escR(m)}</div>` : ''; return !m; };
+  const mostrar = (id, html) => { q('#' + id + 'Res').innerHTML = html; if (innerWidth < 820) q('#' + id + 'Res').scrollIntoView({ behavior:'smooth', block:'start' }); };
+
+  // abas
+  function aba(k){
+    document.querySelectorAll('#rfTabs button').forEach(b => b.classList.toggle('on', b.dataset.rf === k));
+    document.querySelectorAll('.rf-p').forEach(p => p.classList.toggle('on', p.id === 'rf-' + k));
+    if (k === 'tempo') tempo();
+  }
+  q('#rfTabs').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b) aba(b.dataset.rf); });
+  // campos em reais
+  document.querySelectorAll('#reforma [data-rs]').forEach(el => {
+    el.addEventListener('blur', () => { el.value = el.value.trim() ? 'R$ ' + F.fmtRS(n(el.value)) : ''; });
+    el.addEventListener('focus', () => { if (el.value.trim()) { el.value = F.fmtRS(n(el.value)); setTimeout(() => el.select(), 0); } });
+  });
+
+  function precoSim(){
+    const d = { preco:q('#rpPreco').value, icms:q('#rpIcms').value, iss:q('#rpIss').value, pisCof:q('#rpPc').value, reducao:q('#rpRed').value };
+    if (n(d.preco) <= 0) return erro('rp', 'Informe o preço de venda de hoje.');
+    if (n(d.icms) + n(d.iss) + n(d.pisCof) >= 100) return erro('rp', 'A soma dos impostos no preço precisa ser menor que 100%.');
+    erro('rp', '');
+    const r = F.preco(d, par()), h = r.hoje, fim = r.anos[r.anos.length - 1];
+    const linhas = r.anos.map(A => `<tr class="${cls(A)}"><td><b>${A.ano}</b></td><td>${brl(A.antigosValor)}</td><td>${A.teste ? '<small>compensado</small>' : brl(A.cbsValor + A.ibsValor)}</td><td><b>${brl(A.total)}</b></td><td>${dif(A.variacao)}</td></tr>`).join('');
+    const max = Math.max(h.preco, ...r.anos.map(A => A.total));
+    mostrar('rp', `<div class="rs-liq"><span>Preço em 2033 para receber o mesmo líquido de hoje</span><b>${brl(fim.total)}</b><span>${fim.variacao >= 0 ? '+' : '−'}${F.pct(Math.abs(fim.variacao))} sobre ${brl(h.preco)}</span></div>
+      <div class="rf-scroll"><table class="rf-t"><tr><th>Ano</th><th title="ICMS, ISS, PIS e Cofins">Antigos</th><th>CBS+IBS</th><th>Preço</th><th>Variação</th></tr>
+      <tr class="hj"><td>Hoje</td><td>${brl(h.tributos)}</td><td>—</td><td>${brl(h.preco)}</td><td>—</td></tr>${linhas}</table></div>
+      <div style="margin-top:12px">${barras([['Hoje', h.preco, 1], ...r.anos.map(A => [A.ano, A.total])], max)}</div>
+      <div class="rs-n"><div>• A empresa recebe <b>${brl(h.liquido)}</b> líquido por venda hoje; a simulação mantém esse valor em todos os anos.</div>
+      <div>• CBS e IBS são cobrados <b>por fora</b> (somados ao preço) e não entram na base do ICMS e do ISS.</div>
+      <div>• Quem compra para revender ou usar na empresa (regime regular) aproveita a CBS e o IBS como <b>crédito</b>: em 2033, ${brl(fim.credito)} por venda.</div>
+      <div>• Não considera os créditos das compras da própria empresa, que tendem a baixar o custo e o preço.</div></div>${acoes('rp')}`);
+  }
+
+  function cargaSim(){
+    const d = { regime:q('#rcReg').value, fat:q('#rcFat').value, compras:q('#rcCom').value, despesas:q('#rcDes').value, icms:q('#rcIcms').value, iss:q('#rcIss').value, reducao:q('#rcRed').value };
+    if (n(d.fat) <= 0) return erro('rc', 'Informe o faturamento do ano.');
+    erro('rc', '');
+    const r = F.carga(d, par()), h = r.hoje, fim = r.anos[r.anos.length - 1];
+    const linhas = r.anos.map(A => `<tr class="${cls(A)}"><td><b>${A.ano}</b></td><td>${brl(A.antigos)}</td><td>${A.teste ? '<small>compensado</small>' : brl(A.novos)}</td><td><b>${brl(A.total)}</b></td><td>${dif(A.diferenca, 'R$')}</td></tr>`).join('');
+    const sobra = r.anos.some(A => A.sobra > 0);
+    const max = Math.max(h.total, ...r.anos.map(A => A.total));
+    mostrar('rc', `<div class="rs-liq"><span>Imposto sobre o consumo em 2033</span><b>${brl(fim.total)}</b><span>${F.pct(fim.cargaPct)} do faturamento · hoje ${brl(h.total)} (${F.pct(h.cargaPct)})</span></div>
+      <div class="rf-scroll"><table class="rf-t"><tr><th>Ano</th><th title="ICMS, ISS, PIS e Cofins">Antigos</th><th>CBS+IBS</th><th>Total</th><th>× hoje</th></tr>
+      <tr class="hj"><td>Hoje</td><td>${brl(h.total)}</td><td>—</td><td>${brl(h.total)}</td><td>—</td></tr>${linhas}</table></div>
+      <div style="margin-top:12px">${barras([['Hoje', h.total, 1, h.cargaPct], ...r.anos.map(A => [A.ano, A.total, 0, A.cargaPct])], max)}</div>
+      <div class="rs-n"><div>• Hoje: PIS/Cofins ${brl(h.pisCof)}${d.regime === 'real' ? ' (9,25% descontando compras e despesas)' : ' (3,65% sobre o faturamento)'}, ICMS ${brl(h.icms)} e ISS ${brl(h.iss)}.</div>
+      <div>• Em 2033: CBS e IBS de ${brl(fim.debito)} nas vendas, menos ${brl(fim.credito)} de crédito das compras e despesas com nota.</div>
+      <div>• Na reforma quase toda compra com nota dá crédito (inclusive aluguel, energia e serviços), se o fornecedor for do regime regular.</div>
+      ${sobra ? '<div>• Em algum ano o crédito passou do débito: a sobra fica para os meses seguintes ou pode ser pedida de volta (ressarcimento).</div>' : ''}</div>${acoes('rc')}`);
+  }
+
+  function simplesSim(){
+    const d = { fat:q('#rsnFat').value, compras:q('#rsnCom').value, das:q('#rsnDas').value, anexo:q('#rsnAnx').value, reducao:q('#rsnRed').value, ano:q('#rsnAno').value };
+    if (n(d.fat) <= 0) return erro('rsn', 'Informe o faturamento do ano.');
+    if (n(d.das) <= 0) return erro('rsn', 'Informe a alíquota efetiva do DAS (ex.: 7,3).');
+    erro('rsn', '');
+    const r = F.simples(d, par()), fi = r.ficar, sa = r.sair, emp = q('#rsnCli').value === 'empresas';
+    let ver;
+    if (r.conclusao === 'sair') ver = ['sair', `<b>Recolher IBS/CBS por fora sai mais barato</b> em ${r.ano.ano} (${brl(-r.custoExtra)} a menos no ano) e ainda dá ${brl(r.creditoExtra)} a mais de crédito para quem compra da empresa.`];
+    else if (r.conclusao === 'depende' && emp) ver = ['depende', `<b>Vale avaliar sair.</b> Por fora a empresa paga ${brl(r.custoExtra)} a mais no ano, mas os clientes ganham ${brl(r.creditoExtra)} a mais de crédito. Para quem vende para empresas, isso ajuda a não perder cliente e a negociar o preço.`];
+    else if (r.conclusao === 'depende') ver = ['ficar', `<b>Ficar com tudo no DAS tende a ser melhor.</b> Por fora custaria ${brl(r.custoExtra)} a mais no ano, e o consumidor final não aproveita crédito.`];
+    else ver = ['ficar', `<b>Ficar com tudo no DAS sai melhor.</b> Por fora custaria ${brl(r.custoExtra)} a mais no ano, mais do que o crédito extra que os clientes ganhariam (${brl(r.creditoExtra)}).`];
+    const win = r.conclusao === 'sair' || (r.conclusao === 'depende' && emp) ? 'sair' : 'ficar';
+    mostrar('rsn', `<div class="rf-ver ${ver[0]}">${ver[1]}</div>
+      <div class="rf-cmp"><div class="${win === 'ficar' ? 'win' : ''}"><h4>Ficar com tudo no DAS</h4><table class="rs-t">
+        <tr><td>DAS no ano</td><td>${brl(fi.das)}</td></tr><tr class="tt"><td>Total</td><td>${brl(fi.total)}</td></tr>
+        <tr><td>Crédito para quem compra</td><td>${brl(fi.creditoCliente)}</td></tr></table></div>
+      <div class="${win === 'sair' ? 'win' : ''}"><h4>IBS/CBS por fora</h4><table class="rs-t">
+        <tr><td>DAS sem IBS/CBS</td><td>${brl(sa.das)}</td></tr><tr><td>CBS + IBS nas vendas</td><td>${brl(sa.debito)}</td></tr>
+        <tr class="ng"><td>Crédito das compras</td><td>- ${brl(sa.credito)}</td></tr><tr><td>CBS + IBS a pagar</td><td>${brl(sa.porFora)}</td></tr>
+        <tr class="tt"><td>Total</td><td>${brl(sa.total)}</td></tr><tr><td>Crédito para quem compra</td><td>${brl(sa.creditoCliente)}</td></tr></table></div></div>
+      <div class="rs-n"><div>• No ${escR(r.anexo.nome.split(' — ')[0])}, cerca de ${F.pct(r.parteNovaPct)} do DAS de ${r.ano.ano} corresponde a CBS/IBS (antes PIS/Cofins${r.ano.antigos < 1 ? ' e parte do ' + (/III|IV|V/.test(d.anexo) ? 'ISS' : 'ICMS') : ''}).</div>
+      <div>• No DAS, o cliente só aproveita como crédito o IBS/CBS que está dentro do DAS. Por fora, aproveita tudo o que está na nota.</div>
+      <div>• A opção por recolher por fora é feita em setembro (vale para o 1º semestre seguinte) e em abril (2º semestre).</div>
+      ${sa.sobra > 0 ? `<div>• Por fora sobrariam ${brl(sa.sobra)} de crédito no ano, que podem ser usados depois ou pedidos de volta.</div>` : ''}
+      <div>• Proporção do DAS pela 1ª faixa do anexo; nas faixas maiores muda um pouco.</div></div>${acoes('rsn')}`);
+  }
+
+  function tempo(){
+    const L = F.linhaDoTempo(par());
+    q('#rtRes').innerHTML = `<table class="rf-t"><tr><th>Ano</th><th>CBS</th><th>IBS</th><th>ICMS/ISS</th><th>PIS/Cofins</th><th style="text-align:left">O que muda</th></tr>`
+      + L.map(A => `<tr class="${cls(A)}"><td><b>${A.ano}</b></td><td>${F.pct(A.cbs)}</td><td>${F.pct(A.ibs)}</td><td>${A.antigos ? F.pct(A.antigos * 100) : 'acabou'}</td><td>${A.pisCof ? 'normal' : 'acabou'}</td><td style="text-align:left;white-space:normal;min-width:220px">${escR(A.texto)}</td></tr>`).join('')
+      + `</table><div class="rs-n"><div>• Alíquotas da tabela = alíquota padrão. Com redução de 60%, por exemplo, paga-se 40% delas; na alíquota zero, nada.</div>
+      <div>• Reduções: <b>30%</b> para profissões regulamentadas (advogado, contador, engenheiro…); <b>60%</b> para saúde, educação, alimentos, insumos agropecuários, transporte coletivo e outros; <b>zero</b> para a cesta básica nacional e alguns medicamentos e serviços.</div>
+      <div>• Simples Nacional: continua pagando tudo no DAS, com a opção de recolher IBS/CBS por fora a partir de 2027.</div></div>
+      <div class="rs-ac"><button class="bt esc" onclick="print()">Imprimir / salvar PDF</button></div>`;
+  }
+
+  q('#rpBt').addEventListener('click', precoSim); q('#rcBt').addEventListener('click', cargaSim); q('#rsnBt').addEventListener('click', simplesSim);
+  ['#rfCbs', '#rfIbs'].forEach(s => q(s).addEventListener('change', () => {
+    if (q('#rf-tempo').classList.contains('on')) tempo();
+    if (q('#rpRes .rs-ac')) precoSim(); if (q('#rcRes .rs-ac')) cargaSim(); if (q('#rsnRes .rs-ac')) simplesSim();
+  }));
+  q('#reforma').addEventListener('click', ev => {
+    const b = ev.target.closest('[data-rfnovo]'); if (!b) return; const id = b.dataset.rfnovo;
+    q('#rf-' + { rp:'preco', rc:'carga', rsn:'simples' }[id]).querySelectorAll('input').forEach(i => i.value = '');
+    q('#' + id + 'Res').innerHTML = `<div class="rs-vz">${VAZIO[id]}</div>`;
+    q('#reforma').scrollIntoView({ behavior:'smooth', block:'start' });
+  });
+  q('#reforma').addEventListener('keydown', ev => {
+    if (ev.key !== 'Enter' || ev.target.tagName !== 'INPUT') return;
+    const p = ev.target.closest('.rf-p'); if (p) p.querySelector('.rs-f .bt').click();
   });
 });
 </script>
