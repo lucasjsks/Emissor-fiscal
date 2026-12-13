@@ -189,6 +189,11 @@ begin
       dados := (dados - 'servico') || '{"modulo":"comercio"}'::jsonb;
     end if;
   end if;
+  -- campos que só o servidor ou o suporte gravam (plano, mensalidade, limites, funcionários, ambiente, certificado...):
+  -- dentro desta função os gatilhos de proteção não barram, então tira aqui (correção de segurança de 13/12/2026)
+  dados := coalesce(dados, '{}'::jsonb) - 'id' - 'termos' - 'assinatura' - 'plano' - 'sem_mensalidade' - 'liberar_tipo' - 'mensalidade_manual'
+    - 'mensalidade_especial' - 'limite_caixas' - 'limite_funcionarios' - 'funcionarios' - 'senha_gerente' - 'limite_nfse' - 'nfse_ambiente'
+    - 'nfse_cert' - 'ambiente' - 'certificado' - 'contador_envio' - 'contador_hist' - 'mde' - 'numeracao';
   insert into public.docs (path, col, empresa_id, data)
     values ('empresas/' || novo, 'empresas', novo, coalesce(dados, '{}'::jsonb) || jsonb_build_object('id', novo, 'termos', meta->'termos' || jsonb_build_object('por', auth.uid())));
   insert into public.membros (empresa_id, user_id, papel) values (novo, auth.uid(), 'dono');
@@ -282,14 +287,14 @@ create or replace function public.definir_sem_mensalidade(p_doc text, p_sem bool
 language plpgsql security definer set search_path = public as $$
 declare n int;
 begin
-  if current_user in ('authenticated', 'anon') and not public.eh_admin() then raise exception 'Sem permissão.'; end if;
+  if current_setting('role', true) in ('authenticated', 'anon') and not public.eh_admin() then raise exception 'Sem permissão.'; end if; -- em security definer o current_user é o dono da função; o papel de quem chamou fica em 'role'
   update public.docs set data = case when p_sem then jsonb_set(data, '{sem_mensalidade}', 'true'::jsonb, true) else data - 'sem_mensalidade' end
    where col = 'empresas' and public.doc_empresa(data) = regexp_replace(p_doc, '\D', '', 'g');
   get diagnostics n = row_count;
   if n = 0 then raise exception 'Nenhuma empresa com esse CNPJ/CPF.'; end if;
   return case when p_sem then 'Empresa sem mensalidade: a cobrança automática não cria assinatura para ela.' else 'Empresa volta a ter mensalidade.' end;
 end $$;
-revoke execute on function public.definir_sem_mensalidade(text, boolean) from public, anon;
+revoke execute on function public.definir_sem_mensalidade(text, boolean) from public, anon, authenticated; -- só SQL Editor (suporte)
 
 -- TIPO DE CADASTRO (CNPJ/CPF): depois do cadastro a tela só mostra o tipo escolhido (pedido do Lucas, 26/11/2026).
 -- Quem abriu o CNPJ: o suporte libera a troca no SQL Editor: select public.liberar_troca_cadastro('CPF ou CNPJ', true);
@@ -297,14 +302,14 @@ create or replace function public.liberar_troca_cadastro(p_doc text, p_liberar b
 language plpgsql security definer set search_path = public as $$
 declare n int;
 begin
-  if current_user in ('authenticated', 'anon') and not public.eh_admin() then raise exception 'Sem permissão.'; end if;
+  if current_setting('role', true) in ('authenticated', 'anon') and not public.eh_admin() then raise exception 'Sem permissão.'; end if; -- em security definer o current_user é o dono da função; o papel de quem chamou fica em 'role'
   update public.docs set data = case when p_liberar then jsonb_set(data, '{liberar_tipo}', 'true'::jsonb, true) else data - 'liberar_tipo' end
    where col = 'empresas' and public.doc_empresa(data) = regexp_replace(p_doc, '\D', '', 'g');
   get diagnostics n = row_count;
   if n = 0 then raise exception 'Nenhuma empresa com esse CNPJ/CPF.'; end if;
   return case when p_liberar then 'Troca liberada: o dono abre Empresa → Editar e escolhe CNPJ ou CPF. Depois, rode de novo com false.' else 'Tipo de cadastro travado de novo.' end;
 end $$;
-revoke execute on function public.liberar_troca_cadastro(text, boolean) from public, anon;
+revoke execute on function public.liberar_troca_cadastro(text, boolean) from public, anon, authenticated; -- só SQL Editor (suporte)
 
 -- PAINEL NOTAONE (pedido do Lucas, 26/11/2026): resumo de todas as empresas, só para quem está na tabela admins.
 -- Para se cadastrar como administrador (uma vez, no SQL Editor):
@@ -441,7 +446,7 @@ create or replace function public.definir_ramo(p_doc text, p_ramo text) returns 
 language plpgsql security definer set search_path = public as $$
 declare n int;
 begin
-  if current_user in ('authenticated', 'anon') and not public.eh_admin() then raise exception 'Sem permissão.'; end if;
+  if current_setting('role', true) in ('authenticated', 'anon') and not public.eh_admin() then raise exception 'Sem permissão.'; end if; -- em security definer o current_user é o dono da função; o papel de quem chamou fica em 'role'
   if p_ramo not in ('comercio', 'academia', 'protocolos', 'redes', 'nfse') then raise exception 'Ramo inválido: use comercio, redes, academia, protocolos ou nfse.'; end if;
   update public.docs set data = (data - 'modulo' - 'servico') || case when p_ramo = 'comercio' then '{"modulo":"comercio"}'::jsonb
       when p_ramo = 'redes' then '{"modulo":"industria","servico":"redes"}'::jsonb else jsonb_build_object('modulo', 'servico', 'servico', p_ramo) end
@@ -450,14 +455,14 @@ begin
   if n = 0 then raise exception 'Nenhuma empresa com esse CNPJ/CPF.'; end if;
   return 'Ramo alterado para ' || p_ramo || '. Depois, escolha o plano certo em Empresa → Plano.';
 end $$;
-revoke execute on function public.definir_ramo(text, text) from public, anon;
+revoke execute on function public.definir_ramo(text, text) from public, anon, authenticated; -- só SQL Editor (suporte)
 
 -- suporte: libera mais caixas para uma empresa. No SQL Editor do Supabase: select public.definir_limite_caixas('CNPJ', 3);
 create or replace function public.definir_limite_caixas(p_cnpj text, p_limite int) returns text
 language plpgsql security definer set search_path = public as $$
 declare n int;
 begin
-  if current_user in ('authenticated', 'anon') and not public.eh_admin() then raise exception 'Sem permissão.'; end if;
+  if current_setting('role', true) in ('authenticated', 'anon') and not public.eh_admin() then raise exception 'Sem permissão.'; end if; -- em security definer o current_user é o dono da função; o papel de quem chamou fica em 'role'
   if p_limite < 1 or p_limite > 50 then raise exception 'Limite inválido.'; end if;
   update public.docs set data = jsonb_set(data, '{limite_caixas}', to_jsonb(p_limite), true)
    where col = 'empresas' and public.doc_empresa(data) = regexp_replace(p_cnpj, '\D', '', 'g');
@@ -465,7 +470,7 @@ begin
   if n = 0 then raise exception 'Nenhuma empresa com esse CNPJ/CPF.'; end if;
   return 'Limite de caixas atualizado para ' || p_limite;
 end $$;
-revoke execute on function public.definir_limite_caixas(text, int) from public, anon;
+revoke execute on function public.definir_limite_caixas(text, int) from public, anon, authenticated; -- só SQL Editor (suporte)
 
 -- EMISSOR DE NFS-e (escritório de contabilidade; pedido do Lucas, 02/12/2026): ambiente, certificado do escritório e limite de
 -- empresas clientes só o servidor grava (api/_nfse.js). Suporte aumenta o limite (padrão 10):
@@ -489,7 +494,7 @@ create or replace function public.definir_limite_nfse(p_doc text, p_limite int) 
 language plpgsql security definer set search_path = public as $$
 declare n int;
 begin
-  if current_user in ('authenticated', 'anon') and not public.eh_admin() then raise exception 'Sem permissão.'; end if;
+  if current_setting('role', true) in ('authenticated', 'anon') and not public.eh_admin() then raise exception 'Sem permissão.'; end if; -- em security definer o current_user é o dono da função; o papel de quem chamou fica em 'role'
   if p_limite < 1 or p_limite > 500 then raise exception 'Limite inválido.'; end if;
   update public.docs set data = jsonb_set(data, '{limite_nfse}', to_jsonb(p_limite), true)
    where col = 'empresas' and public.doc_empresa(data) = regexp_replace(p_doc, '\D', '', 'g');
@@ -497,7 +502,7 @@ begin
   if n = 0 then raise exception 'Nenhuma empresa com esse CNPJ/CPF.'; end if;
   return 'Limite de empresas da NFS-e atualizado para ' || p_limite;
 end $$;
-revoke execute on function public.definir_limite_nfse(text, int) from public, anon;
+revoke execute on function public.definir_limite_nfse(text, int) from public, anon, authenticated; -- só SQL Editor (suporte)
 
 -- FUNCIONÁRIOS: o dono cria o acesso pelo sistema (api/equipe.js). Limite do plano em limite_funcionarios (padrão 2).
 -- A tela não muda o limite (gatilho abaixo); o suporte libera mais: select public.definir_limite_funcionarios('CNPJ ou CPF', 3);
@@ -521,7 +526,7 @@ create or replace function public.definir_limite_funcionarios(p_doc text, p_limi
 language plpgsql security definer set search_path = public as $$
 declare n int;
 begin
-  if current_user in ('authenticated', 'anon') and not public.eh_admin() then raise exception 'Sem permissão.'; end if;
+  if current_setting('role', true) in ('authenticated', 'anon') and not public.eh_admin() then raise exception 'Sem permissão.'; end if; -- em security definer o current_user é o dono da função; o papel de quem chamou fica em 'role'
   if p_limite < 0 or p_limite > 50 then raise exception 'Limite inválido.'; end if;
   update public.docs set data = jsonb_set(data, '{limite_funcionarios}', to_jsonb(p_limite), true)
    where col = 'empresas' and public.doc_empresa(data) = regexp_replace(p_doc, '\D', '', 'g');
@@ -529,7 +534,7 @@ begin
   if n = 0 then raise exception 'Nenhuma empresa com esse CNPJ/CPF.'; end if;
   return 'Limite de funcionários atualizado para ' || p_limite;
 end $$;
-revoke execute on function public.definir_limite_funcionarios(text, int) from public, anon;
+revoke execute on function public.definir_limite_funcionarios(text, int) from public, anon, authenticated; -- só SQL Editor (suporte)
 
 -- o funcionário (operador) cadastra e edita produtos, mas não mexe no custo (fica o que estava)
 create or replace function public.proteger_custo_operador() returns trigger

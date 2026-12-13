@@ -334,3 +334,14 @@ select data->>'fator' vinculo_100 from docs where path='empresas/'||:'e'||'/vinc
 select data->'insumos'->0->>'q' ficha_150 from docs where path='empresas/'||:'e'||'/in_fichas/FT';
 select public.trocar_unidade_compra(:'e', :'cfc', 0, 'XX!', 1); -- unidade inválida: falha
 reset role;
+-- segurança (13/12/2026): funções do suporte não podem ser chamadas pela tela, e criar_empresa ignora campos protegidos
+insert into auth.users (id, email, raw_user_meta_data) values ('88888888-8888-8888-8888-888888888888','ataque@x.com','{"termos":{"versao":"t"}}') on conflict do nothing;
+select pg_temp.como('88888888-8888-8888-8888-888888888888','ataque@x.com'); set role authenticated;
+select public.definir_limite_caixas('11.222.333/0001-81', 50); -- falha (permission denied)
+select public.definir_sem_mensalidade('11.222.333/0001-81', true); -- falha
+select public.definir_ramo('11.222.333/0001-81', 'academia'); -- falha
+select public.criar_empresa('{"razao":"ESPERTA","cnpj":"04252011000110","sem_mensalidade":true,"limite_funcionarios":40,"plano":{"id":"2caixas","valor":0},"mensalidade_manual":{"pago_ate":"2099-12-31"},"ambiente":"producao","assinatura":{"id":"x"}}') as eatq \gset
+select coalesce(data->>'sem_mensalidade','-') sem_mens_vazio, coalesce(data->>'limite_funcionarios','-') lim_func_vazio, coalesce(data->>'plano','-') plano_vazio,
+  coalesce(data->>'mensalidade_manual','-') mm_vazio, coalesce(data->>'ambiente','-') amb_vazio, coalesce(data->>'assinatura','-') ass_vazio from docs where path='empresas/'||:'eatq';
+reset role;
+select data->>'limite_caixas' limite_continua_3 from docs where path='empresas/'||:'e';
