@@ -448,14 +448,14 @@
     const doMes = ob.filter(o => o.venc.slice(0, 7) === mes), pct = doMes.length ? Math.round(doMes.filter(o => o.entrega).length / doMes.length * 100) : 0;
     const certs = certificados().map(c => ({ c, s:certSit(c) })).filter(x => ['vencido', 'vencendo'].includes(x.s.k));
     const tars = tarefas().filter(t => !t.feita_em && t.venc && t.venc <= diaMais(hoje, 3) && (!souFunc() || t.responsavel_id === eu()));
-    const bloco = (tit, L) => L.length ? `<h3 style="margin:12px 0 4px;font-size:14px">${tit}</h3><div class="fin-lista">${L.slice(0, 6).map(linhaOb).join('')}</div>${L.length > 6 ? `<p class="small" style="margin:4px 0 0">e mais ${L.length - 6}… <a href="#" data-act="obIr" data-f="pend">ver todas</a></p>` : ''}` : '';
+    const bloco = (tit, L) => L.length ? `<h3 style="margin:8px 0 2px;font-size:13.5px">${tit}</h3><div class="fin-lista">${L.slice(0, 6).map(linhaOb).join('')}</div>${L.length > 6 ? `<p class="small" style="margin:4px 0 0">e mais ${L.length - 6}… <a href="#" data-act="obIr" data-f="pend">ver todas</a></p>` : ''}` : '';
     return `<div class="card"><div class="row" style="align-items:center"><h3 style="margin:0;flex:1">Obrigações de ${mesNome(mes)}</h3><button class="btn sm" data-act="obIr" data-f="pend" style="flex:0 0 auto">Abrir obrigações</button></div>
-      <div class="ob-kpis" style="margin-top:10px">
+      <div class="ob-kpis" style="margin-top:8px">
         <div class="${atr.length ? 'bad' : ''}" data-act="obIr" data-f="atrasadas"><b>${atr.length}</b><span>atrasadas</span></div>
         <div class="${hj.length ? 'warn' : ''}" data-act="obIr" data-f="pend"><b>${hj.length}</b><span>vencem hoje</span></div>
         <div data-act="obIr" data-f="pend"><b>${sete.length}</b><span>próximos 7 dias</span></div>
         <div class="ok" data-act="obIr" data-f="feitas"><b>${pct}%</b><span>do mês entregue</span></div></div>
-      <div class="ob-barra" style="margin-top:10px"><i style="width:${pct}%"></i></div>
+      <div class="ob-barra"><i style="width:${pct}%"></i></div>
       ${bloco('Atrasadas', atr)}${bloco('Vencem hoje', hj)}${!atr.length && !hj.length ? bloco('Próximos 7 dias', sete) : ''}</div>
       ${certs.length || tars.length ? `<div class="pr-grid ob-grid">
         ${certs.length ? `<div class="card"><h3 style="margin-top:0">Certificados vencendo</h3><div class="fin-lista">${certs.slice(0, 5).map(({ c, s }) => `<div class="fin-l nt-l ${s.k === 'vencido' ? 'vencido' : 'hoje'}" data-act="obIrCert"><div class="fin-d"><b>${esc(titularCert(c))}</b><span>${esc(c.tipo || 'A1')} · ${dataBR(c.valido_ate)}</span></div><div class="fin-r"><span class="tag ${s.cls}">${s.txt}</span></div></div>`).join('')}</div></div>` : ''}
@@ -479,6 +479,9 @@
         ${Object.values(porOb).sort((a, b) => b.tot - a.tot).map(r => `<div><span>${esc(r.nome)}</span><span>${r.tot}</span><span>${r.feitas} (${Math.round(r.feitas / r.tot * 100)}%)</span></div>`).join('') || '<p class="empty">Sem obrigações no mês.</p>'}</div></div>`;
   }
 
+  // telas compactas (pedido do Lucas, 14/12/2026): tudo do módulo fica dentro de .ob-pg, que aperta espaços, linhas e botões
+  const pg = f => () => '<div class="ob-pg">' + f() + '</div>';
+
   /* ======================= estilo ======================= */
   function estilo(){
     if (typeof document === 'undefined' || document.getElementById('obEstilo')) return;
@@ -495,6 +498,18 @@
       .ob-oblist{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}.ob-oblist label{display:flex!important;gap:8px;align-items:flex-start;margin:0;font-size:13px;font-weight:500;padding:4px 0}.ob-oblist small{display:block;color:#5a6478;font-size:11px;font-weight:400}
       .ob-tab>div{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr;gap:8px;padding:8px 2px;border-bottom:1px solid #eef1f6;font-size:14px}.ob-tab3>div{grid-template-columns:2fr 1fr 1fr}.ob-tab .h{font-size:11px;color:#5a6478;text-transform:uppercase}
       .ob-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.ob-grid>.card{margin:0 0 12px;min-width:0}
+      .ob-pg>.row{margin:0 0 8px}.ob-pg h2{margin:0;font-size:21px}.ob-pg .card{padding:10px 12px;margin-bottom:8px}.ob-pg .card h3{font-size:15px;margin-bottom:6px}.ob-pg .row{gap:8px}
+      .ob-pg .ob-kpis{gap:6px}.ob-pg .ob-kpis>div{display:flex;align-items:baseline;gap:8px;padding:7px 10px;border-radius:10px}.ob-pg .ob-kpis b{font-size:19px;display:inline}.ob-pg .ob-kpis span{font-size:12px}
+      .ob-pg .ob-barra{height:6px;margin-top:8px}.ob-pg .ob-barra+p{margin-top:4px!important;font-size:12px}
+      .ob-pg .fin-l{padding:3px 4px;gap:10px}.ob-pg .fin-d b{font-size:13.5px}.ob-pg .fin-d span{font-size:12px}.ob-pg .fin-v{font-size:13px;min-width:44px;line-height:1.15}.ob-pg .fin-v small{font-size:10px}
+      .ob-pg .btn{padding:7px 12px;font-size:13px;min-height:0}.ob-pg .btn.sm{padding:3px 10px;font-size:12px;border-radius:8px}.ob-pg .tag{padding:2px 7px;font-size:11px}
+      .ob-pg .seg button{padding:4px 10px;font-size:12.5px}.ob-pg .seg{margin-top:6px!important}
+      .ob-pg input,.ob-pg select{height:34px;padding:5px 10px;font-size:14px;min-height:0}
+      .ob-pg .ob-ini{width:30px;height:30px;flex:0 0 30px;border-radius:9px;font-size:12px}.ob-pg .ob-mes b{min-width:130px;font-size:14px}
+      .ob-pg .dsh-kpis{gap:6px;margin-bottom:8px}.ob-pg .dsh-kpi{padding:8px 12px}.ob-pg .dsh-kpi b{font-size:20px}
+      .ob-pg .ob-tab>div{padding:5px 2px;font-size:13px}.ob-pg .ob-grid{gap:8px}.ob-pg .ob-grid>.card{margin:0 0 8px}.ob-pg h3+.fin-lista{margin-top:0}
+      .ob-pg>.small,.ob-pg p.small{margin:2px 0 6px}
+      @media(min-width:761px){.ob-pg .fin-d{flex-direction:row;align-items:baseline;gap:10px}.ob-pg .fin-d b{flex:0 0 auto;max-width:45%}.ob-pg .fin-v{display:flex;align-items:baseline;gap:5px;flex:0 0 100px;text-align:left}.ob-pg .fin-v small{display:inline;font-weight:600}.ob-pg .fin-v.ob-ini{flex:0 0 30px!important;width:30px;justify-content:center;align-items:center}}
       @media(max-width:760px){.ob-kpis,.ob-ficha{grid-template-columns:repeat(2,1fr)}.ob-oblist,.ob-grid{grid-template-columns:1fr}.ob-mes b{min-width:0;font-size:14px}.ob-tab>div{font-size:13px}}`;
     document.head.appendChild(s);
   }
@@ -604,14 +619,14 @@
     abas:[['ob_obrigacoes', 'Obrigações', true], ['ob_tarefas_v', 'Tarefas', true], ['ob_certificados', 'Certificados', true], ['ob_clientes_v', 'Clientes', true]],
     // escritório não vende produtos: fica Início, as abas do módulo, Relatórios e Empresa
     esconder:['nfe', 'clientes', 'venda', 'notas', 'compras', 'produtos', 'caixa', 'financeiro'],
-    views:{ ob_obrigacoes:vObrigacoes, ob_tarefas_v:vTarefas, ob_certificados:vCertificados, ob_clientes_v:vClientes, relatorios:vRelatorios },
+    views:{ ob_obrigacoes:pg(vObrigacoes), ob_tarefas_v:pg(vTarefas), ob_certificados:pg(vCertificados), ob_clientes_v:pg(vClientes), relatorios:pg(vRelatorios) },
     icones:{ ob_obrigacoes:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 15l2 2 4-4"/>',
       ob_tarefas_v:'<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>',
       ob_certificados:'<circle cx="12" cy="9" r="6"/><path d="M8.5 13.5L7 22l5-3 5 3-1.5-8.5"/>',
       ob_clientes_v:'<path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/>' },
     // funcionário: dá baixa, cuida de tarefas, cadastra cliente e certificado; obrigações próprias e excluir: gerente/dono
     perm:{ obCliExcluir:'empresa', obCertExcluir:'empresa', obModNovo:'empresa', obModEditar:'empresa', obModSalvar:'empresa', obModExcluir:'empresa', obModPadrao:'empresa' },
-    acoes, inicioHtml, empresaHtml, demoDados,
+    acoes, inicioHtml:pg(inicioHtml), empresaHtml, demoDados,
     equipeTextos:() => ({ titulo:'Equipe do escritório', um:'funcionário', Um:'Funcionário', varios:'funcionários', renomear:true,
       texto:'Cada funcionário entra com o nome e a senha dele (sem e-mail), vê as obrigações e tarefas do escritório (já filtradas pelas que são dele), dá baixa com o comprovante e cuida dos certificados. Ele não vê os dados da empresa.' }),
     _teste:{ OB_PADRAO, calcular, vencimentosNoMes, aplica, ajusta, ultimoUtil, nUtil, somaMes, certSit, tarSit, idEntrega } // usado pelos testes automáticos
