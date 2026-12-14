@@ -83,6 +83,9 @@ language sql stable security definer set search_path = public as $$
     -- módulo Indústria de redes: a equipe lança pedidos e mexe na produção; fichas técnicas e prestadores só gerente/dono
     when split_part(p_col, '/', 3) in ('in_pedidos','in_ops') then public.meu_papel(p_empresa) is not null
     when split_part(p_col, '/', 3) in ('in_fichas','in_prestadores') then coalesce(public.meu_papel(p_empresa) in ('dono','gerente'), false)
+    -- módulo Obrigações e certificados (escritório de contabilidade): a equipe cadastra clientes, dá baixa nas obrigações, cuida de tarefas e certificados; obrigações próprias do escritório só gerente/dono
+    when split_part(p_col, '/', 3) in ('ob_clientes','ob_entregas','ob_tarefas','ob_certificados') then public.meu_papel(p_empresa) is not null
+    when split_part(p_col, '/', 3) = 'ob_modelos' then coalesce(public.meu_papel(p_empresa) in ('dono','gerente'), false)
     -- módulo Emissor de NFS-e: a equipe guarda tomadores; empresas clientes (ns_empresas) e notas (ns_notas) só o servidor grava (api/_nfse.js)
     when split_part(p_col, '/', 3) = 'ns_tomadores' then public.meu_papel(p_empresa) is not null
     else false
@@ -99,7 +102,9 @@ language sql stable security definer set search_path = public as $$
     -- empresa com notas não pode ser apagada (guarda fiscal obrigatória)
     when p_col = 'empresas' then coalesce(public.meu_papel(p_empresa) = 'dono', false)
       and not exists (select 1 from public.docs d where d.col = 'empresas/' || p_empresa || '/notas')
-    when split_part(p_col, '/', 3) in ('produtos','perfis','clientes','caixas','fornecedores','compras_xml','financeiro','ac_alunos','ac_planos','ac_mensalidades','ac_checkins','pr_protocolos','pr_servicos','in_pedidos','in_ops','in_fichas','in_prestadores','ns_tomadores') then coalesce(public.meu_papel(p_empresa) in ('dono','gerente'), false)
+    when split_part(p_col, '/', 3) in ('produtos','perfis','clientes','caixas','fornecedores','compras_xml','financeiro','ac_alunos','ac_planos','ac_mensalidades','ac_checkins','pr_protocolos','pr_servicos','in_pedidos','in_ops','in_fichas','in_prestadores','ns_tomadores','ob_clientes','ob_modelos','ob_certificados') then coalesce(public.meu_papel(p_empresa) in ('dono','gerente'), false)
+    -- obrigações: quem deu baixa pode desfazer; tarefas a equipe apaga
+    when split_part(p_col, '/', 3) in ('ob_entregas','ob_tarefas') then public.meu_papel(p_empresa) is not null
     else false
   end
 $$;
