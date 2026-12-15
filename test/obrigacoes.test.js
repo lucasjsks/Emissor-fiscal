@@ -131,3 +131,16 @@ test('obrigações: reconhece o recibo de transmissão', () => {
   // competências
   assert.deepEqual([...compsDe('PA: 03/2026 EMITIDO EM 15/12/2026 4º TRIMESTRE DE 2026 ANO-CALENDARIO 2025 <PERAPUR>2026-04</PERAPUR> 2026-12-15')].sort(), ['2025', '2026-03', '2026-04', '2026-T4']);
 });
+
+test('obrigações: recibo de tarefa', () => {
+  const { identificarRecibo } = mod._teste;
+  const P = { id:'11222333000181', doc:'11222333000181' }, N = { id:'', doc:'' };
+  const tar = (id, titulo, cli, chave) => ({ tarefa:{ id, titulo }, cli, mod:{ id:'t_' + id, nome:titulo, chave:chave || '', tarefa:true }, comp:'', venc:'2026-12-20' });
+  const pend = [{ cli:P, mod:ob('das'), comp:'2026-11', venc:'2026-12-21' }, tar('t1', 'Renovar alvará de funcionamento', P), tar('t2', 'Certidão negativa estadual', N, 'CND, CERTIDAO NEGATIVA')];
+  let r = J(identificarRecibo('Prefeitura - Alvará de Funcionamento renovado\nCNPJ 11.222.333/0001-81\nProtocolo 2026.000.123', 'a.pdf', pend));
+  assert.equal(r.certo, true); assert.equal(r.cands[0].tarefa.id, 't1');
+  r = J(identificarRecibo('SEFAZ - Certidão Negativa de Débitos', 'cnd.pdf', pend));
+  assert.equal(r.certo, true); assert.equal(r.cands[0].tarefa.id, 't2');
+  r = J(identificarRecibo('PGDAS-D CNPJ 11.222.333/0001-81 PA 11/2026', 'x.pdf', pend));
+  assert.equal(r.certo, true); assert.equal(r.cands[0].mod.id, 'das');
+});

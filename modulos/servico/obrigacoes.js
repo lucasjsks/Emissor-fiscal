@@ -158,6 +158,7 @@
     const EQ = equipe();
     return `<div class="row" style="align-items:center"><h2 style="flex:1">Obrigações</h2>
         <div class="ob-mes"><button class="btn sm" data-act="obMes" data-d="-1" aria-label="Mês anterior">‹</button><b>${mesNome(mes)}</b><button class="btn sm" data-act="obMes" data-d="1" aria-label="Próximo mês">›</button>${atual ? '' : '<button class="btn sm" data-act="obMes" data-d="0">Hoje</button>'}</div></div>
+      ${quadroRecibos()}
       ${!ativos().length ? `<div class="msg info">Cadastre os clientes do escritório em <b>Clientes</b>: o calendário de obrigações de cada um é montado sozinho pelo regime tributário.</div>` : ''}
       <div class="card"><div class="ob-kpis">
         <div><b>${tot}</b><span>obrigações no mês</span></div>
@@ -231,8 +232,8 @@
     else if (btn) btn.disabled = false;
   }
   const b64 = f => new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = erro; r.readAsDataURL(f); });
-  async function verAnexo(id){
-    const e = (S.ob_entregas || []).find(x => x.id === id); if (!e || !e.anexo) return;
+  async function verAnexo(id, tarefa){
+    const e = (tarefa ? S.ob_tarefas : S.ob_entregas || []).find(x => x.id === id); if (!e || !e.anexo) return;
     if (e.anexo.demo || !e.anexo.caminho) return toast('Modo de teste: o arquivo não é guardado de verdade.');
     const w = window.open('about:blank', '_blank');
     try { const r = await api('protocolo', { acao:'link', empresa_id:S.empId, caminho:e.anexo.caminho }); if (w) w.location = r.url; else location.href = r.url; }
@@ -277,7 +278,16 @@
     const p = norm(m.nome).split(/[^A-Z0-9-]+/).filter(x => x.length >= 3 && !['DAS', 'DOS', 'PARA', 'COM', 'PROPRIO', 'PROPRIA'].includes(x));
     return p.length ? [[norm(m.nome).trim(), 3], [p[0], 2]] : [];
   }
-  const pesoOb = (m, T) => Math.max(0, ...chavesDe(m).map(([k, w]) => new RegExp('(^|[^A-Z0-9])' + escRe(k.replace(/\*$/, '')) + (k.endsWith('*') ? '' : '([^A-Z0-9]|$)')).test(T) ? w : 0));
+  const PARADAS = ['PARA', 'COMO', 'COM', 'DOS', 'DAS', 'NOS', 'NAS', 'MENSAL', 'CLIENTE', 'FAZER', 'ENVIAR', 'PEDIR', 'EMITIR'];
+  // tarefa: palavras do campo "palavras do recibo" (peso 3) ou pelo menos 2 palavras do título no recibo (peso 2)
+  function pesoTarefa(m, T){
+    const ch = String(m.chave || '').split(/[,;]/).map(x => norm(x).trim()).filter(x => x.length >= 2);
+    if (ch.some(k => new RegExp('(^|[^A-Z0-9])' + escRe(k) + '([^A-Z0-9]|$)').test(T))) return 3;
+    const pal = [...new Set(norm(m.nome).split(/[^A-Z0-9]+/).filter(x => x.length >= 4 && !PARADAS.includes(x)))];
+    const hits = pal.filter(w => new RegExp('(^|[^A-Z0-9])' + escRe(w) + '([^A-Z0-9]|$)').test(T)).length;
+    return hits >= Math.min(2, pal.length) && hits > 0 ? 2 : 0;
+  }
+  const pesoOb = (m, T) => m.tarefa ? pesoTarefa(m, T) : Math.max(0, ...chavesDe(m).map(([k, w]) => new RegExp('(^|[^A-Z0-9])' + escRe(k.replace(/\*$/, '')) + (k.endsWith('*') ? '' : '([^A-Z0-9]|$)')).test(T) ? w : 0));
   // competências escritas no recibo: '2026-11', '2026-T4' ou '2025' (ano-calendário)
   function compsDe(T){
     const c = new Set(); let r;
@@ -307,12 +317,17 @@
     const outros = [...new Set((bruto.match(/\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/g) || []).map(dig))].filter(d => !docsCli.includes(d));
     let cands = pend.filter(o => achados.includes(dig(o.cli.doc)));
     const cliOk = cands.length > 0;
+    // tarefa sem cliente: só pelas palavras
+    if (!cliOk){
+      const semCli = pend.filter(o => o.tarefa && !dig(o.cli.doc) && pesoOb(o.mod, T) >= 2);
+      return { cands:semCli, certo:semCli.length === 1, recibo:numeroRecibo(T, outros), cliOk:false, obOk:semCli.length > 0, compOk:false, outros };
+    }
     let obOk = false, compOk = false;
     if (cliOk){
       const pesos = new Map(cands.map(o => [o.mod.id, pesoOb(o.mod, T)])), max = Math.max(0, ...pesos.values());
       if (max > 0){ cands = cands.filter(o => pesos.get(o.mod.id) === max); obOk = true; }
       const cs = compsDe(T);
-      if (cs.size){ const f = cands.filter(o => cs.has(o.comp)); if (f.length){ cands = f; compOk = true; } }
+      if (cs.size){ const f = cands.filter(o => !o.tarefa && cs.has(o.comp)); if (f.length){ cands = f; compOk = true; } }
     }
     const docs = achados.concat(outros);
     return { cands, certo:cliOk && obOk && cands.length === 1, recibo:numeroRecibo(T, docs), cliOk, obOk, compOk, outros };
@@ -325,11 +340,15 @@
       if (o.entrega || vistos.has(id) || (S.obRecFeitos || []).includes(id)) continue;
       vistos.add(id); L.push(o);
     }
-    return L.sort((a, b) => a.venc.localeCompare(b.venc));
+    for (const t of tarefas()) if (!t.feita_em && !(S.obRecFeitos || []).includes('T' + t.id)){
+      const c = cliDe(t.cliente_id) || { id:'', doc:'' };
+      L.push({ tarefa:t, cli:c, mod:{ id:'t_' + t.id, nome:t.titulo || 'Tarefa', chave:t.chave || '', tarefa:true }, comp:'', venc:t.venc || '', resp:t.responsavel_id || '' });
+    }
+    return L.sort((a, b) => String(a.venc || '9').localeCompare(String(b.venc || '9')));
   }
-  const rotuloOb = o => `${o.mod.nome} · ${nomeCli(o.cli)} · ${compNome(o.comp)} (vence ${dataBR(o.venc)})`;
-  const chaveOb = o => [o.cli.id, o.mod.id, o.comp].join('|');
-  const obDaChave = k => { const [c, m, comp] = String(k).split('|'); return pendentes().find(o => o.cli.id === c && o.mod.id === m && o.comp === comp); };
+  const rotuloOb = o => o.tarefa ? `Tarefa: ${o.tarefa.titulo}${o.cli.id ? ' · ' + nomeCli(o.cli) : ''}${o.venc ? ' (prazo ' + dataBR(o.venc) + ')' : ''}` : `${o.mod.nome} · ${nomeCli(o.cli)} · ${compNome(o.comp)} (vence ${dataBR(o.venc)})`;
+  const chaveOb = o => o.tarefa ? 'T|' + o.tarefa.id : [o.cli.id, o.mod.id, o.comp].join('|');
+  const obDaChave = k => { const [c, m, comp] = String(k).split('|'); return pendentes().find(o => c === 'T' ? o.tarefa && o.tarefa.id === m : !o.tarefa && o.cli.id === c && o.mod.id === m && o.comp === comp); };
 
   // texto do arquivo: XML/TXT direto; PDF pelo pdf.js (carregado do jsDelivr só quando precisa); imagem: só o nome do arquivo
   let PDFJS = null;
@@ -367,6 +386,20 @@
     S.obRecFeitos = [...(S.obRecFeitos || []), id];
     return e;
   }
+  // conclui a tarefa com o recibo anexado
+  async function baixarTarefa(o, arq, extra = {}){
+    const t = (S.ob_tarefas || []).find(x => x.id === o.tarefa.id);
+    if (!t || t.feita_em) throw new Error('esta tarefa já estava concluída');
+    if (arq.size > 3 * 1024 * 1024) throw new Error('o arquivo passa de 3 MB');
+    let anexo;
+    if (S.demo) anexo = { nome:arq.name, tamanho:arq.size, demo:true };
+    else { const r = await api('protocolo', { acao:'anexar', empresa_id:S.empId, protocolo_id:'obt-' + t.id, nome:arq.name, tipo:arq.type || 'application/octet-stream', conteudo:await b64(arq) });
+      anexo = { nome:arq.name, tamanho:arq.size, caminho:r.caminho }; }
+    await gravarConclusao(t, { anexo, recibo:extra.recibo || '', via:'recibo' });
+    S.obRecFeitos = [...(S.obRecFeitos || []), 'T' + t.id];
+    return { id:'T' + t.id, tarefa_id:t.id };
+  }
+  const baixarItem = (o, arq, extra) => o.tarefa ? baixarTarefa(o, arq, extra) : baixarComRecibo(o, arq, extra);
   const ACEITA = '.pdf,.xml,.txt,.rec,.png,.jpg,.jpeg';
   // botão "📎 Anexar recibo" de uma obrigação: escolhe o arquivo e já dá a baixa
   function anexarRecibo(t){
@@ -401,13 +434,13 @@
       it.recibo = r.recibo;
       if (r.certo){
         const o = r.cands[0];
-        try { const e = await baixarComRecibo(o, arq, { recibo:r.recibo, via:'area' }); it.st = 'ok'; it.eid = e.id; it.desc = rotuloOb(o); }
+        try { const e = await baixarItem(o, arq, { recibo:r.recibo, via:'area' }); it.st = 'ok'; it.eid = e.id; it.tid = e.tarefa_id || null; it.desc = rotuloOb(o); }
         catch(err){ it.st = 'erro'; it.msg = 'Não foi possível dar a baixa: ' + err.message; }
       } else {
         it.st = 'escolher';
-        it.opcoes = (r.cands.length ? r.cands : r.cliOk ? [] : pend).map(chaveOb);
+        it.opcoes = (r.cands.length ? r.cands : pend).map(chaveOb);
         if (!it.opcoes.length) it.opcoes = pend.map(chaveOb);
-        it.msg = !r.cliOk ? (r.outros.length ? `O CNPJ do recibo (${r.outros.map(fmtDoc).join(', ')}) não é de nenhum cliente com obrigação em aberto.` : 'Não achei o CNPJ/CPF de nenhum cliente no recibo.')
+        it.msg = !r.cliOk && r.cands.length ? 'Reconheci o recibo, mas há mais de uma tarefa parecida.' : !r.cliOk ? (r.outros.length ? `O CNPJ do recibo (${r.outros.map(fmtDoc).join(', ')}) não é de nenhum cliente com obrigação em aberto.` : 'Não achei o CNPJ/CPF de nenhum cliente no recibo.')
           : !r.obOk ? 'Achei o cliente, mas não reconheci qual obrigação é.' : r.cands.length > 1 ? 'Achei o cliente e a obrigação, mas há mais de uma competência em aberto.' : 'Não achei a obrigação em aberto para este recibo.';
         it.sel = r.cands.length === 1 ? chaveOb(r.cands[0]) : '';
       }
@@ -419,13 +452,22 @@
     const k = ($('#obRecSel_' + id) || {}).value || it.sel, o = obDaChave(k);
     if (!o) return toast('Escolha a obrigação deste recibo.');
     if (btn) btn.disabled = true;
-    try { const e = await baixarComRecibo(o, it.arq, { recibo:it.recibo, via:'area' }); it.st = 'ok'; it.eid = e.id; it.desc = rotuloOb(o); it.manual = true; }
+    try { const e = await baixarItem(o, it.arq, { recibo:it.recibo, via:'area' }); it.st = 'ok'; it.eid = e.id; it.tid = e.tarefa_id || null; it.desc = rotuloOb(o); it.manual = true; }
     catch(err){ toast('Não foi possível dar a baixa: ' + err.message); if (btn) btn.disabled = false; return; }
     render();
   }
   async function recDesfazer(id){
-    const it = (S.obRecLote || []).find(x => x.id === id), e = it && (S.ob_entregas || []).find(x => x.id === it.eid);
-    if (!it || !confirm('Desfazer esta baixa? A obrigação volta para "a fazer".')) return;
+    const it = (S.obRecLote || []).find(x => x.id === id); if (!it) return;
+    if (it.tid){ // tarefa: reabre e apaga a do mês seguinte criada na conclusão
+      const t = (S.ob_tarefas || []).find(x => x.id === it.tid); if (!t || !confirm('Desfazer? A tarefa volta para "a fazer".')) return;
+      const prox = (S.ob_tarefas || []).find(x => x.anterior === t.id && !x.feita_em);
+      if (t.anexo && t.anexo.caminho && !S.demo){ try { await api('protocolo', { acao:'remover', empresa_id:S.empId, caminho:t.anexo.caminho }); } catch(_){} }
+      const { feita_em, feita_por, feita_por_nome, anexo, recibo, via, ...resto } = t;
+      if (await safe(async () => { await put('ob_tarefas', resto); if (prox) await del('ob_tarefas', prox.id); }, 'Tarefa reaberta.')){ S.obRecFeitos = (S.obRecFeitos || []).filter(x => x !== it.eid); it.st = 'escolher'; it.tid = null; it.opcoes = pendentes().map(chaveOb); it.sel = ''; it.msg = 'Baixa desfeita. Escolha o certo ou tire o recibo da lista.'; render(); }
+      return;
+    }
+    const e = (S.ob_entregas || []).find(x => x.id === it.eid);
+    if (!confirm('Desfazer esta baixa? A obrigação volta para "a fazer".')) return;
     if (e && e.anexo && e.anexo.caminho && !S.demo){ try { await api('protocolo', { acao:'remover', empresa_id:S.empId, caminho:e.anexo.caminho }); } catch(_){} }
     if (await safe(() => del('ob_entregas', it.eid), 'Baixa desfeita.')){ S.obRecFeitos = (S.obRecFeitos || []).filter(x => x !== it.eid); it.st = 'escolher'; it.opcoes = pendentes().map(chaveOb); it.sel = ''; it.msg = 'Baixa desfeita. Escolha a obrigação certa ou remova o recibo da lista.'; render(); }
   }
@@ -438,32 +480,24 @@
     processarRecibos([new File([txt], `recibo-${k.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${dig(o.cli.doc)}.txt`, { type:'text/plain' })]);
   }
 
-  /* ---------------- ABA RECIBOS ---------------- */
-  function vRecibos(){
-    estilo();
-    const lote = S.obRecLote || [], pend = pendentes(), mine = souFunc() ? pend.filter(o => o.resp === eu()) : pend;
-    const aguard = mine.filter(o => exigeRecibo(o.mod)), lim = S.obRecLim || 30;
+  /* ---------------- QUADRO "ENVIAR RECIBO" (topo do Início; pedido do Lucas, 15/12/2026) ---------------- */
+  function quadroRecibos(){
+    const lote = S.obRecLote || [];
     const okN = lote.filter(x => x.st === 'ok').length, escN = lote.filter(x => x.st === 'escolher').length;
     const linhaLote = it => {
       const ic = it.st === 'ok' ? '✓' : it.st === 'lendo' ? '…' : it.st === 'erro' ? '!' : '?';
       const cor = it.st === 'ok' ? 'g' : it.st === 'erro' ? 'b' : it.st === 'escolher' ? 'w' : '';
       return `<div class="ob-rl ${cor}"><i>${ic}</i><div class="grow"><b>${esc(it.nome)}</b>
         ${it.st === 'lendo' ? '<span>Lendo o recibo…</span>'
-        : it.st === 'ok' ? `<span>Baixa dada${it.manual ? '' : ' automaticamente'}: <b>${esc(it.desc)}</b>${it.recibo ? ' · recibo nº ' + esc(it.recibo) : ''}</span>`
+        : it.st === 'ok' ? `<span>${it.tid ? 'Tarefa concluída' : 'Baixa dada'}${it.manual ? '' : ' automaticamente'}: <b>${esc(it.desc)}</b>${it.recibo ? ' · recibo nº ' + esc(it.recibo) : ''}</span>`
         : it.st === 'erro' ? `<span>${esc(it.msg)}</span>`
-        : `<span>${esc(it.msg)}</span><div class="row" style="margin:6px 0 0"><select id="obRecSel_${it.id}" style="flex:1;min-width:220px"><option value="">Escolha a obrigação deste recibo…</option>${it.opcoes.map(k => obDaChave(k)).filter(Boolean).map(o => `<option value="${esc(chaveOb(o))}" ${it.sel === chaveOb(o) ? 'selected' : ''}>${esc(rotuloOb(o))}</option>`).join('')}</select><button class="btn sm pri" style="flex:0 0 auto" data-act="obRecEscolher" data-id="${it.id}">Dar baixa</button></div>`}</div>
-        ${it.st === 'ok' ? `<button class="btn sm" data-act="obRecDesfazer" data-id="${it.id}">Desfazer</button>` : it.st !== 'lendo' ? `<button class="btn sm" data-act="obRecTirar" data-id="${it.id}" aria-label="Tirar da lista">×</button>` : ''}</div>`;
+        : `<span>${esc(it.msg)}</span><div class="row" style="margin:6px 0 0"><select id="obRecSel_${it.id}" style="flex:1;min-width:220px"><option value="">Escolha a obrigação ou tarefa deste recibo…</option>${it.opcoes.map(k => obDaChave(k)).filter(Boolean).map(o => `<option value="${esc(chaveOb(o))}" ${it.sel === chaveOb(o) ? 'selected' : ''}>${esc(rotuloOb(o))}</option>`).join('')}</select><button class="btn sm pri" style="flex:0 0 auto" data-act="obRecEscolher" data-id="${it.id}">Dar baixa</button></div>`}</div>
+        ${it.st === 'ok' ? `<button class="btn sm" style="flex:0 0 auto" data-act="obRecDesfazer" data-id="${it.id}">Desfazer</button>` : it.st !== 'lendo' ? `<button class="btn sm" style="flex:0 0 auto" data-act="obRecTirar" data-id="${it.id}" aria-label="Tirar da lista">×</button>` : ''}</div>`;
     };
-    return `<div class="row" style="align-items:center"><h2 style="flex:1">Recibos</h2></div>
-      <div class="card"><label class="ob-drop" id="obDrop" for="obRecArq"><input id="obRecArq" type="file" multiple accept="${ACEITA}" hidden>
-        <b>📎 Arraste os recibos de transmissão aqui</b><span>ou toque para escolher · vários de uma vez · PDF, XML, TXT ou imagem (até 3 MB cada)</span></label>
-        <p class="small" style="margin:8px 0 0">O NotaOne lê o recibo, encontra o <b>CNPJ do cliente</b>, a <b>obrigação</b> e a <b>competência</b> e dá a baixa sozinho, com o recibo guardado. Se ficar em dúvida, ele pergunta qual é. Recibo em imagem é lido só pelo nome do arquivo.</p>
-        ${S.demo ? '<div class="actions" style="justify-content:flex-start"><button class="btn" style="flex:0 0 auto" data-act="obRecExemplo">Simular um recibo (modo de teste)</button></div>' : ''}</div>
-      ${lote.length ? `<div class="card"><div class="row" style="align-items:center;margin:0 0 6px"><h3 style="flex:1;margin:0">Recibos enviados agora</h3><span class="small">${okN} com baixa${escN ? ` · <b>${escN} para conferir</b>` : ''}</span><button class="btn sm" style="flex:0 0 auto" data-act="obRecLimpar">Limpar lista</button></div>${lote.map(linhaLote).join('')}</div>` : ''}
-      <div class="card"><h3>Aguardando recibo${souFunc() ? ' (seus clientes)' : ''} · ${aguard.length}</h3>
-        ${aguard.length ? `<div class="fin-lista">${aguard.slice(0, lim).map(o => linhaOb(o)).join('')}</div>${aguard.length > lim ? `<div class="actions"><button class="btn" data-act="obRecMais">Mostrar mais (${aguard.length - lim})</button></div>` : ''}`
-        : `<p class="empty">${pend.length ? 'Nenhuma obrigação que exige recibo em aberto.' : 'Nada em aberto. 🎉'}</p>`}
-        ${!souFunc() && !modelos().some(exigeRecibo) ? '<p class="small" style="margin:8px 0 0">Nenhuma obrigação está exigindo recibo. Escolha quais em <b>Empresa → Obrigações do escritório → Como dar baixa</b>. Mesmo assim, os recibos enviados aqui dão baixa em qualquer obrigação.</p>' : ''}</div>`;
+    return `<div class="card ob-recq"><label class="ob-drop" id="obDrop" for="obRecArq"><input id="obRecArq" type="file" multiple accept="${ACEITA}" hidden>
+        <b>📎 Arraste o recibo aqui</b><span>ou toque para escolher · o sistema lê o recibo e dá baixa na obrigação ou na tarefa · PDF, XML, TXT ou imagem, vários de uma vez</span></label>
+      ${S.demo ? '<div class="actions" style="justify-content:flex-start;margin-top:6px"><button class="btn sm" style="flex:0 0 auto" data-act="obRecExemplo">Simular um recibo (modo de teste)</button></div>' : ''}
+      ${lote.length ? `<div class="row" style="align-items:center;margin:10px 0 2px"><h3 style="flex:1;margin:0">Recibos enviados agora</h3><span class="small">${okN} com baixa${escN ? ` · <b>${escN} para conferir</b>` : ''}</span><button class="btn sm" style="flex:0 0 auto" data-act="obRecLimpar">Limpar</button></div>${lote.map(linhaLote).join('')}` : ''}</div>`;
   }
 
   /* ---------------- configuração: como dar baixa ---------------- */
@@ -472,7 +506,7 @@
     S.obBaixaForm = true;
     const op = (v, atual) => [['', 'Padrão do escritório'], ['clique', 'Com um clique'], ['recibo', 'Só com o recibo']].map(([k, l]) => `<option value="${k}" ${String(atual || '') === k ? 'selected' : ''}>${l}</option>`).join('');
     openModal(`${mhead('Como dar baixa nas obrigações')}
-      <p class="small">Com um clique, o funcionário marca a obrigação como entregue. <b>Só com o recibo</b>, a baixa acontece apenas quando o recibo de transmissão é anexado — pela própria obrigação ou na aba <b>Recibos</b>, onde o sistema reconhece o recibo e dá a baixa sozinho.</p>
+      <p class="small">Com um clique, o funcionário marca a obrigação como entregue. <b>Só com o recibo</b>, a baixa acontece apenas quando o recibo de transmissão é anexado — pela própria obrigação ou no quadro <b>Arraste o recibo aqui</b> do Início, onde o sistema reconhece o recibo e dá a baixa sozinho.</p>
       <div class="row">${sel('obbPadrao', 'Padrão do escritório', cfg.baixa_padrao === 'recibo' ? 'recibo' : 'clique', [['clique', 'Com um clique'], ['recibo', 'Só com o recibo de transmissão']])}</div>
       <div class="ob-bx">${L.map(m => `<div><span><b>${esc(m.nome)}</b><small>${m.padrao ? 'calendário padrão' : 'do escritório'}</small></span><select data-obb="${esc(m.id)}">${op(m.id, m.baixa)}</select></div>`).join('')}</div>
       <div id="errM"></div><div class="actions"><button class="btn pri" data-act="obBaixaSalvar">Salvar</button></div>`);
@@ -594,26 +628,29 @@
       <div class="row">${fld('obtTit', 'O que precisa ser feito *', t.titulo, 'placeholder="ex.: Renovar alvará de funcionamento"')}</div>
       <div class="row">${sel('obtCli', 'Cliente (opcional)', t.cliente_id || '', [['', '— nenhum —'], ...ativos().map(c => [c.id, nomeCli(c)])])}${sel('obtResp', 'Responsável', t.responsavel_id || '', equipe().map(x => [x.id, x.nome]))}</div>
       <div class="row">${fld('obtVenc', 'Prazo', t.venc || '', 'type="date"')}${sel('obtRep', 'Repetir', t.repetir || '', [['', 'Não repete'], ['mensal', 'Todo mês']])}</div>
-      <div class="row">${fld('obtObs', 'Observações', t.obs)}</div>
+      <div class="row">${fld('obtObs', 'Observações', t.obs)}${fld('obtChave', 'Palavras do recibo (opcional)', t.chave, 'placeholder="ex.: alvará, CND — para reconhecer o recibo"')}</div>
+      ${t.feita_em ? `<p class="small">Concluída em ${dataBR(t.feita_em)}${t.feita_por_nome ? ' por ' + esc(t.feita_por_nome) : ''}${t.recibo ? ' · recibo nº ' + esc(t.recibo) : ''}</p>${t.anexo ? `<div class="actions" style="justify-content:flex-start"><button class="btn" style="flex:0 0 auto" data-act="obVerAnexoTar" data-id="${esc(t.id)}">📎 Ver recibo (${esc(t.anexo.nome)})</button></div>` : ''}` : ''}
       <div id="errM"></div>
       <div class="actions">${!novo ? `<button class="btn bad" data-act="obTarExcluir" data-id="${esc(t.id)}">Excluir</button>` : ''}${!novo && t.feita_em ? `<button class="btn" data-act="obTarReabrir" data-id="${esc(t.id)}">Reabrir</button>` : ''}<button class="btn pri" data-act="obTarSalvar">Salvar</button></div>`);
   }
   async function salvarTarefa(){
     const id = (S.obTarForm || {}).id, antigo = id ? (S.ob_tarefas || []).find(x => x.id === id) : null;
-    const t = { ...(antigo || {}), id:id || uid(), titulo:val('obtTit'), cliente_id:val('obtCli'), responsavel_id:val('obtResp'), venc:val('obtVenc'), repetir:val('obtRep'), obs:val('obtObs'), ...(antigo ? {} : { criado_em:isoNow(), criado_por:eu() }) };
+    const t = { ...(antigo || {}), id:id || uid(), titulo:val('obtTit'), cliente_id:val('obtCli'), responsavel_id:val('obtResp'), venc:val('obtVenc'), repetir:val('obtRep'), obs:val('obtObs'), chave:val('obtChave'), ...(antigo ? {} : { criado_em:isoNow(), criado_por:eu() }) };
     if (t.titulo.length < 3) return $('#errM').innerHTML = '<div class="msg err">Escreva o que precisa ser feito.</div>';
     if (await safe(() => put('ob_tarefas', t), 'Tarefa salva.')) closeModal();
   }
+  // grava a conclusão (e cria a do mês seguinte quando repete); usada pelo botão Concluir e pelo recibo
+  async function gravarConclusao(t, extra = {}){
+    await put('ob_tarefas', { ...t, ...extra, feita_em:hojeISO(), feita_por:eu(), feita_por_nome:quemSou() });
+    if (t.repetir === 'mensal' && t.venc){
+      const [, , d] = t.venc.split('-').map(Number), prox = somaMes(t.venc.slice(0, 7), 1), [pa, pm] = prox.split('-').map(Number);
+      const { feita_em, feita_por, feita_por_nome, anexo, recibo, via, ...resto } = t;
+      await put('ob_tarefas', { ...resto, id:uid(), venc:iso(pa, pm, Math.min(d, ultimoDia(pa, pm))), criado_em:isoNow(), anterior:t.id });
+    }
+  }
   async function concluirTarefa(id){
     const t = (S.ob_tarefas || []).find(x => x.id === id); if (!t) return;
-    const feita = { ...t, feita_em:hojeISO(), feita_por:eu() };
-    if (!await safe(() => put('ob_tarefas', feita), t.repetir === 'mensal' ? 'Tarefa concluída. A do mês que vem já foi criada.' : 'Tarefa concluída.')) return;
-    if (t.repetir === 'mensal' && t.venc){
-      const [a, m, d] = t.venc.split('-').map(Number), prox = somaMes(t.venc.slice(0, 7), 1), [pa, pm] = prox.split('-').map(Number);
-      const { feita_em, feita_por, ...resto } = t;
-      await safe(() => put('ob_tarefas', { ...resto, id:uid(), venc:iso(pa, pm, Math.min(d, ultimoDia(pa, pm))), criado_em:isoNow(), anterior:t.id }));
-    }
-    closeModal();
+    if (await safe(() => gravarConclusao(t), t.repetir === 'mensal' ? 'Tarefa concluída. A do mês que vem já foi criada.' : 'Tarefa concluída.')) closeModal();
   }
 
   /* ======================= ABA CERTIFICADOS ======================= */
@@ -707,7 +744,7 @@
     const certs = certificados().map(c => ({ c, s:certSit(c) })).filter(x => ['vencido', 'vencendo'].includes(x.s.k));
     const tars = tarefas().filter(t => !t.feita_em && t.venc && t.venc <= diaMais(hoje, 3) && (!souFunc() || t.responsavel_id === eu()));
     const bloco = (tit, L) => L.length ? `<h3 style="margin:8px 0 2px;font-size:13.5px">${tit}</h3><div class="fin-lista">${L.slice(0, 6).map(linhaOb).join('')}</div>${L.length > 6 ? `<p class="small" style="margin:4px 0 0">e mais ${L.length - 6}… <a href="#" data-act="obIr" data-f="pend">ver todas</a></p>` : ''}` : '';
-    return `<div class="card"><div class="row" style="align-items:center"><h3 style="margin:0;flex:1">Obrigações de ${mesNome(mes)}</h3><button class="btn sm" data-act="obIr" data-f="pend" style="flex:0 0 auto">Abrir obrigações</button></div>
+    return `${quadroRecibos()}<div class="card"><div class="row" style="align-items:center"><h3 style="margin:0;flex:1">Obrigações de ${mesNome(mes)}</h3><button class="btn sm" data-act="obIr" data-f="pend" style="flex:0 0 auto">Abrir obrigações</button></div>
       <div class="ob-kpis" style="margin-top:8px">
         <div class="${atr.length ? 'bad' : ''}" data-act="obIr" data-f="atrasadas"><b>${atr.length}</b><span>atrasadas</span></div>
         <div class="${hj.length ? 'warn' : ''}" data-act="obIr" data-f="pend"><b>${hj.length}</b><span>vencem hoje</span></div>
@@ -819,13 +856,13 @@
       case 'obRecDesfazer': await recDesfazer(id); return true;
       case 'obRecTirar': S.obRecLote = (S.obRecLote || []).filter(x => x.id !== id); render(); return true;
       case 'obRecLimpar': S.obRecLote = []; render(); return true;
-      case 'obRecMais': S.obRecLim = (S.obRecLim || 30) + 30; render(); return true;
       case 'obRecExemplo': reciboExemplo(); return true;
       case 'obBaixaCfg': formBaixaCfg(); return true;
       case 'obBaixaSalvar': await salvarBaixaCfg(t); return true;
       case 'obDispensar': formEntrega(t, true); return true;
       case 'obSalvarEnt': await salvarEntrega(t); return true;
       case 'obVerAnexo': await verAnexo(id); return true;
+      case 'obVerAnexoTar': await verAnexo(id, true); return true;
       case 'obDesfazer': { const e = (S.ob_entregas || []).find(x => x.id === id); if (!e || !confirm('Desfazer a baixa desta obrigação? Ela volta para "a fazer".')) return true;
         if (e.anexo && e.anexo.caminho && !S.demo){ try { await api('protocolo', { acao:'remover', empresa_id:S.empId, caminho:e.anexo.caminho }); } catch(_){} }
         if (await safe(() => del('ob_entregas', id), 'Baixa desfeita.')) closeModal(); return true; }
@@ -898,12 +935,11 @@
     id:'obrigacoes', nome:'Obrigações',
     cols:['ob_clientes', 'ob_entregas', 'ob_tarefas', 'ob_certificados', 'ob_modelos'],
     // [chave, rótulo, funcionário vê?]
-    abas:[['ob_obrigacoes', 'Obrigações', true], ['ob_recibos_v', 'Recibos', true], ['ob_tarefas_v', 'Tarefas', true], ['ob_certificados', 'Certificados', true], ['ob_clientes_v', 'Clientes', true]],
+    abas:[['ob_obrigacoes', 'Obrigações', true], ['ob_tarefas_v', 'Tarefas', true], ['ob_certificados', 'Certificados', true], ['ob_clientes_v', 'Clientes', true]],
     // escritório não vende produtos: fica Início, as abas do módulo, Relatórios e Empresa
     esconder:['nfe', 'clientes', 'venda', 'notas', 'compras', 'produtos', 'caixa', 'financeiro'],
-    views:{ ob_obrigacoes:pg(vObrigacoes), ob_recibos_v:pg(vRecibos), ob_tarefas_v:pg(vTarefas), ob_certificados:pg(vCertificados), ob_clientes_v:pg(vClientes), relatorios:pg(vRelatorios) },
+    views:{ ob_obrigacoes:pg(vObrigacoes), ob_tarefas_v:pg(vTarefas), ob_certificados:pg(vCertificados), ob_clientes_v:pg(vClientes), relatorios:pg(vRelatorios) },
     icones:{ ob_obrigacoes:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 15l2 2 4-4"/>',
-      ob_recibos_v:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15l2 2 4-4"/>',
       ob_tarefas_v:'<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>',
       ob_certificados:'<circle cx="12" cy="9" r="6"/><path d="M8.5 13.5L7 22l5-3 5 3-1.5-8.5"/>',
       ob_clientes_v:'<path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/>' },
