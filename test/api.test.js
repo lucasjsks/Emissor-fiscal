@@ -348,3 +348,15 @@ test('uso: só aceita danfe de 1 a 50 e chama contar_uso', async () => {
   r = res(); await config({ method:'POST', body:{ evento:'danfe', qtd:1 } }, r); assert.equal(r.c, 200);
   assert.equal(chamadas.length, 2); globalThis.fetch = antigo;
 });
+test('uso: visita do site chama contar_visita só com nome de página válido', async () => {
+  process.env.SUPABASE_URL = 'https://sb.test'; process.env.SUPABASE_SERVICE_ROLE_KEY = 'eyJteste';
+  const chamadas = []; const antigo = globalThis.fetch;
+  globalThis.fetch = async (u, o) => { chamadas.push([u, JSON.parse(o.body)]); return { ok:true, status:200, text:async () => '' }; };
+  const { contarUso: uso } = await import('../api/_uso.js');
+  const res = () => { const r = { c:0, setHeader(){}, status(c){ r.c = c; return r; }, json(){ return r; } }; return r; };
+  let r = res(); await uso({ method:'POST', body:{ evento:'visita', pagina:'cartilha-15-12-2026', novo:true } }, r); assert.equal(r.c, 200);
+  assert.equal(chamadas[0][0], 'https://sb.test/rest/v1/rpc/contar_visita'); assert.deepEqual(chamadas[0][1], { p_pagina:'cartilha-15-12-2026', p_novo:true });
+  r = res(); await uso({ method:'POST', body:JSON.stringify({ evento:'visita', pagina:'inicio', novo:'sim' }) }, r); assert.equal(r.c, 200); assert.equal(chamadas[1][1].p_novo, false);
+  for (const pagina of ['', 'Inicio', '<script>', 'a'.repeat(41), '../x']){ r = res(); await uso({ method:'POST', body:{ evento:'visita', pagina } }, r); assert.equal(r.c, 400); }
+  assert.equal(chamadas.length, 2); globalThis.fetch = antigo;
+});

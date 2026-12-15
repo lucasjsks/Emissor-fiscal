@@ -253,6 +253,19 @@ select public.contar_uso('danfe', 3); select public.contar_uso('danfe', 2);
 reset role;
 select data->'danfe'->>'total' as total_5, jsonb_array_length(jsonb_path_query_array(data->'danfe'->'dias', '$.*')) as dias_1 from docs where path = 'estatisticas/site';
 
+-- Visitas do site: contar_visita só pelo servidor; soma visitas, visitantes (novo), dia, mês e páginas
+reset role; set role authenticated;
+select public.contar_visita('inicio', true); -- usuário comum não pode: falha
+reset role; set role anon;
+select public.contar_visita('inicio', true); -- visitante sem login também não: falha
+reset role; set role service_role;
+select public.contar_visita('inicio', true); select public.contar_visita('inicio', false); select public.contar_visita('blog', false);
+select public.contar_visita('Nome Ruim', false); -- nome inválido: falha
+reset role;
+select data->>'total' as vis_total_3, data->>'visitantes' as vis_visitantes_1, data->'paginas'->>'inicio' as vis_inicio_2,
+       (select v->>'v' from jsonb_each(data->'dias') x(k, v)) as vis_dia_3, (select v->>'u' from jsonb_each(data->'meses') x(k, v)) as vis_mes_u_1
+  from docs where path = 'estatisticas/visitas';
+
 -- Emissor de NFS-e: tomadores a equipe grava; empresas clientes e notas só o servidor; ambiente/certificado/limite protegidos
 reset role; select pg_temp.como('22222222-2222-2222-2222-222222222222','op@x.com'); set role authenticated;
 insert into docs(path,col,empresa_id,data) values ('empresas/'||:'e'||'/ns_tomadores/52998224725','empresas/'||:'e'||'/ns_tomadores',:'e','{"nome":"Maria"}') returning 1 as funcionario_grava_tomador;
