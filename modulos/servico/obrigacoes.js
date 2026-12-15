@@ -158,14 +158,14 @@
     const EQ = equipe();
     return `<div class="row" style="align-items:center"><h2 style="flex:1">Obrigações</h2>
         <div class="ob-mes"><button class="btn sm" data-act="obMes" data-d="-1" aria-label="Mês anterior">‹</button><b>${mesNome(mes)}</b><button class="btn sm" data-act="obMes" data-d="1" aria-label="Próximo mês">›</button>${atual ? '' : '<button class="btn sm" data-act="obMes" data-d="0">Hoje</button>'}</div></div>
-      ${quadroRecibos()}
+      ${souFunc() ? painelHtml(mes) : ''}${quadroRecibos()}
       ${!ativos().length ? `<div class="msg info">Cadastre os clientes do escritório em <b>Clientes</b>: o calendário de obrigações de cada um é montado sozinho pelo regime tributário.</div>` : ''}
-      <div class="card"><div class="ob-kpis">
+      ${souFunc() ? '' : `<div class="card"><div class="ob-kpis">
         <div><b>${tot}</b><span>obrigações no mês</span></div>
         <div class="ok"><b>${feitas}</b><span>entregues</span></div>
         <div class="${atras ? 'bad' : ''}" data-act="obFiltro" data-f="atrasadas"><b>${atras}</b><span>atrasadas</span></div>
         <div class="${sete ? 'warn' : ''}" data-act="obFiltro" data-f="pend"><b>${sete}</b><span>vencem em 7 dias</span></div></div>
-        <div class="ob-barra" title="${pct}% entregue"><i style="width:${pct}%"></i></div><p class="small" style="margin:6px 0 0">${pct}% do mês entregue${atual && base.some(o => o.venc.slice(0, 7) < mes) ? ' · inclui atrasadas dos meses anteriores' : ''}</p></div>
+        <div class="ob-barra" title="${pct}% entregue"><i style="width:${pct}%"></i></div><p class="small" style="margin:6px 0 0">${pct}% do mês entregue${atual && base.some(o => o.venc.slice(0, 7) < mes) ? ' · inclui atrasadas dos meses anteriores' : ''}</p></div>`}
       <div class="card"><div class="row" style="margin:0"><input id="obBusca" placeholder="Buscar cliente, CNPJ ou obrigação…" value="${esc(S.obBusca || '')}" autocomplete="off" style="flex:3">
         <select id="obResp" style="flex:1;min-width:170px"><option value="" ${resp === '' ? 'selected' : ''}>Todos os responsáveis</option>${EQ.filter(x => x.id).map(x => `<option value="${esc(x.id)}" ${resp === x.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}<option value="-" ${resp === '-' ? 'selected' : ''}>Sem responsável</option></select></div>
         ${q ? '<p class="small" style="margin:6px 0 0">Buscando no mês todo.</p>' : `<div class="seg" style="margin-top:8px;flex-wrap:wrap">${F.map(([k, l, fn]) => `<button data-act="obFiltro" data-f="${k}" class="${f === k ? 'on' : ''}">${l} (${base.filter(fn).length})</button>`).join('')}</div>`}</div>
@@ -734,6 +734,59 @@
     if (await safe(() => put('ob_modelos', m), x.padrao ? 'Prazo ajustado.' : 'Obrigação salva.')) closeModal();
   }
 
+
+  /* ======================= PAINEL DE INDICADORES (pedido do Lucas, 15/12/2026) =======================
+     5 colunas no topo da tela inicial (Início do administrador e Obrigações do funcionário):
+     Entregas, A realizar, Recibos, Tarefas e Certificados. Funcionário vê só os clientes/tarefas dele. */
+  function indicadores(mes, hoje = hojeISO()){
+    const meu = o => !souFunc() || o.resp === eu();
+    const doMes = obrigacoesDoMes(mes).filter(meu);
+    const E = doMes.filter(o => o.entrega), P = doMes.filter(o => !o.entrega), ent = E.filter(o => o.entrega.situacao !== 'dispensada');
+    const emDe = o => String(o.entrega.em || '').slice(0, 10);
+    const atual = mes === hoje.slice(0, 7);
+    const ant = atual ? atrasadasAnteriores(mes).filter(meu) : [];
+    const tars = tarefas().filter(t => !souFunc() || t.responsavel_id === eu());
+    const tMes = tars.filter(t => String(t.venc || '').slice(0, 7) === mes || (!t.venc && !t.feita_em));
+    const tAbertas = tars.filter(t => !t.feita_em), tAtr = tAbertas.filter(t => t.venc && t.venc < hoje);
+    const certs = certificados().filter(c => !souFunc() || (cliDe(c.cliente_id) || {}).responsavel_id === eu()).map(c => certSit(c).k);
+    return {
+      entregas:{ n:E.length, antecipadas:ent.filter(o => emDe(o) < o.venc).length, nodia:ent.filter(o => emDe(o) === o.venc).length,
+        atraso:ent.filter(o => emDe(o) > o.venc).length, semmov:E.length - ent.length },
+      realizar:{ n:P.length, folga:P.filter(o => o.venc > hoje && dias(hoje, o.venc) > 7).length, sete:P.filter(o => o.venc > hoje && dias(hoje, o.venc) <= 7).length,
+        hoje:P.filter(o => o.venc === hoje).length, atrasadas:P.filter(o => o.venc < hoje).length, anteriores:ant.length, recibo:P.filter(o => exigeRecibo(o.mod)).length },
+      recibos:{ n:ent.filter(o => o.entrega.anexo).length, auto:ent.filter(o => o.entrega.anexo && o.entrega.via === 'area').length,
+        manual:ent.filter(o => o.entrega.anexo && o.entrega.via !== 'area').length, sem:ent.filter(o => !o.entrega.anexo).length, base:ent.length },
+      tarefas:{ n:tMes.length, feitas:tMes.filter(t => t.feita_em).length, abertas:tMes.filter(t => !t.feita_em).length, atrasadas:tAtr.length, recibo:tMes.filter(t => t.anexo).length },
+      certs:{ n:certs.length, ok:certs.filter(k => k === 'ok').length, vencendo:certs.filter(k => k === 'vencendo').length, vencidos:certs.filter(k => k === 'vencido').length, sem:certs.filter(k => k === 'sem').length }
+    };
+  }
+  // mesFixo: o painel segue o mês da página (aba Obrigações) e não mostra setas próprias
+  function painelHtml(mesFixo){
+    const hoje = hojeISO(), mes = mesFixo || (/^\d{4}-\d{2}$/.test(S.obPMes || '') ? S.obPMes : hoje.slice(0, 7)), atual = mes === hoje.slice(0, 7);
+    const I = indicadores(mes, hoje);
+    const pct = (v, t) => t ? Math.round(v / t * 100) : 0;
+    const pill = (v, t, cor, semPct) => `<span class="obp-p ${cor}">${v}${semPct ? '' : `<small>/${pct(v, t)}%</small>`}</span>`;
+    const lin = (rot, v, t, cor, act, extra = '', semPct) => `<div class="obp-l${act ? ' ck' : ''}" ${act || ''}><span class="${cor}t">${rot}</span>${pill(v, t, cor, semPct)}${extra}</div>`;
+    const col = (cls, tit, n, sub, act, linhas) => `<div class="obp-c ${cls}"><div class="obp-h ck" ${act}><span>${tit}</span><b>${n}</b><small>${sub}</small></div>${linhas}</div>`;
+    const ir = f => `data-act="obIr" data-f="${f}" data-m="${mes}"`;
+    const { entregas:e, realizar:r, recibos:d, tarefas:t, certs:c } = I;
+    return `<div class="obp"><div class="obp-top"><div><h3>Painel de indicadores</h3><small>${souFunc() ? 'Seus clientes · ' : ''}${mesNome(mes)}</small></div>
+        ${mesFixo ? '' : `<div class="ob-mes"><button class="btn sm" data-act="obPMes" data-d="-1" aria-label="Mês anterior">‹</button><button class="btn sm" data-act="obPMes" data-d="1" aria-label="Próximo mês">›</button>${atual ? '' : '<button class="btn sm" data-act="obPMes" data-d="0">Mês atual</button>'}</div>`}</div>
+      <div class="obp-g">
+      ${col('verde', 'Entregas', e.n, 'obrigações entregues', ir('feitas'),
+        lin('Antecipadas', e.antecipadas, e.n, 'az', ir('feitas'), '', false) + lin('No dia do vencimento', e.nodia, e.n, 'la', ir('feitas')) + lin('Com atraso', e.atraso, e.n, 'vm', ir('feitas')) + lin('Sem movimento', e.semmov, e.n, 'cz', ir('feitas')))}
+      ${col('laranja', 'A realizar', r.n, 'em aberto no mês', ir('pend'),
+        lin('Com folga (+7 dias)', r.folga, r.n, 'az', ir('pend')) + lin('Vencem em 7 dias', r.sete, r.n, 'la', ir('pend')) + lin('Vencem hoje', r.hoje, r.n, 'la', ir('pend')) + lin('Atrasadas', r.atrasadas, r.n, 'vm', ir('atrasadas'))
+        + (atual && r.anteriores ? lin('↳ de meses anteriores', r.anteriores, 0, 'vm', ir('atrasadas'), '', true) : '') + lin('Exigem recibo', r.recibo, r.n, 'cz', ir('pend')))}
+      ${col('azul', 'Recibos', d.n, 'entregas com recibo', ir('feitas'),
+        lin('Lidos sozinhos', d.auto, d.n, 'az', ir('feitas')) + lin('Anexados à mão', d.manual, d.n, 'az', ir('feitas')) + lin('Entregues sem recibo', d.sem, d.base, 'vm', ir('feitas')))}
+      ${col('roxo', 'Tarefas', t.n, 'tarefas do mês', 'data-act="obIrTar" data-f="abertas"',
+        lin('Concluídas', t.feitas, t.n, 'az', 'data-act="obIrTar" data-f="feitas"') + lin('Em aberto', t.abertas, t.n, 'la', 'data-act="obIrTar" data-f="abertas"') + lin('Atrasadas', t.atrasadas, 0, 'vm', 'data-act="obIrTar" data-f="atrasadas"', '', true) + lin('Concluídas com recibo', t.recibo, t.feitas, 'cz', 'data-act="obIrTar" data-f="feitas"'))}
+      ${col('cinza', 'Certificados', c.n, 'certificados digitais', 'data-act="obIrCert"',
+        lin('Válidos', c.ok, c.n, 'az', 'data-act="obIrCert"') + lin('Vencem em 30 dias', c.vencendo, c.n, 'la', 'data-act="obIrCert"') + lin('Vencidos', c.vencidos, c.n, 'vm', 'data-act="obIrCert"') + (c.sem ? lin('Sem data', c.sem, c.n, 'cz', 'data-act="obIrCert"') : ''))}
+      </div></div>`;
+  }
+
   /* ======================= INÍCIO ======================= */
   function inicioHtml(){
     estilo();
@@ -744,14 +797,9 @@
     const certs = certificados().map(c => ({ c, s:certSit(c) })).filter(x => ['vencido', 'vencendo'].includes(x.s.k));
     const tars = tarefas().filter(t => !t.feita_em && t.venc && t.venc <= diaMais(hoje, 3) && (!souFunc() || t.responsavel_id === eu()));
     const bloco = (tit, L) => L.length ? `<h3 style="margin:8px 0 2px;font-size:13.5px">${tit}</h3><div class="fin-lista">${L.slice(0, 6).map(linhaOb).join('')}</div>${L.length > 6 ? `<p class="small" style="margin:4px 0 0">e mais ${L.length - 6}… <a href="#" data-act="obIr" data-f="pend">ver todas</a></p>` : ''}` : '';
-    return `${quadroRecibos()}<div class="card"><div class="row" style="align-items:center"><h3 style="margin:0;flex:1">Obrigações de ${mesNome(mes)}</h3><button class="btn sm" data-act="obIr" data-f="pend" style="flex:0 0 auto">Abrir obrigações</button></div>
-      <div class="ob-kpis" style="margin-top:8px">
-        <div class="${atr.length ? 'bad' : ''}" data-act="obIr" data-f="atrasadas"><b>${atr.length}</b><span>atrasadas</span></div>
-        <div class="${hj.length ? 'warn' : ''}" data-act="obIr" data-f="pend"><b>${hj.length}</b><span>vencem hoje</span></div>
-        <div data-act="obIr" data-f="pend"><b>${sete.length}</b><span>próximos 7 dias</span></div>
-        <div class="ok" data-act="obIr" data-f="feitas"><b>${pct}%</b><span>do mês entregue</span></div></div>
-      <div class="ob-barra"><i style="width:${pct}%"></i></div>
-      ${bloco('Atrasadas', atr)}${bloco('Vencem hoje', hj)}${!atr.length && !hj.length ? bloco('Próximos 7 dias', sete) : ''}</div>
+    return `${painelHtml()}${quadroRecibos()}<div class="card"><div class="row" style="align-items:center"><h3 style="margin:0;flex:1">Obrigações de ${mesNome(mes)}</h3><button class="btn sm" data-act="obIr" data-f="pend" style="flex:0 0 auto">Abrir obrigações</button></div>
+      <div class="ob-barra"><i style="width:${pct}%"></i></div><p class="small" style="margin:4px 0 0">${pct}% do mês entregue</p>
+      ${bloco('Atrasadas', atr)}${bloco('Vencem hoje', hj)}${!atr.length && !hj.length ? bloco('Próximos 7 dias', sete) : ''}${!atr.length && !hj.length && !sete.length ? '<p class="empty">Nada vencendo nos próximos dias. 🎉</p>' : ''}</div>
       ${certs.length || tars.length ? `<div class="pr-grid ob-grid">
         ${certs.length ? `<div class="card"><h3 style="margin-top:0">Certificados vencendo</h3><div class="fin-lista">${certs.slice(0, 5).map(({ c, s }) => `<div class="fin-l nt-l ${s.k === 'vencido' ? 'vencido' : 'hoje'}" data-act="obIrCert"><div class="fin-d"><b>${esc(titularCert(c))}</b><span>${esc(c.tipo || 'A1')} · ${dataBR(c.valido_ate)}</span></div><div class="fin-r"><span class="tag ${s.cls}">${s.txt}</span></div></div>`).join('')}</div></div>` : ''}
         ${tars.length ? `<div class="card"><h3 style="margin-top:0">Tarefas para os próximos dias</h3><div class="fin-lista">${tars.slice(0, 5).map(t => { const s = tarSit(t); return `<div class="fin-l nt-l ${s.k === 'atrasada' ? 'vencido' : 'hoje'}" data-act="obTarEditar" data-id="${esc(t.id)}"><div class="fin-d"><b>${esc(t.titulo)}</b><span>${esc(nomeResp(t.responsavel_id))} · ${s.txt}</span></div><div class="fin-r"><button class="btn sm pri" data-act="obTarFeita" data-id="${esc(t.id)}">Concluir</button></div></div>`; }).join('')}</div></div>` : ''}</div>` : ''}`;
@@ -805,6 +853,15 @@
       .ob-pg .ob-tab>div{padding:5px 2px;font-size:13px}.ob-pg .ob-grid{gap:8px}.ob-pg .ob-grid>.card{margin:0 0 8px}.ob-pg h3+.fin-lista{margin-top:0}
       .ob-pg>.small,.ob-pg p.small{margin:2px 0 6px}
       @media(min-width:761px){.ob-pg .fin-d{flex-direction:row;align-items:baseline;gap:10px}.ob-pg .fin-d b{flex:0 0 auto;max-width:45%}.ob-pg .fin-v{display:flex;align-items:baseline;gap:5px;flex:0 0 100px;text-align:left}.ob-pg .fin-v small{display:inline;font-weight:600}.ob-pg .fin-v.ob-ini{flex:0 0 30px!important;width:30px;justify-content:center;align-items:center}}
+      .obp{margin-bottom:10px}.obp-top{display:flex;align-items:flex-end;gap:10px;margin:0 0 8px}.obp-top>div:first-child{flex:1}.obp-top h3{margin:0;font-size:17px}.obp-top small{color:#5a6478;font-size:12.5px}
+      .obp-g{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}.obp-c{background:#fff;border:1px solid #e1e6ef;border-radius:16px;overflow:hidden;min-width:0;display:flex;flex-direction:column}
+      .obp-h{text-align:center;padding:16px 8px 12px;border-bottom:1px solid #eef1f6}.obp-h span{display:block;font-weight:700;font-size:15px}.obp-h b{display:block;font-family:'Space Grotesk',Inter,sans-serif;font-size:52px;line-height:1.05;font-weight:700;margin:4px 0 2px}.obp-h small{font-size:11.5px;color:#5a6478}
+      .obp-c.verde .obp-h{color:#13804a;background:linear-gradient(180deg,#eefbf2,#fff)}.obp-c.laranja .obp-h{color:#d96c00;background:linear-gradient(180deg,#fff5e8,#fff)}.obp-c.azul .obp-h{color:#1f6fd1;background:linear-gradient(180deg,#eef5ff,#fff)}
+      .obp-c.roxo .obp-h{color:#6a4ce2;background:linear-gradient(180deg,#f3efff,#fff)}.obp-c.cinza .obp-h{color:#0A1630;background:linear-gradient(180deg,#f2f4f8,#fff)}
+      .obp-l{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 10px;border-bottom:1px solid #f1f3f7;font-size:12.5px;line-height:1.2}.obp-l:last-child{border:0}.ck{cursor:pointer}.obp-l.ck:hover{background:#f8fafc}.obp-h.ck:hover{filter:brightness(.98)}
+      .obp-p{flex:0 0 auto;border-radius:999px;padding:2px 9px;font-weight:700;font-size:15px;color:#fff;font-family:'Space Grotesk',Inter,sans-serif;white-space:nowrap}.obp-p small{font-size:11px;font-weight:600;opacity:.9}
+      .obp-p.az{background:#257de0}.obp-p.la{background:#ef8a12}.obp-p.vm{background:#d4453b}.obp-p.cz{background:#7b8699}
+      .azt{color:#1f5fae}.lat{color:#b36200}.vmt{color:#c2362f}.czt{color:#5a6478}
       .ob-drop{display:flex!important;flex-direction:column;align-items:center;gap:4px;border:2px dashed #b9c3d6;border-radius:14px;padding:22px 12px;text-align:center;cursor:pointer;background:#f8fafc;margin:0;font-weight:500}
       .ob-drop b{font-size:16px}.ob-drop span{font-size:12.5px;color:#5a6478}.ob-drop.sobre{border-color:#13804a;background:#eefbf2}
       .ob-rl{display:flex;gap:10px;align-items:flex-start;padding:8px 4px;border-bottom:1px solid #eef1f6}.ob-rl>i{flex:0 0 26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:800;background:#eef1f6}
@@ -812,7 +869,8 @@
       .ob-bxr{display:flex;align-items:center;gap:10px;background:#f4f6fa;border-radius:12px;padding:8px 12px;margin:8px 0}.ob-bxr>div{flex:1}.ob-bxr b{display:block;font-size:14px}.ob-bxr span{font-size:12.5px;color:#5a6478}
       .ob-bx{max-height:52vh;overflow:auto;border:1px solid #e1e6ef;border-radius:12px;padding:4px 10px}.ob-bx>div{display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid #eef1f6}.ob-bx>div:last-child{border:0}
       .ob-bx span{flex:1;min-width:0}.ob-bx b{display:block;font-size:13.5px}.ob-bx small{font-size:11px;color:#5a6478}.ob-bx select{flex:0 0 175px;height:32px;padding:4px 8px;font-size:13px;min-height:0}
-      @media(max-width:760px){.ob-kpis,.ob-ficha{grid-template-columns:repeat(2,1fr)}.ob-oblist,.ob-grid{grid-template-columns:1fr}.ob-mes b{min-width:0;font-size:14px}.ob-tab>div{font-size:13px}}`;
+      @media(max-width:1100px){.obp-g{grid-template-columns:repeat(3,1fr)}}
+      @media(max-width:760px){.obp-g{grid-template-columns:repeat(2,1fr);gap:8px}.obp-h b{font-size:40px}.obp-h{padding:10px 6px 8px}.obp-l{padding:6px 8px;font-size:12px}.ob-kpis,.ob-ficha{grid-template-columns:repeat(2,1fr)}.ob-oblist,.ob-grid{grid-template-columns:1fr}.ob-mes b{min-width:0;font-size:14px}.ob-tab>div{font-size:13px}}`;
     document.head.appendChild(s);
   }
 
@@ -844,7 +902,9 @@
     switch (a){
       case 'obMes': { const d = Number(t.dataset.d); S.obMes = d === 0 ? null : somaMes(mesSel(), d); S.obLim = 40; render(); return true; }
       case 'obFiltro': S.obFiltro = t.dataset.f; S.obBusca = ''; S.obLim = 40; render(); return true;
-      case 'obIr': S.tab = 'ob_obrigacoes'; S.obFiltro = t.dataset.f; S.obMes = null; S.obBusca = ''; render(); window.scrollTo(0, 0); return true;
+      case 'obIr': S.tab = 'ob_obrigacoes'; S.obFiltro = t.dataset.f; S.obMes = t.dataset.m && t.dataset.m !== hojeISO().slice(0, 7) ? t.dataset.m : null; S.obBusca = ''; render(); window.scrollTo(0, 0); return true;
+      case 'obIrTar': S.tab = 'ob_tarefas_v'; S.obTFiltro = t.dataset.f; render(); window.scrollTo(0, 0); return true;
+      case 'obPMes': { const d = Number(t.dataset.d), base = /^\d{4}-\d{2}$/.test(S.obPMes || '') ? S.obPMes : hojeISO().slice(0, 7); S.obPMes = d === 0 ? null : somaMes(base, d); render(); return true; }
       case 'obIrCert': S.tab = 'ob_certificados'; S.obCFiltro = 'atencao'; render(); window.scrollTo(0, 0); return true;
       case 'obLink': window.open(t.getAttribute('href'), '_blank', 'noopener'); return true;
       case 'obMais': S.obLim = (S.obLim || 40) + 40; render(); return true;
@@ -948,6 +1008,6 @@
     acoes, inicioHtml:pg(inicioHtml), empresaHtml, demoDados,
     equipeTextos:() => ({ titulo:'Equipe do escritório', um:'funcionário', Um:'Funcionário', varios:'funcionários', renomear:true,
       texto:'Cada funcionário entra com o nome e a senha dele (sem e-mail), vê as obrigações e tarefas do escritório (já filtradas pelas que são dele), dá baixa com o comprovante e cuida dos certificados. Ele não vê os dados da empresa.' }),
-    _teste:{ OB_PADRAO, calcular, vencimentosNoMes, aplica, ajusta, ultimoUtil, nUtil, somaMes, certSit, tarSit, idEntrega, identificarRecibo, compsDe, modoBaixa } // usado pelos testes automáticos
+    _teste:{ OB_PADRAO, calcular, vencimentosNoMes, aplica, ajusta, ultimoUtil, nUtil, somaMes, certSit, tarSit, idEntrega, identificarRecibo, indicadores, compsDe, modoBaixa } // usado pelos testes automáticos
   };
 });
