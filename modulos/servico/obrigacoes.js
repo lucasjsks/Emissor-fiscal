@@ -59,9 +59,14 @@
   // obrigações próprias do escritório (ob_modelos): ids começam com 'p_'; um ob_modelos com id do catálogo ajusta o prazo daquela obrigação
   const modelos = () => {
     const prop = S.ob_modelos || [], mapa = Object.fromEntries(prop.map(m => [m.id, m]));
-    return [...OB_PADRAO.map(o => mapa[o.id] ? { ...o, ...mapa[o.id], padrao:true, id:o.id } : { ...o, padrao:true }), ...prop.filter(m => !OB_PADRAO.some(o => o.id === m.id))];
+    return [...OB_PADRAO.map(o => mapa[o.id] ? { ...o, ...mapa[o.id], padrao:true, id:o.id } : { ...o, padrao:true }), ...prop.filter(m => !String(m.id).startsWith('_') && !OB_PADRAO.some(o => o.id === m.id))];
   };
   const modeloDe = id => modelos().find(m => m.id === id);
+  // como a obrigação recebe baixa (pedido do Lucas, 15/12/2026): 'clique' ou 'recibo' (só anexando o recibo de transmissão)
+  // padrão do escritório em ob_modelos/_cfg {baixa_padrao}; cada obrigação pode ter o seu em m.baixa ('' = segue o padrão)
+  const cfgOb = () => (S.ob_modelos || []).find(m => m.id === '_cfg') || {};
+  const modoBaixa = (m, cfg = cfgOb()) => (m && (m.baixa === 'recibo' || m.baixa === 'clique')) ? m.baixa : cfg.baixa_padrao === 'recibo' ? 'recibo' : 'clique';
+  const exigeRecibo = m => modoBaixa(m) === 'recibo';
 
   // vencimento de uma regra num mês de vencimento ('2026-12') → [{ comp, venc }] (pode não ter nada naquele mês)
   function vencimentosNoMes(m, mesV){
@@ -173,7 +178,7 @@
     return `<div class="fin-l nt-l ${clsLinha(o.sit)}" data-act="obVer" ${dadosOb(o)}>
       <div class="fin-v">${o.venc.slice(8, 10)}/${o.venc.slice(5, 7)}<small>${esc(compNome(o.comp))}</small></div>
       <div class="fin-d"><b>${esc(o.mod.nome)}</b><span><span class="ob-cli">${esc(nomeCli(o.cli))}</span> · ${esc(nomeResp(o.resp))}${o.entrega ? ` · ${o.entrega.situacao === 'dispensada' ? 'sem movimento' : 'entregue'} em ${dataBR(o.entrega.em)}${o.entrega.anexo ? ' · 📎 comprovante' : ''}` : ''}</span></div>
-      <div class="fin-r">${tagSit(o.sit, o.venc)}${!o.entrega ? ` <button class="btn sm pri" data-act="obEntregar" ${dadosOb(o)}>Entregar</button>` : ''}</div></div>`;
+      <div class="fin-r">${tagSit(o.sit, o.venc)}${!o.entrega ? (exigeRecibo(o.mod) ? ` <button class="btn sm pri" data-act="obAnexarRec" ${dadosOb(o)} title="Esta obrigação só recebe baixa com o recibo de transmissão">📎 Anexar recibo</button>` : ` <button class="btn sm pri" data-act="obClique" ${dadosOb(o)} title="Dar baixa agora">✓ Entregue</button>`) : ''}</div></div>`;
   }
   function verOb(t){
     const c = cliDe(t.dataset.c), m = modeloDe(t.dataset.m); if (!c || !m) return;
@@ -187,28 +192,33 @@
       ${e ? `<div class="msg ${e.situacao === 'dispensada' ? 'info' : 'ok'}" style="margin:10px 0"><b>${e.situacao === 'dispensada' ? 'Marcada como sem movimento' : 'Entregue'}</b> em ${dataBR(e.em)}${e.por_nome ? ' por ' + esc(e.por_nome) : ''}${e.recibo ? '<br>Recibo/protocolo: <b>' + esc(e.recibo) + '</b>' : ''}${e.obs ? '<br>' + esc(e.obs) : ''}</div>
         ${e.anexo ? `<div class="actions" style="justify-content:flex-start"><button class="btn" data-act="obVerAnexo" data-id="${esc(e.id)}">📎 Ver comprovante (${esc(e.anexo.nome)})</button></div>` : ''}
         <div class="actions"><button class="btn bad" data-act="obDesfazer" data-id="${esc(e.id)}">Desfazer a baixa</button></div>`
-      : `<div class="actions" style="justify-content:flex-start;flex-wrap:wrap"><button class="btn pri" data-act="obEntregar" ${dadosObDe(c, m, comp, venc)}>Marcar como entregue</button><button class="btn" data-act="obDispensar" ${dadosObDe(c, m, comp, venc)}>Sem movimento / não se aplica</button>${fone(c.telefone) ? `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${fone(c.telefone)}?text=${encodeURIComponent(`Olá! Precisamos dos documentos para a ${m.nome} de ${compNome(comp)}, que vence em ${dataBR(venc)}. Pode nos enviar?`)}">Pedir documentos no WhatsApp</a>` : ''}</div>`}`);
+      : `${exigeRecibo(m) ? `<div class="msg info" style="margin:10px 0">📎 Esta obrigação só recebe baixa com o <b>recibo de transmissão</b> anexado.${souFunc() ? ' Se não houver o que transmitir, fale com o gerente.' : ''}</div>` : ''}
+        <div class="actions" style="justify-content:flex-start;flex-wrap:wrap"><button class="btn pri" data-act="obEntregar" ${dadosObDe(c, m, comp, venc)}>${exigeRecibo(m) ? '📎 Anexar recibo e dar baixa' : 'Marcar como entregue'}</button>${exigeRecibo(m) && souFunc() ? '' : `<button class="btn" data-act="obDispensar" ${dadosObDe(c, m, comp, venc)}>Sem movimento / não se aplica</button>`}${fone(c.telefone) ? `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${fone(c.telefone)}?text=${encodeURIComponent(`Olá! Precisamos dos documentos para a ${m.nome} de ${compNome(comp)}, que vence em ${dataBR(venc)}. Pode nos enviar?`)}">Pedir documentos no WhatsApp</a>` : ''}</div>`}`);
   }
   const dadosObDe = (c, m, comp, venc) => `data-c="${esc(c.id)}" data-m="${esc(m.id)}" data-p="${esc(comp)}" data-v="${esc(venc)}"`;
   function formEntrega(t, dispensar){
     const c = cliDe(t.dataset.c), m = modeloDe(t.dataset.m); if (!c || !m) return;
-    S.obEnt = { c:c.id, m:m.id, comp:t.dataset.p, venc:t.dataset.v, dispensar, arquivo:null };
-    openModal(`${mhead(dispensar ? 'Sem movimento' : 'Dar baixa na obrigação')}
+    if (dispensar && exigeRecibo(m) && souFunc()) return toast('Esta obrigação só recebe baixa com o recibo. Fale com o gerente se não houver o que transmitir.');
+    const rec = !dispensar && exigeRecibo(m);
+    S.obEnt = { c:c.id, m:m.id, comp:t.dataset.p, venc:t.dataset.v, dispensar, arquivo:null, rec };
+    openModal(`${mhead(dispensar ? 'Sem movimento' : rec ? 'Anexar recibo e dar baixa' : 'Dar baixa na obrigação')}
       <p><b>${esc(m.nome)}</b> · ${esc(nomeCli(c))} · ${esc(compNome(t.dataset.p))}</p>
       <div class="row">${fld('obEntData', dispensar ? 'Data' : 'Entregue em', hojeISO(), 'type="date"')}${dispensar ? '' : fld('obEntRecibo', 'Nº do recibo / protocolo (opcional)', '', 'placeholder="ex.: número do recibo da Receita"')}</div>
       <div class="row">${fld('obEntObs', 'Observação (opcional)', '', dispensar ? 'placeholder="ex.: sem faturamento no mês"' : '')}</div>
-      ${dispensar ? '' : `<div><label for="obEntArq">Comprovante (opcional, até 3 MB)</label><input id="obEntArq" type="file" accept=".pdf,.png,.jpg,.jpeg,.xml,.txt,.rec"><p class="small" id="obEntArqNome" style="margin:4px 0 0"></p></div>`}
+      ${dispensar ? '' : `<div><label for="obEntArq">${rec ? '<b>Recibo de transmissão *</b> (PDF, XML ou imagem, até 3 MB)' : 'Comprovante (opcional, até 3 MB)'}</label><input id="obEntArq" type="file" accept=".pdf,.png,.jpg,.jpeg,.xml,.txt,.rec"><p class="small" id="obEntArqNome" style="margin:4px 0 0"></p></div>`}
       <div id="errM"></div>
       <div class="actions"><button class="btn pri" data-act="obSalvarEnt">${dispensar ? 'Marcar sem movimento' : 'Dar baixa'}</button></div>`);
   }
   async function salvarEntrega(btn){
     const x = S.obEnt; if (!x) return;
     const em = val('obEntData') || hojeISO(), arq = x.dispensar ? null : (($('#obEntArq') || {}).files || [])[0];
+    if (x.rec && !arq) return $('#errM').innerHTML = '<div class="msg err">Anexe o recibo de transmissão: esta obrigação só recebe baixa com o recibo.</div>';
     if (arq && arq.size > 3 * 1024 * 1024) return $('#errM').innerHTML = '<div class="msg err">O comprovante passa de 3 MB. Diminua o arquivo e tente de novo.</div>';
     const id = idEntrega(x.c, x.m, x.comp);
     const e = { id, cliente_id:x.c, modelo_id:x.m, comp:x.comp, venc:x.venc, situacao:x.dispensar ? 'dispensada' : 'entregue', em, recibo:x.dispensar ? '' : val('obEntRecibo'), obs:val('obEntObs'),
-      por:eu(), por_nome:nomeResp(eu()) === 'Administrador' ? 'Administrador' : nomeResp(eu()), registrado_em:isoNow() };
+      via:x.dispensar ? 'dispensa' : arq ? 'recibo' : 'clique', por:eu(), por_nome:quemSou(), registrado_em:isoNow() };
     if (btn) btn.disabled = true;
+    if (arq && !e.recibo){ try { e.recibo = identificarRecibo(await textoDoArquivo(arq), arq.name, []).recibo || ''; } catch(_){} }
     if (arq){
       if (S.demo) e.anexo = { nome:arq.name, tamanho:arq.size, demo:true };
       else {
@@ -234,6 +244,251 @@
     if (m.per === 'anual') return `anual: ${quando} de ${MES_LONGO[(m.mes || 1) - 1]}${m.ultimo || m.util ? '' : fim}`;
     const k = Number(m.k ?? 1), dep = k === 0 ? 'do próprio mês' : k === 1 ? 'do mês seguinte' : `do ${k}º mês seguinte`;
     return `${m.per === 'trimestral' ? 'trimestral' : 'mensal'}: ${quando} ${dep}${m.ultimo || m.util ? '' : fim}`;
+  }
+
+  /* ======================= BAIXA PELO RECIBO (pedido do Lucas, 15/12/2026) =======================
+     O funcionário envia os recibos de transmissão (PDF, XML, TXT ou imagem); o sistema lê o texto e o nome do arquivo,
+     acha o CNPJ/CPF do cliente, a obrigação e a competência e dá a baixa sozinho quando só sobra uma obrigação em aberto.
+     Quando fica em dúvida, mostra as opções para o funcionário escolher. */
+  const quemSou = () => nomeResp(eu()) === 'Administrador' ? 'Administrador' : nomeResp(eu());
+  const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+  const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // palavras que aparecem nos recibos de cada obrigação: [texto, peso] (* no fim = começo de palavra)
+  const CHAVES = {
+    das:[['PGDAS-D', 3], ['PGDASD', 3], ['PGDAS', 3], ['DOCUMENTO DE ARRECADACAO DO SIMPLES', 2], ['DAS', 1]],
+    das_mei:[['PGMEI', 3], ['DAS-MEI', 3], ['DAS MEI', 3], ['DASMEI', 3], ['MICROEMPREENDEDOR', 2]],
+    esocial:[['ESOCIAL', 3], ['E-SOCIAL', 3]],
+    fgts:[['FGTS DIGITAL', 3], ['GFD', 2], ['FGTS', 2]],
+    reinf:[['EFD-REINF', 3], ['REINF', 3]],
+    dctfweb:[['DCTFWEB', 3], ['DCTF WEB', 3], ['DCTF', 2]],
+    inss:[['DARF PREVIDENCIARIO', 3], ['PREVIDENCIARI*', 2]],
+    piscofins:[['PIS/COFINS', 3], ['PIS E COFINS', 3], ['PIS/PASEP', 2], ['COFINS', 2]],
+    efdcontrib:[['EFD-CONTRIBUICOES', 3], ['EFD CONTRIBUICOES', 3], ['EFDCONTRIB*', 3]],
+    irpjcsll:[['IRPJ', 2], ['CSLL', 2]],
+    defis:[['DEFIS', 3]],
+    dasn:[['DASN-SIMEI', 3], ['DASN', 3]],
+    ecd:[['ECD', 3], ['ESCRITURACAO CONTABIL DIGITAL', 3]],
+    ecf:[['ECF', 3], ['ESCRITURACAO CONTABIL FISCAL', 3]]
+  };
+  function chavesDe(m){
+    if (CHAVES[m.id]) return CHAVES[m.id];
+    const prop = String(m.chave || '').split(/[,;]/).map(x => norm(x).trim()).filter(x => x.length >= 2);
+    if (prop.length) return prop.map(k => [k, 3]);
+    const p = norm(m.nome).split(/[^A-Z0-9-]+/).filter(x => x.length >= 3 && !['DAS', 'DOS', 'PARA', 'COM', 'PROPRIO', 'PROPRIA'].includes(x));
+    return p.length ? [[norm(m.nome).trim(), 3], [p[0], 2]] : [];
+  }
+  const pesoOb = (m, T) => Math.max(0, ...chavesDe(m).map(([k, w]) => new RegExp('(^|[^A-Z0-9])' + escRe(k.replace(/\*$/, '')) + (k.endsWith('*') ? '' : '([^A-Z0-9]|$)')).test(T) ? w : 0));
+  // competências escritas no recibo: '2026-11', '2026-T4' ou '2025' (ano-calendário)
+  function compsDe(T){
+    const c = new Set(); let r;
+    const R1 = /(?:^|[^\d\/])(0[1-9]|1[0-2])\s?\/\s?(20\d{2})(?![\d\/])/g; while ((r = R1.exec(T))) c.add(r[2] + '-' + r[1]);
+    const R2 = /(?:^|[^\d])(20\d{2})(0[1-9]|1[0-2])(?!\d)/g; while ((r = R2.exec(T))) c.add(r[1] + '-' + r[2]);
+    const R3 = /(?:^|[^\d])(0[1-9]|1[0-2])[-_.](20\d{2})(?!\d)/g; while ((r = R3.exec(T))) c.add(r[2] + '-' + r[1]);
+    const R4 = /([1-4])\s*[ºO°]?\s*TRIMESTRE\D{0,8}(20\d{2})/g; while ((r = R4.exec(T))) c.add(r[2] + '-T' + r[1]);
+    const R6 = /(?:^|[^\d-])(20\d{2})-(0[1-9]|1[0-2])(?![\d-])/g; while ((r = R6.exec(T))) c.add(r[1] + '-' + r[2]);
+    const R5 = /ANO[- ]?CALENDARIO\D{0,6}(20\d{2})/g; while ((r = R5.exec(T))) c.add(r[1]);
+    return c;
+  }
+  function numeroRecibo(T, docs){
+    const R = [/N[UO]MERO\s+DO\s+RECIBO\D{0,20}(\d[\d.\-\/ ]{5,}\d)/, /RECIBO\s+(?:DE\s+ENTREGA\s+)?N[º°O.]*\s*:?\s*(\d[\d.\-\/]{5,}\d)/, /N[º°O.]*\s*(?:DO\s+)?RECIBO\D{0,20}(\d[\d.\-\/]{5,}\d)/, /PROTOCOLO\D{0,20}(\d[\d.\-\/]{5,}\d)/];
+    for (const re of R){ const m = T.match(re); if (m){ const n = m[1].trim(); if (!docs.some(d => d && dig(n) === d)) return n; } }
+    return '';
+  }
+  // pend: [{ cli:{id, doc}, mod, comp, venc }] (obrigações em aberto) → { cands, certo, recibo, cliOk, obOk, compOk, outros }
+  function identificarRecibo(texto, nome, pend){
+    const bruto = String(texto || '') + '\n' + String(nome || '').replace(/[_]+/g, ' ');
+    const T = norm(bruto), D = bruto.replace(/(\d)[.\-\/](?=\d)/g, '$1');
+    const temDoc = d => { d = dig(d); if (!d) return false;
+      if (d.length === 14) return D.includes(d) || new RegExp('(^|\\D)' + d.slice(0, 8) + '(\\D|$)').test(D);
+      return new RegExp('(^|\\D)' + d + '(\\D|$)').test(D); };
+    const docsCli = [...new Set(pend.map(o => dig(o.cli.doc)))];
+    const achados = docsCli.filter(temDoc);
+    // CNPJs escritos no recibo que não são de nenhum cliente em aberto (para avisar)
+    const outros = [...new Set((bruto.match(/\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/g) || []).map(dig))].filter(d => !docsCli.includes(d));
+    let cands = pend.filter(o => achados.includes(dig(o.cli.doc)));
+    const cliOk = cands.length > 0;
+    let obOk = false, compOk = false;
+    if (cliOk){
+      const pesos = new Map(cands.map(o => [o.mod.id, pesoOb(o.mod, T)])), max = Math.max(0, ...pesos.values());
+      if (max > 0){ cands = cands.filter(o => pesos.get(o.mod.id) === max); obOk = true; }
+      const cs = compsDe(T);
+      if (cs.size){ const f = cands.filter(o => cs.has(o.comp)); if (f.length){ cands = f; compOk = true; } }
+    }
+    const docs = achados.concat(outros);
+    return { cands, certo:cliOk && obOk && cands.length === 1, recibo:numeroRecibo(T, docs), cliOk, obOk, compOk, outros };
+  }
+  // obrigações em aberto que podem receber um recibo: vencimentos de 3 meses atrás até o mês que vem
+  function pendentes(){
+    const mes = hojeISO().slice(0, 7), vistos = new Set(), L = [];
+    for (let k = -3; k <= 1; k++) for (const o of obrigacoesDoMes(somaMes(mes, k))){
+      const id = idEntrega(o.cli.id, o.mod.id, o.comp);
+      if (o.entrega || vistos.has(id) || (S.obRecFeitos || []).includes(id)) continue;
+      vistos.add(id); L.push(o);
+    }
+    return L.sort((a, b) => a.venc.localeCompare(b.venc));
+  }
+  const rotuloOb = o => `${o.mod.nome} · ${nomeCli(o.cli)} · ${compNome(o.comp)} (vence ${dataBR(o.venc)})`;
+  const chaveOb = o => [o.cli.id, o.mod.id, o.comp].join('|');
+  const obDaChave = k => { const [c, m, comp] = String(k).split('|'); return pendentes().find(o => o.cli.id === c && o.mod.id === m && o.comp === comp); };
+
+  // texto do arquivo: XML/TXT direto; PDF pelo pdf.js (carregado do jsDelivr só quando precisa); imagem: só o nome do arquivo
+  let PDFJS = null;
+  async function carregarPdfJs(){
+    if (PDFJS) return PDFJS;
+    const base = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/';
+    const m = await import(base + 'pdf.min.mjs'); m.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
+    return (PDFJS = m);
+  }
+  async function textoDoArquivo(f){
+    const n = String(f.name || '').toLowerCase();
+    try {
+      if (/\.(xml|txt|rec|csv|html?)$/.test(n) || /^text\//.test(f.type || '')) return (await f.text()).slice(0, 300000);
+      if (/\.pdf$/.test(n) || f.type === 'application/pdf'){
+        const pdf = await carregarPdfJs(), doc = await pdf.getDocument({ data:new Uint8Array(await f.arrayBuffer()) }).promise;
+        let t = '';
+        for (let i = 1; i <= Math.min(doc.numPages, 4); i++){ const c = await (await doc.getPage(i)).getTextContent(); t += c.items.map(x => x.str + (x.hasEOL ? '\n' : ' ')).join('') + '\n'; }
+        return t;
+      }
+    } catch(_){}
+    return '';
+  }
+  // grava a baixa com o recibo anexado (usada pela área de recibos e pelo botão "Anexar recibo")
+  async function baixarComRecibo(o, arq, extra = {}){
+    if (arq.size > 3 * 1024 * 1024) throw new Error('o arquivo passa de 3 MB');
+    const id = idEntrega(o.cli.id, o.mod.id, o.comp);
+    if (entregaDe(o.cli.id, o.mod.id, o.comp)) throw new Error('esta obrigação já tinha baixa');
+    const e = { id, cliente_id:o.cli.id, modelo_id:o.mod.id, comp:o.comp, venc:o.venc, situacao:'entregue', em:hojeISO(), recibo:extra.recibo || '', obs:extra.obs || '',
+      via:extra.via || 'recibo', por:eu(), por_nome:quemSou(), registrado_em:isoNow() };
+    if (S.demo) e.anexo = { nome:arq.name, tamanho:arq.size, demo:true };
+    else { const r = await api('protocolo', { acao:'anexar', empresa_id:S.empId, protocolo_id:'ob-' + id, nome:arq.name, tipo:arq.type || 'application/octet-stream', conteudo:await b64(arq) });
+      e.anexo = { nome:arq.name, tamanho:arq.size, caminho:r.caminho }; }
+    try { await put('ob_entregas', e); }
+    catch(err){ if (e.anexo.caminho){ try { await api('protocolo', { acao:'remover', empresa_id:S.empId, caminho:e.anexo.caminho }); } catch(_){} } throw err; }
+    S.obRecFeitos = [...(S.obRecFeitos || []), id];
+    return e;
+  }
+  const ACEITA = '.pdf,.xml,.txt,.rec,.png,.jpg,.jpeg';
+  // botão "📎 Anexar recibo" de uma obrigação: escolhe o arquivo e já dá a baixa
+  function anexarRecibo(t){
+    const c = cliDe(t.dataset.c), m = modeloDe(t.dataset.m); if (!c || !m) return;
+    const o = { cli:c, mod:m, comp:t.dataset.p, venc:t.dataset.v };
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = ACEITA;
+    inp.onchange = async () => {
+      const arq = (inp.files || [])[0]; if (!arq) return;
+      const r = identificarRecibo(await textoDoArquivo(arq), arq.name, [o]);
+      if (!r.cliOk && r.outros.length && !confirm(`O recibo parece ser de outro CNPJ (${r.outros.map(fmtDoc).join(', ')}), não de ${nomeCli(c)}. Dar baixa mesmo assim?`)) return;
+      try { await baixarComRecibo(o, arq, { recibo:r.recibo }); closeModal(); toast(`Baixa dada: ${m.nome} · ${nomeCli(c)}.`); render(); }
+      catch(err){ toast('Não foi possível dar a baixa: ' + err.message); }
+    };
+    inp.click();
+  }
+  // baixa com um clique (obrigação no modo "clique")
+  async function baixaClique(t){
+    const c = cliDe(t.dataset.c), m = modeloDe(t.dataset.m); if (!c || !m) return;
+    if (exigeRecibo(m)) return anexarRecibo(t);
+    const id = idEntrega(c.id, m.id, t.dataset.p);
+    await safe(() => put('ob_entregas', { id, cliente_id:c.id, modelo_id:m.id, comp:t.dataset.p, venc:t.dataset.v, situacao:'entregue', em:hojeISO(), recibo:'', obs:'', via:'clique', por:eu(), por_nome:quemSou(), registrado_em:isoNow() }), `Baixa dada: ${m.nome} · ${nomeCli(c)}.`);
+  }
+
+  // processa os arquivos enviados na área de recibos
+  async function processarRecibos(files){
+    const L = [...files]; if (!L.length) return;
+    S.obRecLote = S.obRecLote || [];
+    for (const arq of L){
+      const it = { id:uid(), arq, nome:arq.name, st:'lendo' }; S.obRecLote.unshift(it); render();
+      if (arq.size > 3 * 1024 * 1024){ it.st = 'erro'; it.msg = 'O arquivo passa de 3 MB.'; render(); continue; }
+      const pend = pendentes(), r = identificarRecibo(await textoDoArquivo(arq), arq.name, pend);
+      it.recibo = r.recibo;
+      if (r.certo){
+        const o = r.cands[0];
+        try { const e = await baixarComRecibo(o, arq, { recibo:r.recibo, via:'area' }); it.st = 'ok'; it.eid = e.id; it.desc = rotuloOb(o); }
+        catch(err){ it.st = 'erro'; it.msg = 'Não foi possível dar a baixa: ' + err.message; }
+      } else {
+        it.st = 'escolher';
+        it.opcoes = (r.cands.length ? r.cands : r.cliOk ? [] : pend).map(chaveOb);
+        if (!it.opcoes.length) it.opcoes = pend.map(chaveOb);
+        it.msg = !r.cliOk ? (r.outros.length ? `O CNPJ do recibo (${r.outros.map(fmtDoc).join(', ')}) não é de nenhum cliente com obrigação em aberto.` : 'Não achei o CNPJ/CPF de nenhum cliente no recibo.')
+          : !r.obOk ? 'Achei o cliente, mas não reconheci qual obrigação é.' : r.cands.length > 1 ? 'Achei o cliente e a obrigação, mas há mais de uma competência em aberto.' : 'Não achei a obrigação em aberto para este recibo.';
+        it.sel = r.cands.length === 1 ? chaveOb(r.cands[0]) : '';
+      }
+      render();
+    }
+  }
+  async function recEscolher(id, btn){
+    const it = (S.obRecLote || []).find(x => x.id === id); if (!it) return;
+    const k = ($('#obRecSel_' + id) || {}).value || it.sel, o = obDaChave(k);
+    if (!o) return toast('Escolha a obrigação deste recibo.');
+    if (btn) btn.disabled = true;
+    try { const e = await baixarComRecibo(o, it.arq, { recibo:it.recibo, via:'area' }); it.st = 'ok'; it.eid = e.id; it.desc = rotuloOb(o); it.manual = true; }
+    catch(err){ toast('Não foi possível dar a baixa: ' + err.message); if (btn) btn.disabled = false; return; }
+    render();
+  }
+  async function recDesfazer(id){
+    const it = (S.obRecLote || []).find(x => x.id === id), e = it && (S.ob_entregas || []).find(x => x.id === it.eid);
+    if (!it || !confirm('Desfazer esta baixa? A obrigação volta para "a fazer".')) return;
+    if (e && e.anexo && e.anexo.caminho && !S.demo){ try { await api('protocolo', { acao:'remover', empresa_id:S.empId, caminho:e.anexo.caminho }); } catch(_){} }
+    if (await safe(() => del('ob_entregas', it.eid), 'Baixa desfeita.')){ S.obRecFeitos = (S.obRecFeitos || []).filter(x => x !== it.eid); it.st = 'escolher'; it.opcoes = pendentes().map(chaveOb); it.sel = ''; it.msg = 'Baixa desfeita. Escolha a obrigação certa ou remova o recibo da lista.'; render(); }
+  }
+  // modo de teste: cria um recibo de exemplo de uma obrigação em aberto
+  function reciboExemplo(){
+    const p = pendentes(), o = p.find(x => exigeRecibo(x.mod) && CHAVES[x.mod.id] && /^\d{4}-\d{2}$/.test(x.comp)) || p.find(x => CHAVES[x.mod.id] && /^\d{4}-\d{2}$/.test(x.comp));
+    if (!o) return toast('Não há obrigação mensal em aberto para simular.');
+    const k = CHAVES[o.mod.id][0][0], [a, m] = o.comp.split('-');
+    const txt = `RECIBO DE ENTREGA - ${k}\nContribuinte: ${o.cli.razao || nomeCli(o.cli)}\nCNPJ/CPF: ${fmtDoc(o.cli.doc)}\nPeríodo de apuração: ${m}/${a}\nNúmero do recibo: ${String(Date.now()).slice(-12).replace(/(\d{2})(\d{2})(\d{8})/, '$1.$2.$3')}\nData da transmissão: ${dataBR(hojeISO())}`;
+    processarRecibos([new File([txt], `recibo-${k.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${dig(o.cli.doc)}.txt`, { type:'text/plain' })]);
+  }
+
+  /* ---------------- ABA RECIBOS ---------------- */
+  function vRecibos(){
+    estilo();
+    const lote = S.obRecLote || [], pend = pendentes(), mine = souFunc() ? pend.filter(o => o.resp === eu()) : pend;
+    const aguard = mine.filter(o => exigeRecibo(o.mod)), lim = S.obRecLim || 30;
+    const okN = lote.filter(x => x.st === 'ok').length, escN = lote.filter(x => x.st === 'escolher').length;
+    const linhaLote = it => {
+      const ic = it.st === 'ok' ? '✓' : it.st === 'lendo' ? '…' : it.st === 'erro' ? '!' : '?';
+      const cor = it.st === 'ok' ? 'g' : it.st === 'erro' ? 'b' : it.st === 'escolher' ? 'w' : '';
+      return `<div class="ob-rl ${cor}"><i>${ic}</i><div class="grow"><b>${esc(it.nome)}</b>
+        ${it.st === 'lendo' ? '<span>Lendo o recibo…</span>'
+        : it.st === 'ok' ? `<span>Baixa dada${it.manual ? '' : ' automaticamente'}: <b>${esc(it.desc)}</b>${it.recibo ? ' · recibo nº ' + esc(it.recibo) : ''}</span>`
+        : it.st === 'erro' ? `<span>${esc(it.msg)}</span>`
+        : `<span>${esc(it.msg)}</span><div class="row" style="margin:6px 0 0"><select id="obRecSel_${it.id}" style="flex:1;min-width:220px"><option value="">Escolha a obrigação deste recibo…</option>${it.opcoes.map(k => obDaChave(k)).filter(Boolean).map(o => `<option value="${esc(chaveOb(o))}" ${it.sel === chaveOb(o) ? 'selected' : ''}>${esc(rotuloOb(o))}</option>`).join('')}</select><button class="btn sm pri" style="flex:0 0 auto" data-act="obRecEscolher" data-id="${it.id}">Dar baixa</button></div>`}</div>
+        ${it.st === 'ok' ? `<button class="btn sm" data-act="obRecDesfazer" data-id="${it.id}">Desfazer</button>` : it.st !== 'lendo' ? `<button class="btn sm" data-act="obRecTirar" data-id="${it.id}" aria-label="Tirar da lista">×</button>` : ''}</div>`;
+    };
+    return `<div class="row" style="align-items:center"><h2 style="flex:1">Recibos</h2></div>
+      <div class="card"><label class="ob-drop" id="obDrop" for="obRecArq"><input id="obRecArq" type="file" multiple accept="${ACEITA}" hidden>
+        <b>📎 Arraste os recibos de transmissão aqui</b><span>ou toque para escolher · vários de uma vez · PDF, XML, TXT ou imagem (até 3 MB cada)</span></label>
+        <p class="small" style="margin:8px 0 0">O NotaOne lê o recibo, encontra o <b>CNPJ do cliente</b>, a <b>obrigação</b> e a <b>competência</b> e dá a baixa sozinho, com o recibo guardado. Se ficar em dúvida, ele pergunta qual é. Recibo em imagem é lido só pelo nome do arquivo.</p>
+        ${S.demo ? '<div class="actions" style="justify-content:flex-start"><button class="btn" style="flex:0 0 auto" data-act="obRecExemplo">Simular um recibo (modo de teste)</button></div>' : ''}</div>
+      ${lote.length ? `<div class="card"><div class="row" style="align-items:center;margin:0 0 6px"><h3 style="flex:1;margin:0">Recibos enviados agora</h3><span class="small">${okN} com baixa${escN ? ` · <b>${escN} para conferir</b>` : ''}</span><button class="btn sm" style="flex:0 0 auto" data-act="obRecLimpar">Limpar lista</button></div>${lote.map(linhaLote).join('')}</div>` : ''}
+      <div class="card"><h3>Aguardando recibo${souFunc() ? ' (seus clientes)' : ''} · ${aguard.length}</h3>
+        ${aguard.length ? `<div class="fin-lista">${aguard.slice(0, lim).map(o => linhaOb(o)).join('')}</div>${aguard.length > lim ? `<div class="actions"><button class="btn" data-act="obRecMais">Mostrar mais (${aguard.length - lim})</button></div>` : ''}`
+        : `<p class="empty">${pend.length ? 'Nenhuma obrigação que exige recibo em aberto.' : 'Nada em aberto. 🎉'}</p>`}
+        ${!souFunc() && !modelos().some(exigeRecibo) ? '<p class="small" style="margin:8px 0 0">Nenhuma obrigação está exigindo recibo. Escolha quais em <b>Empresa → Obrigações do escritório → Como dar baixa</b>. Mesmo assim, os recibos enviados aqui dão baixa em qualquer obrigação.</p>' : ''}</div>`;
+  }
+
+  /* ---------------- configuração: como dar baixa ---------------- */
+  function formBaixaCfg(){
+    const cfg = cfgOb(), L = modelos();
+    S.obBaixaForm = true;
+    const op = (v, atual) => [['', 'Padrão do escritório'], ['clique', 'Com um clique'], ['recibo', 'Só com o recibo']].map(([k, l]) => `<option value="${k}" ${String(atual || '') === k ? 'selected' : ''}>${l}</option>`).join('');
+    openModal(`${mhead('Como dar baixa nas obrigações')}
+      <p class="small">Com um clique, o funcionário marca a obrigação como entregue. <b>Só com o recibo</b>, a baixa acontece apenas quando o recibo de transmissão é anexado — pela própria obrigação ou na aba <b>Recibos</b>, onde o sistema reconhece o recibo e dá a baixa sozinho.</p>
+      <div class="row">${sel('obbPadrao', 'Padrão do escritório', cfg.baixa_padrao === 'recibo' ? 'recibo' : 'clique', [['clique', 'Com um clique'], ['recibo', 'Só com o recibo de transmissão']])}</div>
+      <div class="ob-bx">${L.map(m => `<div><span><b>${esc(m.nome)}</b><small>${m.padrao ? 'calendário padrão' : 'do escritório'}</small></span><select data-obb="${esc(m.id)}">${op(m.id, m.baixa)}</select></div>`).join('')}</div>
+      <div id="errM"></div><div class="actions"><button class="btn pri" data-act="obBaixaSalvar">Salvar</button></div>`);
+  }
+  async function salvarBaixaCfg(btn){
+    const pad = val('obbPadrao') === 'recibo' ? 'recibo' : 'clique', prop = S.ob_modelos || [], grav = [];
+    if ((cfgOb().baixa_padrao || 'clique') !== pad) grav.push({ ...cfgOb(), id:'_cfg', baixa_padrao:pad });
+    for (const s of document.querySelectorAll('[data-obb]')){
+      const id = s.dataset.obb, v = s.value, atual = prop.find(x => x.id === id);
+      if (String((atual || {}).baixa || '') === v) continue;
+      grav.push(atual ? { ...atual, baixa:v } : { id, baixa:v });
+    }
+    if (!grav.length){ closeModal(); return; }
+    if (btn) btn.disabled = true;
+    if (await safe(async () => { for (const m of grav) await put('ob_modelos', m); }, 'Forma de baixa salva.')) closeModal();
+    else if (btn) btn.disabled = false;
   }
 
   /* ======================= ABA CLIENTES ======================= */
@@ -407,12 +662,13 @@
     const prop = modelos().filter(m => !m.padrao);
     return `<div class="card"><h3 style="margin-top:0">Obrigações do escritório</h3>
       <p class="small">O NotaOne já monta o calendário federal pelo regime de cada cliente (DAS, eSocial, FGTS Digital, EFD-Reinf, DCTFWeb, EFD-Contribuições, DEFIS, ECD, ECF…). Cadastre aqui as obrigações próprias do escritório ou do seu estado e município (ICMS, ISS, alvarás…) e ajuste um prazo quando a Receita mudar.</p>
-      ${prop.length ? `<div class="list">${prop.map(m => `<div class="it" data-act="obModEditar" data-id="${esc(m.id)}" style="cursor:pointer"><div class="grow"><div class="t">${esc(m.nome)}</div><div class="s">${esc(textoRegra(m))} · ${m.quem && m.quem.length < 4 ? esc(m.quem.map(nomeRegime).join(', ')) : 'todos os regimes'}</div></div></div>`).join('')}</div>` : ''}
+      ${prop.length ? `<div class="list">${prop.map(m => `<div class="it" data-act="obModEditar" data-id="${esc(m.id)}" style="cursor:pointer"><div class="grow"><div class="t">${esc(m.nome)}</div><div class="s">${esc(textoRegra(m))} · ${m.quem && m.quem.length < 4 ? esc(m.quem.map(nomeRegime).join(', ')) : 'todos os regimes'}${exigeRecibo(m) ? ' · 📎 só com recibo' : ''}</div></div></div>`).join('')}</div>` : ''}
+      <div class="ob-bxr"><div><b>Como dar baixa</b><span>Padrão: ${cfgOb().baixa_padrao === 'recibo' ? 'só com o recibo de transmissão' : 'com um clique'} · ${(n => n ? n + (n === 1 ? ' obrigação exige' : ' obrigações exigem') + ' o recibo' : 'nenhuma exige o recibo')(modelos().filter(exigeRecibo).length)}</span></div><button class="btn" data-act="obBaixaCfg">Como dar baixa</button></div>
       <div class="actions" style="flex-wrap:wrap"><button class="btn" data-act="obModPadrao">Ver o calendário padrão</button><button class="btn pri" data-act="obModNovo">+ Nova obrigação</button></div></div>`;
   }
   function verPadrao(){
     openModal(`${mhead('Calendário padrão de obrigações')}<p class="small">Prazos conferidos em dezembro de 2026. Toque em uma obrigação para ajustar o prazo se a Receita mudar.</p>
-      <div class="fin-lista">${modelos().filter(m => m.padrao).map(m => `<div class="fin-l nt-l" data-act="obModEditar" data-id="${esc(m.id)}"><div class="fin-d"><b>${esc(m.nome)}</b><span>${esc(textoRegra(m))} · ${esc((m.quem || TODOS).map(nomeRegime).join(', '))}${m.cond === 'folha' ? ' · quem tem funcionários' : m.cond === 'reinf' ? ' · Simples/MEI só com retenções' : m.cond === 'dctf' ? ' · Simples/MEI só com folha ou retenções' : ''}</span></div></div>`).join('')}</div>`);
+      <div class="fin-lista">${modelos().filter(m => m.padrao).map(m => `<div class="fin-l nt-l" data-act="obModEditar" data-id="${esc(m.id)}"><div class="fin-d"><b>${esc(m.nome)}</b><span>${exigeRecibo(m) ? '📎 só com recibo · ' : ''}${esc(textoRegra(m))} · ${esc((m.quem || TODOS).map(nomeRegime).join(', '))}${m.cond === 'folha' ? ' · quem tem funcionários' : m.cond === 'reinf' ? ' · Simples/MEI só com retenções' : m.cond === 'dctf' ? ' · Simples/MEI só com folha ou retenções' : ''}</span></div></div>`).join('')}</div>`);
   }
   function formModelo(m){
     const novo = !m, padrao = m && m.padrao; m = m || { per:'mensal', k:1, dia:10, aj:'ant', quem:TODOS.slice() };
@@ -422,6 +678,7 @@
       <div class="row">${fld('obmNome', 'Nome *', m.nome, `placeholder="ex.: ISS próprio (prefeitura)" ${padrao ? 'readonly' : ''}`)}${sel('obmPer', 'Periodicidade', m.per, [['mensal', 'Mensal'], ['trimestral', 'Trimestral'], ['anual', 'Anual']])}</div>
       <div class="row">${sel('obmTipo', 'Vence no', tipo, [['dia', 'dia do mês'], ['util', 'nº dia útil'], ['ultimo', 'último dia útil']])}${fld('obmDia', 'Dia / nº do dia útil', tipo === 'util' ? m.util : m.dia || '', 'inputmode="numeric"')}${sel('obmK', 'De qual mês', String(m.k ?? 1), [['0', 'do próprio mês'], ['1', 'do mês seguinte'], ['2', 'do 2º mês seguinte']])}</div>
       <div class="row">${sel('obmMes', 'Mês (anual)', String(m.mes || 3), MES_LONGO.map((n, i) => [String(i + 1), n]))}${sel('obmAj', 'Se cair no fim de semana', m.aj || '', [['ant', 'antecipa (sexta)'], ['prox', 'passa para segunda'], ['', 'mantém a data']])}</div>
+      <div class="row">${sel('obmBaixa', 'Como dar baixa', m.baixa === 'recibo' || m.baixa === 'clique' ? m.baixa : '', [['', 'Padrão do escritório (' + (cfgOb().baixa_padrao === 'recibo' ? 'só com recibo' : 'com um clique') + ')'], ['clique', 'Com um clique'], ['recibo', 'Só com o recibo de transmissão']])}${padrao ? '' : fld('obmChave', 'Palavras do recibo (opcional)', m.chave, 'placeholder="ex.: ISSQN, DAM — para reconhecer o recibo"')}</div>
       ${padrao ? '' : `<div class="ob-checks"><span class="small">Vale para:</span> ${REGIMES.map(([k, l]) => `<label><input type="checkbox" data-reg="${k}" ${(m.quem || TODOS).includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}</div>
       <div class="row">${fld('obmDesc', 'Descrição (opcional)', m.desc)}</div>`}
       <div id="errM"></div>
@@ -431,7 +688,8 @@
     const x = S.obModForm || {}, tipo = val('obmTipo'), n = Math.round(num(val('obmDia')));
     const m = { id:x.id || 'p_' + uid(), nome:val('obmNome'), per:val('obmPer'), k:Number(val('obmK')), mes:Number(val('obmMes')), aj:val('obmAj'),
       ...(tipo === 'ultimo' ? { ultimo:true, dia:null, util:null } : tipo === 'util' ? { util:n, dia:null, ultimo:false } : { dia:n, util:null, ultimo:false }) };
-    if (!x.padrao){ m.quem = [...document.querySelectorAll('[data-reg]')].filter(ch => ch.checked).map(ch => ch.dataset.reg); m.desc = val('obmDesc'); }
+    m.baixa = val('obmBaixa');
+    if (!x.padrao){ m.quem = [...document.querySelectorAll('[data-reg]')].filter(ch => ch.checked).map(ch => ch.dataset.reg); m.desc = val('obmDesc'); m.chave = val('obmChave'); }
     if (!x.padrao && m.nome.length < 3) return $('#errM').innerHTML = '<div class="msg err">Informe o nome da obrigação.</div>';
     if (tipo !== 'ultimo' && !(n >= 1 && n <= (tipo === 'util' ? 22 : 31))) return $('#errM').innerHTML = '<div class="msg err">Informe o dia do vencimento.</div>';
     if (!x.padrao && !m.quem.length) return $('#errM').innerHTML = '<div class="msg err">Marque pelo menos um regime.</div>';
@@ -510,6 +768,13 @@
       .ob-pg .ob-tab>div{padding:5px 2px;font-size:13px}.ob-pg .ob-grid{gap:8px}.ob-pg .ob-grid>.card{margin:0 0 8px}.ob-pg h3+.fin-lista{margin-top:0}
       .ob-pg>.small,.ob-pg p.small{margin:2px 0 6px}
       @media(min-width:761px){.ob-pg .fin-d{flex-direction:row;align-items:baseline;gap:10px}.ob-pg .fin-d b{flex:0 0 auto;max-width:45%}.ob-pg .fin-v{display:flex;align-items:baseline;gap:5px;flex:0 0 100px;text-align:left}.ob-pg .fin-v small{display:inline;font-weight:600}.ob-pg .fin-v.ob-ini{flex:0 0 30px!important;width:30px;justify-content:center;align-items:center}}
+      .ob-drop{display:flex!important;flex-direction:column;align-items:center;gap:4px;border:2px dashed #b9c3d6;border-radius:14px;padding:22px 12px;text-align:center;cursor:pointer;background:#f8fafc;margin:0;font-weight:500}
+      .ob-drop b{font-size:16px}.ob-drop span{font-size:12.5px;color:#5a6478}.ob-drop.sobre{border-color:#13804a;background:#eefbf2}
+      .ob-rl{display:flex;gap:10px;align-items:flex-start;padding:8px 4px;border-bottom:1px solid #eef1f6}.ob-rl>i{flex:0 0 26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:800;background:#eef1f6}
+      .ob-rl.g>i{background:#dcfce7;color:#13804a}.ob-rl.w>i{background:#fef3c7;color:#b07800}.ob-rl.b>i{background:#fee2e2;color:#c2362f}.ob-rl b{display:block;font-size:13.5px;word-break:break-all}.ob-rl span{font-size:12.5px;color:#5a6478}.ob-rl span b{display:inline;word-break:normal;color:#0A1630}
+      .ob-bxr{display:flex;align-items:center;gap:10px;background:#f4f6fa;border-radius:12px;padding:8px 12px;margin:8px 0}.ob-bxr>div{flex:1}.ob-bxr b{display:block;font-size:14px}.ob-bxr span{font-size:12.5px;color:#5a6478}
+      .ob-bx{max-height:52vh;overflow:auto;border:1px solid #e1e6ef;border-radius:12px;padding:4px 10px}.ob-bx>div{display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid #eef1f6}.ob-bx>div:last-child{border:0}
+      .ob-bx span{flex:1;min-width:0}.ob-bx b{display:block;font-size:13.5px}.ob-bx small{font-size:11px;color:#5a6478}.ob-bx select{flex:0 0 175px;height:32px;padding:4px 8px;font-size:13px;min-height:0}
       @media(max-width:760px){.ob-kpis,.ob-ficha{grid-template-columns:repeat(2,1fr)}.ob-oblist,.ob-grid{grid-template-columns:1fr}.ob-mes b{min-width:0;font-size:14px}.ob-tab>div{font-size:13px}}`;
     document.head.appendChild(s);
   }
@@ -523,11 +788,16 @@
       if (t.id === 'obBusca'){ S.obBusca = t.value; S.obLim = 40; render(); foco('obBusca'); }
       else if (t.id === 'obCliBusca'){ S.obCliBusca = t.value; render(); foco('obCliBusca'); }
     });
+    const zona = ev => ev.target && ev.target.closest && ev.target.closest('#obDrop');
+    document.addEventListener('dragover', ev => { const z = zona(ev); if (!z || !ativo()) return; ev.preventDefault(); z.classList.add('sobre'); });
+    document.addEventListener('dragleave', ev => { const z = zona(ev); if (z) z.classList.remove('sobre'); });
+    document.addEventListener('drop', ev => { const z = zona(ev); if (!z || !ativo()) return; ev.preventDefault(); z.classList.remove('sobre'); processarRecibos((ev.dataTransfer || {}).files || []); });
     document.addEventListener('change', ev => {
       const t = ev.target; if (!ativo()) return;
       if (t.id === 'obResp'){ S.obResp = t.value; S.obLim = 40; render(); }
       else if (t.id === 'obTResp'){ S.obTResp = t.value; render(); }
       else if (['obcReg', 'obcFolha', 'obcRet'].includes(t.id)) atualizarListaOb();
+      else if (t.id === 'obRecArq'){ const f = [...(t.files || [])]; t.value = ''; processarRecibos(f); }
       else if (t.id === 'obEntArq'){ const f = (t.files || [])[0], n = $('#obEntArqNome'); if (n) n.textContent = f ? '📎 ' + f.name : ''; }
       else if (t.id === 'obkCli'){ const c = cliDe(t.value), d = $('#obkDoc'); if (c && d && !d.value) d.value = fmtDoc(c.doc); }
     });
@@ -543,6 +813,16 @@
       case 'obMais': S.obLim = (S.obLim || 40) + 40; render(); return true;
       case 'obVer': verOb(t); return true;
       case 'obEntregar': formEntrega(t, false); return true;
+      case 'obClique': await baixaClique(t); return true;
+      case 'obAnexarRec': anexarRecibo(t); return true;
+      case 'obRecEscolher': await recEscolher(id, t); return true;
+      case 'obRecDesfazer': await recDesfazer(id); return true;
+      case 'obRecTirar': S.obRecLote = (S.obRecLote || []).filter(x => x.id !== id); render(); return true;
+      case 'obRecLimpar': S.obRecLote = []; render(); return true;
+      case 'obRecMais': S.obRecLim = (S.obRecLim || 30) + 30; render(); return true;
+      case 'obRecExemplo': reciboExemplo(); return true;
+      case 'obBaixaCfg': formBaixaCfg(); return true;
+      case 'obBaixaSalvar': await salvarBaixaCfg(t); return true;
       case 'obDispensar': formEntrega(t, true); return true;
       case 'obSalvarEnt': await salvarEntrega(t); return true;
       case 'obVerAnexo': await verAnexo(id); return true;
@@ -576,7 +856,7 @@
       case 'obModSalvar': await salvarModelo(); return true;
       case 'obModExcluir': { const m = modeloDe(id); if (!m) return true;
         if (!(S.ob_modelos || []).some(x => x.id === id)){ closeModal(); return true; }
-        if (confirm(m.padrao ? 'Voltar esta obrigação ao prazo padrão?' : 'Excluir esta obrigação? As baixas já registradas ficam guardadas.') && await safe(() => del('ob_modelos', id), m.padrao ? 'Prazo padrão de volta.' : 'Obrigação excluída.')) closeModal(); return true; }
+        if (confirm(m.padrao ? 'Voltar esta obrigação ao prazo padrão? (a forma de baixa volta ao padrão do escritório)' : 'Excluir esta obrigação? As baixas já registradas ficam guardadas.') && await safe(() => del('ob_modelos', id), m.padrao ? 'Prazo padrão de volta.' : 'Obrigação excluída.')) closeModal(); return true; }
     }
     return false;
   }
@@ -591,7 +871,9 @@
       ['27865757000102', 'JOSÉ DA SILVA SERVIÇOS', 'José Eletricista (MEI)', 'mei', false, false, '', '(86) 99911-1005'],
       ['60746948000112', 'CLÍNICA SORRIR LTDA', 'Clínica Sorrir', 'presumido', true, true, 'demo-f1', '(86) 99911-1006']];
     C.forEach(([doc, razao, fantasia, regime, folha, retencoes, resp, telefone]) => add('ob_clientes', { id:doc, doc, razao, fantasia, regime, folha, retencoes, responsavel_id:resp, telefone, ativo:true, criado_em:dh(-60) }));
-    add('ob_modelos', { id:'p_iss', nome:'ISS próprio (prefeitura)', desc:'Guia do ISS dos prestadores de serviço', per:'mensal', k:1, dia:10, aj:'prox', quem:['presumido', 'real'] });
+    add('ob_modelos', { id:'p_iss', nome:'ISS próprio (prefeitura)', desc:'Guia do ISS dos prestadores de serviço', per:'mensal', k:1, dia:10, aj:'prox', quem:['presumido', 'real'], baixa:'recibo', chave:'ISSQN, ISS' });
+    // forma de baixa do exemplo: padrão com um clique; DAS, DCTFWeb e EFD-Reinf só com o recibo
+    add('ob_modelos', { id:'_cfg', baixa_padrao:'clique' }); ['das', 'dctfweb', 'reinf'].forEach(id => add('ob_modelos', { id, baixa:'recibo' }));
     // baixas: os 3 meses anteriores entregues (algumas esquecidas no mês passado, algumas com atraso) e parte do que já venceu no mês atual
     const L = [], mes = hoje.slice(0, 7);
     const clis = C.map(([doc, razao, fantasia, regime, folha, retencoes, resp]) => ({ id:doc, razao, fantasia, regime, folha, retencoes, responsavel_id:resp, ativo:true }));
@@ -616,19 +898,20 @@
     id:'obrigacoes', nome:'Obrigações',
     cols:['ob_clientes', 'ob_entregas', 'ob_tarefas', 'ob_certificados', 'ob_modelos'],
     // [chave, rótulo, funcionário vê?]
-    abas:[['ob_obrigacoes', 'Obrigações', true], ['ob_tarefas_v', 'Tarefas', true], ['ob_certificados', 'Certificados', true], ['ob_clientes_v', 'Clientes', true]],
+    abas:[['ob_obrigacoes', 'Obrigações', true], ['ob_recibos_v', 'Recibos', true], ['ob_tarefas_v', 'Tarefas', true], ['ob_certificados', 'Certificados', true], ['ob_clientes_v', 'Clientes', true]],
     // escritório não vende produtos: fica Início, as abas do módulo, Relatórios e Empresa
     esconder:['nfe', 'clientes', 'venda', 'notas', 'compras', 'produtos', 'caixa', 'financeiro'],
-    views:{ ob_obrigacoes:pg(vObrigacoes), ob_tarefas_v:pg(vTarefas), ob_certificados:pg(vCertificados), ob_clientes_v:pg(vClientes), relatorios:pg(vRelatorios) },
+    views:{ ob_obrigacoes:pg(vObrigacoes), ob_recibos_v:pg(vRecibos), ob_tarefas_v:pg(vTarefas), ob_certificados:pg(vCertificados), ob_clientes_v:pg(vClientes), relatorios:pg(vRelatorios) },
     icones:{ ob_obrigacoes:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 15l2 2 4-4"/>',
+      ob_recibos_v:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15l2 2 4-4"/>',
       ob_tarefas_v:'<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>',
       ob_certificados:'<circle cx="12" cy="9" r="6"/><path d="M8.5 13.5L7 22l5-3 5 3-1.5-8.5"/>',
       ob_clientes_v:'<path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/>' },
     // funcionário: dá baixa, cuida de tarefas, cadastra cliente e certificado; obrigações próprias e excluir: gerente/dono
-    perm:{ obCliExcluir:'empresa', obCertExcluir:'empresa', obModNovo:'empresa', obModEditar:'empresa', obModSalvar:'empresa', obModExcluir:'empresa', obModPadrao:'empresa' },
+    perm:{ obCliExcluir:'empresa', obCertExcluir:'empresa', obModNovo:'empresa', obModEditar:'empresa', obModSalvar:'empresa', obModExcluir:'empresa', obModPadrao:'empresa', obBaixaCfg:'empresa', obBaixaSalvar:'empresa' },
     acoes, inicioHtml:pg(inicioHtml), empresaHtml, demoDados,
     equipeTextos:() => ({ titulo:'Equipe do escritório', um:'funcionário', Um:'Funcionário', varios:'funcionários', renomear:true,
       texto:'Cada funcionário entra com o nome e a senha dele (sem e-mail), vê as obrigações e tarefas do escritório (já filtradas pelas que são dele), dá baixa com o comprovante e cuida dos certificados. Ele não vê os dados da empresa.' }),
-    _teste:{ OB_PADRAO, calcular, vencimentosNoMes, aplica, ajusta, ultimoUtil, nUtil, somaMes, certSit, tarSit, idEntrega } // usado pelos testes automáticos
+    _teste:{ OB_PADRAO, calcular, vencimentosNoMes, aplica, ajusta, ultimoUtil, nUtil, somaMes, certSit, tarSit, idEntrega, identificarRecibo, compsDe, modoBaixa } // usado pelos testes automáticos
   };
 });
