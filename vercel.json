@@ -91,6 +91,10 @@
       "dest": "/site/informativos.html"
     },
     {
+      "src": "/cartilha-creditos-ibs-cbs",
+      "dest": "/site/cartilha-creditos-ibs-cbs.html"
+    },
+    {
       "src": "/cartilha-base-ibs-cbs",
       "dest": "/site/cartilha-base-ibs-cbs.html"
     },
