@@ -169,17 +169,43 @@
       <div class="card"><div class="row" style="margin:0"><input id="obBusca" placeholder="Buscar cliente, CNPJ ou obrigação…" value="${esc(S.obBusca || '')}" autocomplete="off" style="flex:3">
         <select id="obResp" style="flex:1;min-width:170px"><option value="" ${resp === '' ? 'selected' : ''}>Todos os responsáveis</option>${EQ.filter(x => x.id).map(x => `<option value="${esc(x.id)}" ${resp === x.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}<option value="-" ${resp === '-' ? 'selected' : ''}>Sem responsável</option></select></div>
         ${q ? '<p class="small" style="margin:6px 0 0">Buscando no mês todo.</p>' : `<div class="seg" style="margin-top:8px;flex-wrap:wrap">${F.map(([k, l, fn]) => `<button data-act="obFiltro" data-f="${k}" class="${f === k ? 'on' : ''}">${l} (${base.filter(fn).length})</button>`).join('')}</div>`}</div>
-      <div class="card">${lista.length ? `<div class="fin-lista">${lista.slice(0, lim).map(o => linhaOb(o)).join('')}</div>
+      <div class="card">${lista.length ? `<div class="ob-lista">${listaAgrupada(lista.slice(0, lim))}</div>
         ${lista.length > lim ? `<div class="actions"><button class="btn" data-act="obMais">Mostrar mais (${lista.length - lim})</button></div>` : ''}`
         : `<p class="empty">${base.length ? (f === 'pend' ? 'Tudo entregue neste mês. 🎉' : 'Nada neste filtro.') : 'Nenhuma obrigação neste mês.'}</p>`}
         <p class="small" style="margin:10px 0 0">Prazos calculados pelo regime de cada cliente. Fim de semana já está considerado; <b>feriados não</b> — confira quando o vencimento cair perto de um feriado.</p></div>`;
   }
   const dadosOb = o => `data-c="${esc(o.cli.id)}" data-m="${esc(o.mod.id)}" data-p="${esc(o.comp)}" data-v="${esc(o.venc)}"`;
-  function linhaOb(o){
-    return `<div class="fin-l nt-l ${clsLinha(o.sit)}" data-act="obVer" ${dadosOb(o)}>
-      <div class="fin-v">${o.venc.slice(8, 10)}/${o.venc.slice(5, 7)}<small>${esc(compNome(o.comp))}</small></div>
-      <div class="fin-d"><b>${esc(o.mod.nome)}</b><span><span class="ob-cli">${esc(nomeCli(o.cli))}</span> · ${esc(nomeResp(o.resp))}${o.entrega ? ` · ${o.entrega.situacao === 'dispensada' ? 'sem movimento' : 'entregue'} em ${dataBR(o.entrega.em)}${o.entrega.anexo ? ' · 📎 comprovante' : ''}` : ''}</span></div>
-      <div class="fin-r">${tagSit(o.sit, o.venc)}${!o.entrega ? (exigeRecibo(o.mod) ? ` <button class="btn sm pri" data-act="obAnexarRec" ${dadosOb(o)} title="Esta obrigação só recebe baixa com o recibo de transmissão">📎 Anexar recibo</button>` : ` <button class="btn sm pri" data-act="obClique" ${dadosOb(o)} title="Dar baixa agora">✓ Entregue</button>`) : ''}</div></div>`;
+  // linha da obrigação em colunas alinhadas (pedido do Lucas, 15/12/2026: lista mais organizada)
+  // semData: dentro de um grupo por data (aba Obrigações) a data não se repete em cada linha
+  function botaoOb(o){
+    if (o.entrega) return `<span class="ob-feito">${o.entrega.situacao === 'dispensada' ? 'Sem movimento' : '✓ ' + dataBR(o.entrega.em).slice(0, 5)}${o.entrega.anexo ? ' 📎' : ''}</span>`;
+    return exigeRecibo(o.mod) ? `<button class="ob-bt rec" data-act="obAnexarRec" ${dadosOb(o)} title="Esta obrigação só recebe baixa com o recibo de transmissão">📎 <span class="lng">Anexar recibo</span><span class="cur">Recibo</span></button>`
+      : `<button class="ob-bt ok" data-act="obClique" ${dadosOb(o)} title="Dar baixa agora">✓ Entregue</button>`;
+  }
+  function linhaOb(o, semData){
+    return `<div class="ob-row ${semData ? '' : 'cd'} ${clsLinha(o.sit)}" data-act="obVer" ${dadosOb(o)}>
+      ${semData ? '' : `<div class="ob-c-dt"><b>${o.venc.slice(8, 10)}/${o.venc.slice(5, 7)}</b></div>`}
+      <div class="ob-c-ob"><b>${esc(o.mod.nome)}</b><small>${esc(compNome(o.comp))}</small></div>
+      <div class="ob-c-cli">${esc(nomeCli(o.cli))}</div>
+      <div class="ob-c-resp" title="${esc(nomeResp(o.resp))}"><i>${esc(o.resp ? iniciais(nomeResp(o.resp)) : '—')}</i><span>${esc(o.resp ? nomeResp(o.resp) : 'Sem responsável')}</span></div>
+      <div class="ob-c-sit">${tagSit(o.sit, o.venc)}</div>
+      <div class="ob-c-ac">${botaoOb(o)}</div></div>`;
+  }
+  // lista agrupada: Atrasadas primeiro, depois um grupo por dia de vencimento
+  function listaAgrupada(L){
+    const hoje = hojeISO(), G = new Map();
+    for (const o of L){
+      const k = o.sit === 'atrasada' ? 'atr' : o.venc;
+      if (!G.has(k)) G.set(k, []); G.get(k).push(o);
+    }
+    const SEM = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+    const titulo = k => { if (k === 'atr') return ['Atrasadas', 'b'];
+      const d = dias(hoje, k), [y, m, dd] = k.split('-').map(Number), sem = SEM[new Date(Date.UTC(y, m - 1, dd)).getUTCDay()];
+      return [`${dd < 10 ? '0' + dd : dd}/${m < 10 ? '0' + m : m} · ${sem}${d === 0 ? ' · hoje' : d === 1 ? ' · amanhã' : ''}`, d === 0 ? 'w' : d < 0 ? 'p' : ''];
+    };
+    const chaves = [...G.keys()].sort((a, b) => a === 'atr' ? -1 : b === 'atr' ? 1 : a.localeCompare(b));
+    return `<div class="ob-cab"><span>Obrigação</span><span>Cliente</span><span>Responsável</span><span>Situação</span><span></span></div>` + chaves.map(k => { const [t, c] = titulo(k), it = G.get(k);
+      return `<div class="ob-grupo ${c}"><span>${t}</span><small>${it.length}</small></div>${it.map(o => linhaOb(o, true)).join('')}`; }).join('');
   }
   function verOb(t){
     const c = cliDe(t.dataset.c), m = modeloDe(t.dataset.m); if (!c || !m) return;
@@ -796,7 +822,7 @@
     const doMes = ob.filter(o => o.venc.slice(0, 7) === mes), pct = doMes.length ? Math.round(doMes.filter(o => o.entrega).length / doMes.length * 100) : 0;
     const certs = certificados().map(c => ({ c, s:certSit(c) })).filter(x => ['vencido', 'vencendo'].includes(x.s.k));
     const tars = tarefas().filter(t => !t.feita_em && t.venc && t.venc <= diaMais(hoje, 3) && (!souFunc() || t.responsavel_id === eu()));
-    const bloco = (tit, L) => L.length ? `<h3 style="margin:8px 0 2px;font-size:13.5px">${tit}</h3><div class="fin-lista">${L.slice(0, 6).map(linhaOb).join('')}</div>${L.length > 6 ? `<p class="small" style="margin:4px 0 0">e mais ${L.length - 6}… <a href="#" data-act="obIr" data-f="pend">ver todas</a></p>` : ''}` : '';
+    const bloco = (tit, L) => L.length ? `<h3 style="margin:8px 0 2px;font-size:13.5px">${tit}</h3><div class="ob-lista">${L.slice(0, 6).map(o => linhaOb(o)).join('')}</div>${L.length > 6 ? `<p class="small" style="margin:4px 0 0">e mais ${L.length - 6}… <a href="#" data-act="obIr" data-f="pend">ver todas</a></p>` : ''}` : '';
     return `${painelHtml()}${quadroRecibos()}<div class="card"><div class="row" style="align-items:center"><h3 style="margin:0;flex:1">Obrigações de ${mesNome(mes)}</h3><button class="btn sm" data-act="obIr" data-f="pend" style="flex:0 0 auto">Abrir obrigações</button></div>
       <div class="ob-barra"><i style="width:${pct}%"></i></div><p class="small" style="margin:4px 0 0">${pct}% do mês entregue</p>
       ${bloco('Atrasadas', atr)}${bloco('Vencem hoje', hj)}${!atr.length && !hj.length ? bloco('Próximos 7 dias', sete) : ''}${!atr.length && !hj.length && !sete.length ? '<p class="empty">Nada vencendo nos próximos dias. 🎉</p>' : ''}</div>
@@ -853,6 +879,24 @@
       .ob-pg .ob-tab>div{padding:5px 2px;font-size:13px}.ob-pg .ob-grid{gap:8px}.ob-pg .ob-grid>.card{margin:0 0 8px}.ob-pg h3+.fin-lista{margin-top:0}
       .ob-pg>.small,.ob-pg p.small{margin:2px 0 6px}
       @media(min-width:761px){.ob-pg .fin-d{flex-direction:row;align-items:baseline;gap:10px}.ob-pg .fin-d b{flex:0 0 auto;max-width:45%}.ob-pg .fin-v{display:flex;align-items:baseline;gap:5px;flex:0 0 100px;text-align:left}.ob-pg .fin-v small{display:inline;font-weight:600}.ob-pg .fin-v.ob-ini{flex:0 0 30px!important;width:30px;justify-content:center;align-items:center}}
+      .ob-lista{display:flex;flex-direction:column}
+      .ob-row,.ob-cab{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,2fr) minmax(0,1.3fr) 104px 132px;gap:12px;align-items:center;padding:7px 8px;border-bottom:1px solid #eef1f6}
+      .ob-row.cd{grid-template-columns:52px minmax(0,2.1fr) minmax(0,2fr) minmax(0,1.3fr) 104px 132px}
+      .ob-row{cursor:pointer;border-left:3px solid transparent}.ob-row:hover{background:#f8fafc}.ob-row.vencido{border-left-color:#d4453b}.ob-row.hoje{border-left-color:#ef8a12}
+      .ob-cab{padding:4px 8px 6px;border-bottom:1px solid #e1e6ef;font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:#7b8699;font-weight:700;cursor:default}
+      .ob-row>div{min-width:0}.ob-c-ob b{display:block;font-size:13.5px;line-height:1.25;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ob-c-ob small{display:block;font-size:11px;line-height:1.2;margin:0;padding:0;color:#7b8699}
+      .ob-row{min-height:0}.ob-row>div{line-height:1.25}.ob-bt .cur{display:none}
+      .ob-c-cli{font-size:13px;font-weight:600;color:#0A1630;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .ob-c-resp{display:flex;align-items:center;gap:6px;font-size:12.5px;color:#5a6478;white-space:nowrap;overflow:hidden}.ob-c-resp i{flex:0 0 24px;height:24px;border-radius:50%;background:#eef1f6;color:#0A1630;font-style:normal;font-size:10.5px;font-weight:700;display:flex;align-items:center;justify-content:center}.ob-c-resp span{overflow:hidden;text-overflow:ellipsis}
+      .ob-c-dt b{font-family:'Space Grotesk',Inter,sans-serif;font-size:13.5px}.ob-row.vencido .ob-c-dt b{color:#c2362f}.ob-row.hoje .ob-c-dt b{color:#d96c00}
+      .ob-c-sit .tag{display:inline-block;width:100%;text-align:center}.ob-c-ac{text-align:right}
+      .ob-bt{width:100%;height:30px;border-radius:9px;font-size:12.5px;font-weight:700;cursor:pointer;background:#fff;white-space:nowrap;padding:0 8px}
+      .ob-bt.ok{border:1.5px solid #13804a;color:#13804a}.ob-bt.ok:hover{background:#13804a;color:#fff}.ob-bt.rec{border:1.5px solid #0A1630;color:#0A1630}.ob-bt.rec:hover{background:#0A1630;color:#fff}
+      .ob-feito{font-size:12px;color:#13804a;font-weight:700}
+      .ob-grupo{display:flex;align-items:center;gap:8px;margin:12px 0 2px;padding:0 8px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#0A1630}.ob-grupo:first-of-type{margin-top:6px}
+      .ob-grupo small{background:#eef1f6;border-radius:999px;padding:1px 8px;font-size:11px;color:#5a6478}.ob-grupo.b{color:#c2362f}.ob-grupo.b small{background:#fee2e2;color:#c2362f}.ob-grupo.w{color:#d96c00}.ob-grupo.w small{background:#fff1dc;color:#d96c00}
+      @media(max-width:760px){.ob-cab{display:none}.ob-row,.ob-row.cd{grid-template-columns:minmax(0,1fr) 112px;grid-template-areas:'ob ac' 'cli sit';gap:2px 10px;padding:8px 6px}
+        .ob-c-dt,.ob-c-resp{display:none}.ob-c-ob{grid-area:ob}.ob-c-cli{grid-area:cli;font-size:12px;font-weight:500;color:#5a6478}.ob-c-sit{grid-area:sit}.ob-c-ac{grid-area:ac}.ob-c-sit .tag{font-size:10.5px}.ob-bt{height:28px;font-size:12px}.ob-bt .lng{display:none}.ob-bt .cur{display:inline}}
       .obp{margin-bottom:10px}.obp-top{display:flex;align-items:flex-end;gap:10px;margin:0 0 8px}.obp-top>div:first-child{flex:1}.obp-top h3{margin:0;font-size:17px}.obp-top small{color:#5a6478;font-size:12.5px}
       .obp-g{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}.obp-c{background:#fff;border:1px solid #e1e6ef;border-radius:16px;overflow:hidden;min-width:0;display:flex;flex-direction:column}
       .obp-h{text-align:center;padding:16px 8px 12px;border-bottom:1px solid #eef1f6}.obp-h span{display:block;font-weight:700;font-size:15px}.obp-h b{display:block;font-family:'Space Grotesk',Inter,sans-serif;font-size:52px;line-height:1.05;font-weight:700;margin:4px 0 2px}.obp-h small{font-size:11.5px;color:#5a6478}
