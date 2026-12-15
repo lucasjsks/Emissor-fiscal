@@ -89,7 +89,10 @@
     if (m.cond === 'dctf') return NORMAL.includes(reg) || !!c.folha || !!c.retencoes;
     return true;
   }
-  const clientes = () => (S.ob_clientes || []).slice().sort((a, b) => nomeCli(a).localeCompare(nomeCli(b)));
+  // FUNCIONÁRIO SÓ VÊ O QUE É DELE (pedido do Lucas, 15/12/2026): clientes em que ele é o responsável, as tarefas dele,
+  // os certificados desses clientes (ou que ele cadastrou) e só o nome dele nas listas de responsáveis.
+  const meuCli = c => !souFunc() || (c && c.responsavel_id === eu());
+  const clientes = () => (S.ob_clientes || []).filter(meuCli).slice().sort((a, b) => nomeCli(a).localeCompare(nomeCli(b)));
   const ativos = () => clientes().filter(c => c.ativo !== false);
   const nomeCli = c => (c && (c.fantasia || c.razao)) || '';
   const cliDe = id => (S.ob_clientes || []).find(c => c.id === id);
@@ -113,11 +116,13 @@
   /* ---------------- equipe ---------------- */
   const eu = () => S.meuId || null;
   const souFunc = () => S.papel === 'operador';
-  const equipe = () => [{ id:'', nome:'Sem responsável' }, ...((emp() || {}).funcionarios || []).map(f => ({ id:f.user_id, nome:f.nome || 'Funcionário' })), ...(eu() && !souFunc() ? [{ id:eu(), nome:'Eu (administrador)' }] : [])];
+  const equipe = () => souFunc() ? [{ id:eu(), nome:quemSouF() }] : [{ id:'', nome:'Sem responsável' }, ...((emp() || {}).funcionarios || []).map(f => ({ id:f.user_id, nome:f.nome || 'Funcionário' })), ...(eu() && !souFunc() ? [{ id:eu(), nome:'Eu (administrador)' }] : [])];
+  const quemSouF = () => (((emp() || {}).funcionarios || []).find(f => f.user_id === eu()) || {}).nome || 'Eu';
   const nomeResp = id => !id ? 'Sem responsável' : (equipe().find(x => x.id === id) || {}).nome || 'Administrador';
 
   /* ---------------- certificados ---------------- */
-  const certificados = () => (S.ob_certificados || []).slice().sort((a, b) => String(a.valido_ate || '9').localeCompare(String(b.valido_ate || '9')));
+  const meuCert = k => !souFunc() || k.criado_por === eu() || (k.cliente_id && meuCli(cliDe(k.cliente_id)));
+  const certificados = () => (S.ob_certificados || []).filter(meuCert).slice().sort((a, b) => String(a.valido_ate || '9').localeCompare(String(b.valido_ate || '9')));
   function certSit(c){
     if (!c.valido_ate) return { k:'sem', txt:'sem data de vencimento', cls:'' };
     const d = dias(hojeISO(), c.valido_ate);
@@ -128,7 +133,7 @@
   const titularCert = c => c.titular || nomeCli(cliDe(c.cliente_id)) || 'Certificado';
 
   /* ---------------- tarefas ---------------- */
-  const tarefas = () => (S.ob_tarefas || []).slice().sort((a, b) => String(a.venc || '9').localeCompare(String(b.venc || '9')));
+  const tarefas = () => (S.ob_tarefas || []).filter(t => !souFunc() || t.responsavel_id === eu()).slice().sort((a, b) => String(a.venc || '9').localeCompare(String(b.venc || '9')));
   function tarSit(t){
     if (t.feita_em) return { k:'feita', txt:'feita em ' + dataBR(t.feita_em), cls:'g' };
     if (!t.venc) return { k:'afazer', txt:'sem prazo', cls:'' };
@@ -147,7 +152,7 @@
   function vObrigacoes(){
     estilo();
     const mes = mesSel(), atual = mes === hojeISO().slice(0, 7);
-    const resp = S.obResp ?? (souFunc() ? eu() : ''), q = (S.obBusca || '').trim().toLowerCase();
+    const resp = souFunc() ? eu() : (S.obResp ?? ''), q = (S.obBusca || '').trim().toLowerCase();
     const base = [...(atual ? atrasadasAnteriores(mes) : []), ...obrigacoesDoMes(mes)].filter(o => resp === '' || resp === null ? true : resp === '-' ? !o.resp : o.resp === resp);
     const F = [['pend','A fazer', o => !o.entrega], ['atrasadas','Atrasadas', o => o.sit === 'atrasada'], ['feitas','Entregues', o => !!o.entrega], ['todas','Todas', () => true]];
     const f = F.some(x => x[0] === S.obFiltro) ? S.obFiltro : 'pend', fil = F.find(x => x[0] === f)[2];
@@ -167,7 +172,7 @@
         <div class="${sete ? 'warn' : ''}" data-act="obFiltro" data-f="pend"><b>${sete}</b><span>vencem em 7 dias</span></div></div>
         <div class="ob-barra" title="${pct}% entregue"><i style="width:${pct}%"></i></div><p class="small" style="margin:6px 0 0">${pct}% do mês entregue${atual && base.some(o => o.venc.slice(0, 7) < mes) ? ' · inclui atrasadas dos meses anteriores' : ''}</p></div>
       <div class="card"><div class="row" style="margin:0"><input id="obBusca" placeholder="Buscar cliente, CNPJ ou obrigação…" value="${esc(S.obBusca || '')}" autocomplete="off" style="flex:3">
-        <select id="obResp" style="flex:1;min-width:170px"><option value="" ${resp === '' ? 'selected' : ''}>Todos os responsáveis</option>${EQ.filter(x => x.id).map(x => `<option value="${esc(x.id)}" ${resp === x.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}<option value="-" ${resp === '-' ? 'selected' : ''}>Sem responsável</option></select></div>
+        ${souFunc() ? '' : `<select id="obResp" style="flex:1;min-width:170px"><option value="" ${resp === '' ? 'selected' : ''}>Todos os responsáveis</option>${EQ.filter(x => x.id).map(x => `<option value="${esc(x.id)}" ${resp === x.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}<option value="-" ${resp === '-' ? 'selected' : ''}>Sem responsável</option></select>`}</div>
         ${q ? '<p class="small" style="margin:6px 0 0">Buscando no mês todo.</p>' : `<div class="seg" style="margin-top:8px;flex-wrap:wrap">${F.map(([k, l, fn]) => `<button data-act="obFiltro" data-f="${k}" class="${f === k ? 'on' : ''}">${l} (${base.filter(fn).length})</button>`).join('')}</div>`}</div>
       <div class="card">${lista.length ? `<div class="ob-lista">${listaAgrupada(lista.slice(0, lim))}</div>
         ${lista.length > lim ? `<div class="actions"><button class="btn" data-act="obMais">Mostrar mais (${lista.length - lim})</button></div>` : ''}`
@@ -378,7 +383,7 @@
   // obrigações em aberto que podem receber um recibo: vencimentos de 3 meses atrás até o mês que vem
   function pendentes(){
     const mes = hojeISO().slice(0, 7), vistos = new Set(), L = [];
-    for (let k = -3; k <= 1; k++) for (const o of obrigacoesDoMes(somaMes(mes, k))){
+    for (let k = -3; k <= 1; k++) for (const o of obrigacoesDoMes(somaMes(mes, k))){ // obrigacoesDoMes já usa só os clientes do funcionário
       const id = idEntrega(o.cli.id, o.mod.id, o.comp);
       if (o.entrega || vistos.has(id) || (S.obRecFeitos || []).includes(id)) continue;
       vistos.add(id); L.push(o);
@@ -680,11 +685,12 @@
     const erros = [];
     if (!(doc.length === 14 ? cnpjOk(doc) : doc.length === 11 ? cpfOk(doc) : false)) erros.push('CNPJ ou CPF inválido.');
     if (val('obcRazao').length < 3) erros.push('Informe a razão social ou o nome.');
-    if (!antigo && clientes().some(c => c.doc === doc)) erros.push('Este cliente já está cadastrado.');
+    if (!antigo && (S.ob_clientes || []).some(c => c.doc === doc)) erros.push(souFunc() && !clientes().some(c => c.doc === doc) ? 'Este cliente já está cadastrado no escritório com outro responsável. Fale com o administrador.' : 'Este cliente já está cadastrado.');
+    if (souFunc() && antigo && !meuCli(antigo)) erros.push('Este cliente não é seu. Fale com o administrador.');
     if (erros.length) return $('#errM').innerHTML = `<div class="msg err">${erros.join('<br>')}</div>`;
     const ligadas = [], desligadas = [];
     document.querySelectorAll('#obcLista [data-ob]').forEach(ch => { const auto = ch.dataset.auto === '1'; if (auto && !ch.checked) desligadas.push(ch.dataset.ob); if (!auto && ch.checked) ligadas.push(ch.dataset.ob); });
-    const c = { ...(antigo || {}), id:id || doc, doc, razao:val('obcRazao').toUpperCase(), fantasia:val('obcFant'), regime:val('obcReg'), responsavel_id:val('obcResp'),
+    const c = { ...(antigo || {}), id:id || doc, doc, razao:val('obcRazao').toUpperCase(), fantasia:val('obcFant'), regime:val('obcReg'), responsavel_id:souFunc() ? eu() : val('obcResp'),
       folha:$('#obcFolha').checked, retencoes:$('#obcRet').checked, telefone:val('obcFone'), email:val('obcEmail'), obs:val('obcObs'), ligadas, desligadas,
       ativo:$('#obcAtivo') ? $('#obcAtivo').checked : true, ...(antigo ? {} : { criado_em:isoNow() }) };
     if (await safe(() => put('ob_clientes', c), 'Cliente salvo.')) closeModal();
@@ -693,7 +699,7 @@
   /* ======================= ABA TAREFAS ======================= */
   function vTarefas(){
     estilo();
-    const resp = S.obTResp ?? (souFunc() ? eu() : ''), L = tarefas().filter(t => resp === '' || resp === null ? true : resp === '-' ? !t.responsavel_id : t.responsavel_id === resp);
+    const resp = souFunc() ? eu() : (S.obTResp ?? ''), L = tarefas().filter(t => resp === '' || resp === null ? true : resp === '-' ? !t.responsavel_id : t.responsavel_id === resp);
     const F = [['abertas','A fazer', t => !t.feita_em], ['atrasadas','Atrasadas', t => tarSit(t).k === 'atrasada'], ['feitas','Feitas', t => !!t.feita_em], ['todas','Todas', () => true]];
     const f = F.some(x => x[0] === S.obTFiltro) ? S.obTFiltro : 'abertas', lista = L.filter(F.find(x => x[0] === f)[2]);
     if (f === 'feitas') lista.sort((a, b) => String(b.feita_em).localeCompare(String(a.feita_em)));
@@ -701,7 +707,7 @@
     return `<div class="row" style="align-items:center"><h2 style="flex:1">Tarefas</h2><button class="btn pri" data-act="obTarNova" style="flex:0 0 auto">+ Nova tarefa</button></div>
       <p class="small" style="margin:-4px 0 10px">Para o que não é obrigação fixa: alvará, certidão, parcelamento, reunião com cliente… Tarefa que se repete todo mês volta sozinha quando é concluída.</p>
       <div class="card"><div class="row" style="margin:0;align-items:center"><div class="seg" style="flex:3;flex-wrap:wrap">${F.map(([k, l, fn]) => `<button data-act="obTFiltro" data-f="${k}" class="${f === k ? 'on' : ''}">${l} (${L.filter(fn).length})</button>`).join('')}</div>
-        <select id="obTResp" style="flex:1;min-width:170px"><option value="" ${resp === '' ? 'selected' : ''}>Todos os responsáveis</option>${EQ.filter(x => x.id).map(x => `<option value="${esc(x.id)}" ${resp === x.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}<option value="-" ${resp === '-' ? 'selected' : ''}>Sem responsável</option></select></div></div>
+        ${souFunc() ? '' : `<select id="obTResp" style="flex:1;min-width:170px"><option value="" ${resp === '' ? 'selected' : ''}>Todos os responsáveis</option>${EQ.filter(x => x.id).map(x => `<option value="${esc(x.id)}" ${resp === x.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}<option value="-" ${resp === '-' ? 'selected' : ''}>Sem responsável</option></select>`}</div></div>
       <div class="card">${lista.length ? `<div class="fin-lista">${lista.map(t => { const s = tarSit(t), c = cliDe(t.cliente_id);
         return `<div class="fin-l nt-l ${s.k === 'atrasada' ? 'vencido' : s.k === 'vencendo' ? 'hoje' : ''}" data-act="obTarEditar" data-id="${esc(t.id)}">
           <div class="fin-v">${t.venc ? t.venc.slice(8, 10) + '/' + t.venc.slice(5, 7) : '—'}<small>${t.repetir === 'mensal' ? 'todo mês' : ''}</small></div>
@@ -723,7 +729,8 @@
   }
   async function salvarTarefa(){
     const id = (S.obTarForm || {}).id, antigo = id ? (S.ob_tarefas || []).find(x => x.id === id) : null;
-    const t = { ...(antigo || {}), id:id || uid(), titulo:val('obtTit'), cliente_id:val('obtCli'), responsavel_id:val('obtResp'), venc:val('obtVenc'), repetir:val('obtRep'), obs:val('obtObs'), chave:val('obtChave'), ...(antigo ? {} : { criado_em:isoNow(), criado_por:eu() }) };
+    if (souFunc() && antigo && antigo.responsavel_id !== eu()) return $('#errM').innerHTML = '<div class="msg err">Esta tarefa não é sua.</div>';
+    const t = { ...(antigo || {}), id:id || uid(), titulo:val('obtTit'), cliente_id:val('obtCli'), responsavel_id:souFunc() ? eu() : val('obtResp'), venc:val('obtVenc'), repetir:val('obtRep'), obs:val('obtObs'), chave:val('obtChave'), ...(antigo ? {} : { criado_em:isoNow(), criado_por:eu() }) };
     if (t.titulo.length < 3) return $('#errM').innerHTML = '<div class="msg err">Escreva o que precisa ser feito.</div>';
     if (await safe(() => put('ob_tarefas', t), 'Tarefa salva.')) closeModal();
   }
@@ -774,7 +781,7 @@
   }
   async function salvarCert(){
     const id = (S.obCertForm || {}).id, antigo = id ? (S.ob_certificados || []).find(x => x.id === id) : null;
-    const k = { ...(antigo || {}), id:id || uid(), cliente_id:val('obkCli'), titular:val('obkTit'), tipo:val('obkTipo'), doc:dig(val('obkDoc')), valido_ate:val('obkVal'), certificadora:val('obkEmi'), telefone:val('obkFone'), obs:val('obkObs') };
+    const k = { ...(antigo || {}), id:id || uid(), cliente_id:val('obkCli'), titular:val('obkTit'), tipo:val('obkTipo'), doc:dig(val('obkDoc')), valido_ate:val('obkVal'), certificadora:val('obkEmi'), telefone:val('obkFone'), obs:val('obkObs'), ...(antigo ? {} : { criado_por:eu() }) };
     if (!k.cliente_id && k.titular.length < 3) return $('#errM').innerHTML = '<div class="msg err">Escolha o cliente ou digite o nome do titular.</div>';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(k.valido_ate)) return $('#errM').innerHTML = '<div class="msg err">Informe até quando o certificado vale.</div>';
     if (!k.doc && k.cliente_id) k.doc = (cliDe(k.cliente_id) || {}).doc || '';
