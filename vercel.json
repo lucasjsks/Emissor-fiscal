@@ -83,6 +83,14 @@
       "dest": "/site/confirmado.html"
     },
     {
+      "src": "/informativos",
+      "dest": "/site/informativos.html"
+    },
+    {
+      "src": "/site/informativos",
+      "dest": "/site/informativos.html"
+    },
+    {
       "src": "/cartilha-cbs-2027",
       "dest": "/site/cartilha-cbs-2027.html"
     },
