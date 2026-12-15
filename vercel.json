@@ -87,6 +87,14 @@
       "dest": "/site/cartilha-cbs-2027.html"
     },
     {
+      "src": "/cartilha-15-12-2026",
+      "dest": "/site/cartilha-15-12-2026.html"
+    },
+    {
+      "src": "/cartilha-hoje",
+      "dest": "/site/cartilha-15-12-2026.html"
+    },
+    {
       "src": "/cartilha",
       "dest": "/site/cartilha-cbs-2027.html"
     },
