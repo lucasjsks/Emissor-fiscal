@@ -1092,6 +1092,35 @@ end $$;
 revoke execute on function public.contar_uso(text, int) from public, anon, authenticated;
 grant execute on function public.contar_uso(text, int) to service_role;
 
+-- VISITAS DO SITE (pedido do Lucas, 15/12/2026): cada página do site (site/visita.js → /api/config) soma 1 visita;
+-- p_novo = primeira visita do dia daquele navegador (conta como visitante). Guarda em estatisticas/visitas:
+-- {total, visitantes, ultimo, dias:{AAAA-MM-DD:{v,u}} (últimos 90), meses:{AAAA-MM:{v,u}}, paginas:{nome:total}, paginas_mes:{AAAA-MM:{nome:n}} (últimos 13 meses)}.
+-- Só o servidor chama (service_role); o administrador lê o documento no Painel NotaOne.
+create or replace function public.contar_visita(p_pagina text, p_novo boolean) returns void
+language plpgsql security definer set search_path = public as $$
+declare agora timestamp := now() at time zone 'America/Sao_Paulo'; hoje text := to_char(agora, 'YYYY-MM-DD'); mes text := left(hoje, 7);
+        d jsonb; dias jsonb; pm jsonb; u int := case when p_novo then 1 else 0 end;
+begin
+  if p_pagina is null or p_pagina !~ '^[a-z0-9-]{1,40}$' then raise exception 'Uso inválido.'; end if;
+  insert into public.docs(path, col, empresa_id, data) values ('estatisticas/visitas', 'estatisticas', null, '{}') on conflict (path) do nothing;
+  select data into d from public.docs where path = 'estatisticas/visitas' for update;
+  select coalesce(jsonb_object_agg(k, v), '{}'::jsonb) into dias from jsonb_each(coalesce(d->'dias', '{}'::jsonb)) as x(k, v)
+   where k >= to_char(agora - interval '90 days', 'YYYY-MM-DD');
+  select coalesce(jsonb_object_agg(k, v), '{}'::jsonb) into pm from jsonb_each(coalesce(d->'paginas_mes', '{}'::jsonb)) as x(k, v)
+   where k >= to_char(agora - interval '13 months', 'YYYY-MM');
+  d := coalesce(d, '{}'::jsonb) || jsonb_build_object(
+    'total', coalesce((d->>'total')::bigint, 0) + 1,
+    'visitantes', coalesce((d->>'visitantes')::bigint, 0) + u,
+    'ultimo', to_char(agora, 'YYYY-MM-DD"T"HH24:MI:SS-03:00'),
+    'dias', dias || jsonb_build_object(hoje, jsonb_build_object('v', coalesce((dias->hoje->>'v')::bigint, 0) + 1, 'u', coalesce((dias->hoje->>'u')::bigint, 0) + u)),
+    'meses', coalesce(d->'meses', '{}'::jsonb) || jsonb_build_object(mes, jsonb_build_object('v', coalesce((d->'meses'->mes->>'v')::bigint, 0) + 1, 'u', coalesce((d->'meses'->mes->>'u')::bigint, 0) + u)),
+    'paginas', coalesce(d->'paginas', '{}'::jsonb) || jsonb_build_object(p_pagina, coalesce((d->'paginas'->>p_pagina)::bigint, 0) + 1),
+    'paginas_mes', pm || jsonb_build_object(mes, coalesce(pm->mes, '{}'::jsonb) || jsonb_build_object(p_pagina, coalesce((pm->mes->>p_pagina)::bigint, 0) + 1)));
+  update public.docs set data = d where path = 'estatisticas/visitas';
+end $$;
+revoke execute on function public.contar_visita(text, boolean) from public, anon, authenticated;
+grant execute on function public.contar_visita(text, boolean) to service_role;
+
 -- CADASTROS INCOMPLETOS (Painel NotaOne; pedido do Lucas, 02/12/2026): quem criou a conta e não confirmou o e-mail,
 -- ou confirmou e ainda não cadastrou a empresa. Só administrador. Funcionários (e-mail interno) e admins ficam de fora.
 create or replace function public.admin_cadastros() returns jsonb

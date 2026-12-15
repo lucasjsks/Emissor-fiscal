@@ -3026,6 +3026,7 @@ async function admCarregar(forcar){
   try { const { data, error } = await SB.rpc('admin_cadastros'); if (error) throw error; S.admCad = data || []; S.admCadErro = ''; } // cadastros incompletos
   catch(err){ S.admCadErro = /admin_cadastros|function|schema cache/i.test(err.message || '') ? 'Para ver esta lista, rode de novo o supabase/schema.sql no Supabase (SQL Editor → colar o arquivo → Run).' : (err.message || 'Não foi possível carregar.'); }
   try { const u = await db.doc('estatisticas/site').get(); S.admUso = u.exists ? u.data() : {}; } catch(_){ S.admUso = S.admUso || null; } // DANFEs gerados no site dos contadores
+  try { const u = await db.doc('estatisticas/visitas').get(); S.admVis = u.exists ? u.data() : {}; } catch(_){ S.admVis = S.admVis || null; } // visitas do site (site/visita.js)
   S.admCarregando = false; if (S.tab === 'admin') render();
 }
 // CADASTROS INCOMPLETOS (pedido do Lucas, 02/12/2026): contas criadas que não confirmaram o e-mail ou ainda não cadastraram a empresa.
@@ -3058,6 +3059,30 @@ function cardNfseAdm(L){
   const soma = k => E.reduce((a, e) => a + num(e[k]), 0), prod = soma('nfse_prod_mes');
   return `<div class="card"><h3 style="margin:0 0 10px">🧾 Emissor de NFS-e (Notaas)</h3>
     <div class="dsh-kpis" style="margin:0">${dKpi('Escritórios', E.length, E.filter(e => e.nfse_ambiente !== 'homologacao').length + ' em produção', '#0A1630')}${dKpi('Empresas clientes', soma('nfse_clientes'), 'ativas', '#257de0')}${dKpi('NFS-e no mês', soma('nfse_mes'), brl(soma('nfse_valor_mes')) + ' em serviços', '#13804a')}${dKpi('Notas em produção', prod.toLocaleString('pt-BR') + ' / 2.000', 'franquia do SaaS Pro da Notaas', prod > 1600 ? '#c2362f' : '#6a4ce2')}</div></div>`;
+}
+// VISITAS DO SITE (pedido do Lucas, 15/12/2026): lidas de estatisticas/visitas (função do banco contar_visita, chamada por site/visita.js).
+// "Visitas" = páginas abertas (1 por página a cada vez que a pessoa abre o site); "Visitantes" = pessoas diferentes por dia (1 por navegador por dia).
+const VIS_PAG = { inicio:'Página inicial', contadores:'Para contadores (ferramentas)', informativos:'Informativos', blog:'Blog', cadastro:'Cadastro (criar conta)', termos:'Termos de uso' };
+const visNome = k => { if (VIS_PAG[k]) return VIS_PAG[k]; const d = /^cartilha-(\d\d)-(\d\d)-(\d{4})$/.exec(k); if (d) return `Cartilha do dia ${d[1]}/${d[2]}/${d[3]}`; if (k === 'cartilha-cbs-2027') return 'Cartilha: CBS de 2027'; return /^cartilha-/.test(k) ? 'Cartilha: ' + k.replace(/^cartilha-/, '').replace(/-/g, ' ') : k; };
+function cardVisitasSite(hoje){
+  if (!S.admVis) return '';
+  const V = S.admVis, dias = V.dias || {}, meses = V.meses || {}, mes = hoje.slice(0, 7);
+  const ant = new Date(Date.UTC(+mes.slice(0, 4), +mes.slice(5, 7) - 2, 1)).toISOString().slice(0, 7);
+  const n = v => num(v).toLocaleString('pt-BR'), dv = (d, c) => num((dias[d] || {})[c]);
+  const soma = (de, c) => Object.entries(dias).filter(([k]) => k > de && k <= hoje).reduce((a, [, x]) => a + num((x || {})[c]), 0);
+  const v7 = soma(diaMais(hoje, -7), 'v'), u7 = soma(diaMais(hoje, -7), 'u'), v7a = Object.entries(dias).filter(([k]) => k > diaMais(hoje, -14) && k <= diaMais(hoje, -7)).reduce((a, [, x]) => a + num((x || {}).v), 0);
+  const vm = num((meses[mes] || {}).v), um = num((meses[mes] || {}).u), vma = num((meses[ant] || {}).v);
+  const pct = (a, b) => b ? `${a >= b ? '▲' : '▼'} ${Math.abs(Math.round((a - b) / b * 100))}%` : '';
+  if (!V.total) return `<div class="card"><h3 style="margin:0 0 6px">👀 Visitas do site</h3><div class="small">Ainda sem visitas contadas. A contagem começa quando esta versão estiver publicada: cada página aberta em notaoneapp.com.br entra aqui (o seu próprio acesso também conta).</div></div>`;
+  const serie = Array.from({ length:30 }, (_, k) => { const d = diaMais(hoje, k - 29); return { rot:d.slice(8, 10) + '/' + d.slice(5, 7), v:dv(d, 'v'), dica:dataBR(d) + ' · ' + dv(d, 'u') + ' visitante(s)' }; });
+  const pm = Object.entries((V.paginas_mes || {})[mes] || {}).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => ({ rot:visNome(k), v }));
+  const pt = Object.entries(V.paginas || {}).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => ({ rot:visNome(k), v }));
+  const fmt = v => n(v);
+  return `<div class="card"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px"><h3 style="margin:0;flex:1">👀 Visitas do site</h3><a class="btn sm" href="https://notaoneapp.com.br" target="_blank" rel="noopener" style="flex:0 0 auto">Abrir o site</a></div>
+    <div class="dsh-kpis" style="margin:0 0 12px">${dKpi('Hoje', n(dv(hoje, 'v')), `${n(dv(hoje, 'u'))} visitante(s) · ontem: ${n(dv(diaMais(hoje, -1), 'v'))}`, '#0A1630')}${dKpi('Últimos 7 dias', n(v7), `${n(u7)} visitante(s) ${pct(v7, v7a) ? '· ' + pct(v7, v7a) + ' × 7 dias antes' : ''}`, '#257de0')}${dKpi('Este mês', n(vm), `${n(um)} visitante(s) · mês passado: ${n(vma)}`, '#13804a')}${dKpi('Total', n(V.total), `${n(V.visitantes)} visitante(s) · última ${V.ultimo ? dataBR(V.ultimo) + ' ' + String(V.ultimo).slice(11, 16) : '—'}`, '#6a4ce2')}</div>
+    <div class="dsh-grid"><div class="dsh-card"><h3>Visitas por dia</h3><div class="sub">Últimos 30 dias · passe o mouse para ver os visitantes</div>${dBarrasV(serie, fmt)}</div>
+    <div class="dsh-card"><h3>Páginas mais vistas</h3><div class="sub">Este mês${pm.length ? '' : ' · nenhuma ainda'}</div>${pm.length ? dBarrasH(pm, v => n(v) + ' visita' + (v === 1 ? '' : 's')) : ''}<details style="margin-top:8px"><summary class="small" style="cursor:pointer">Desde o começo</summary>${dBarrasH(pt, v => n(v) + ' visita' + (v === 1 ? '' : 's'))}</details></div></div>
+    <div class="small" style="margin-top:8px">Visitas = páginas abertas (cada página conta uma vez por acesso). Visitantes = pessoas diferentes por dia (um por navegador). Robôs não entram; o seu próprio acesso ao site entra.</div></div>`;
 }
 function cardUsoSite(hoje){
   if (!S.admUso) return '';
@@ -3192,6 +3217,7 @@ function vAdmin(){
   ${cardDemo()}
   ${cardCadastros()}
   ${(() => { const L = ((S.adm || {}).lista || []).filter(precisaGerarAsaas); return L.length ? `<div class="card" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-left:4px solid #C6F432"><div style="flex:1;min-width:240px"><b>${L.length} empresa(s) ainda sem cobrança no Asaas</b><div class="small">${esc(L.map(nomeEmp).join(', '))}. Gerar cria a assinatura e o boleto/PIX do próximo vencimento de cada uma (o vencimento que já aparece na lista).</div></div><button class="btn pri" data-act="admGerarTodas">Gerar cobranças de todas</button></div>` : ''; })()}
+  ${cardVisitasSite(hoje)}
   ${cardUsoSite(hoje)}
   ${cardNfseAdm(L)}
   <div class="dsh-kpis">${dKpi('Clientes', L.length, `${novos.length} novo(s) este mês`, '#0A1630')}${dKpi('Mensalidades previstas', brl(mrr), `${comPlano.length} empresa(s) com plano · por mês`, '#13804a')}${dKpi('Mensalidades atrasadas', atras.length, atras.length ? 'veja a lista abaixo' : 'ninguém atrasado', atras.length ? 'var(--bad)' : 'var(--ok)', atras.length ? 'var(--bad)' : '')}${dKpi('Usaram nos últimos 7 dias', ativos.length, `${L.length ? Math.round(ativos.length / L.length * 100) : 0}% dos clientes`, '#257de0')}${dKpi('Notas fiscais no mês', notasProd, `em produção · ${prod.length} empresa(s) emitindo de verdade`, '#f2a600')}</div>
