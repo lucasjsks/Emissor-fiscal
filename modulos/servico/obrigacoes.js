@@ -901,20 +901,39 @@
   }
 
   /* ======================= RELATÓRIOS ======================= */
+  /* RELATÓRIOS (visual novo, pedido do Lucas, 15/12/2026): rosca do mês, números, um cartão por responsável
+     com barra colorida, obrigações com barra de progresso e clientes com pendências */
   function vRelatorios(){
     estilo();
     const mes = mesSel(), ob = obrigacoesDoMes(mes), hoje = hojeISO();
-    const noPrazo = o => o.entrega && o.entrega.em <= o.venc, foraPrazo = o => o.entrega && o.entrega.em > o.venc;
-    const porResp = {}; ob.forEach(o => { const k = o.resp || '-'; const r = porResp[k] = porResp[k] || { nome:nomeResp(o.resp), tot:0, ok:0, atraso:0, pend:0 };
-      r.tot++; if (noPrazo(o)) r.ok++; else if (foraPrazo(o)) r.atraso++; else if (o.venc < hoje) r.atraso++; else r.pend++; });
-    const porOb = {}; ob.forEach(o => { const r = porOb[o.mod.id] = porOb[o.mod.id] || { nome:o.mod.nome, tot:0, feitas:0 }; r.tot++; if (o.entrega) r.feitas++; });
-    const tot = ob.length, ok = ob.filter(noPrazo).length, fora = ob.filter(foraPrazo).length, atr = ob.filter(o => !o.entrega && o.venc < hoje).length, avencer = ob.filter(o => !o.entrega && o.venc >= hoje).length;
+    const sit = o => o.entrega ? (o.entrega.situacao === 'dispensada' || String(o.entrega.em).slice(0, 10) <= o.venc ? 'ok' : 'tarde') : o.venc < hoje ? 'atr' : 'fazer';
+    const C = { ok:['#13804a', 'Entregues no prazo'], tarde:['#d99100', 'Entregues com atraso'], atr:['#d4453b', 'Atrasadas (não entregues)'], fazer:['#c5cdda', 'A vencer'] };
+    const conta = L => { const r = { ok:0, tarde:0, atr:0, fazer:0, tot:L.length }; L.forEach(o => r[sit(o)]++); return r; };
+    const T = conta(ob), pct = (v, t) => t ? Math.round(v / t * 100) : 0, feito = T.ok + T.tarde;
+    // rosca (conic-gradient) com o % entregue no meio
+    let ac = 0; const fat = ['ok', 'tarde', 'atr', 'fazer'].map(k => { const ini = ac; ac += T.tot ? T[k] / T.tot * 100 : 0; return `${C[k][0]} ${ini}% ${ac}%`; }).join(',');
+    const barra = r => `<div class="obr-bar">${['ok', 'tarde', 'atr', 'fazer'].filter(k => r[k]).map(k => `<i style="width:${r[k] / r.tot * 100}%;background:${C[k][0]}" title="${C[k][1]}: ${r[k]}"></i>`).join('')}</div>`;
+    const kpi = (cor, n, rot, sub) => `<div class="obr-k"><i style="background:${cor}"></i><b>${n}</b><span>${rot}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
+    // por responsável
+    const grupos = (fn, nome) => { const G = {}; ob.forEach(o => { const k = fn(o); (G[k] = G[k] || { nome:nome(o), L:[] }).L.push(o); }); return Object.values(G).map(g => ({ ...g, ...conta(g.L) })); };
+    const resp = grupos(o => o.resp || '-', o => nomeResp(o.resp)).sort((x, y) => pct(y.ok, y.tot) - pct(x.ok, x.tot) || y.tot - x.tot);
+    const obs = grupos(o => o.mod.id, o => o.mod.nome).sort((x, y) => (y.atr - x.atr) || (pct(x.ok + x.tarde, x.tot) - pct(y.ok + y.tarde, y.tot)) || y.tot - x.tot);
+    const clis = grupos(o => o.cli.id, o => nomeCli(o.cli)).filter(g => g.atr || g.fazer).sort((x, y) => y.atr - x.atr || y.fazer - x.fazer).slice(0, 8);
+    const corPct = v => v >= 80 ? '#13804a' : v >= 50 ? '#d99100' : '#d4453b';
+    const vazio = '<p class="empty">Sem obrigações neste mês.</p>';
     return `<div class="row" style="align-items:center"><h2 style="flex:1">Relatórios</h2><div class="ob-mes"><button class="btn sm" data-act="obMes" data-d="-1" aria-label="Mês anterior">‹</button><b>${mesNome(mes)}</b><button class="btn sm" data-act="obMes" data-d="1" aria-label="Próximo mês">›</button></div></div>
-      <div class="dsh-kpis">${dKpi('Obrigações do mês', tot, '')}${dKpi('Entregues no prazo', ok, tot ? Math.round(ok / tot * 100) + '%' : '', '#13804a')}${dKpi('Entregues com atraso', fora, '', '#b07800')}${dKpi('Atrasadas', atr, 'vencidas e não entregues', atr ? '#c2362f' : '#0A1630')}${dKpi('A vencer', avencer, 'ainda no prazo')}</div>
-      <div class="card"><h3 style="margin-top:0">Por responsável</h3><div class="ob-tab"><div class="h"><span>Responsável</span><span>Total</span><span>No prazo</span><span>Atraso</span><span>A fazer</span></div>
-        ${Object.values(porResp).sort((a, b) => b.tot - a.tot).map(r => `<div><span>${esc(r.nome)}</span><span>${r.tot}</span><span style="color:#13804a">${r.ok}</span><span style="color:${r.atraso ? '#c2362f' : 'inherit'}">${r.atraso}</span><span>${r.pend}</span></div>`).join('') || '<p class="empty">Sem obrigações no mês.</p>'}</div></div>
-      <div class="card"><h3 style="margin-top:0">Por obrigação</h3><div class="ob-tab ob-tab3"><div class="h"><span>Obrigação</span><span>Clientes</span><span>Entregues</span></div>
-        ${Object.values(porOb).sort((a, b) => b.tot - a.tot).map(r => `<div><span>${esc(r.nome)}</span><span>${r.tot}</span><span>${r.feitas} (${Math.round(r.feitas / r.tot * 100)}%)</span></div>`).join('') || '<p class="empty">Sem obrigações no mês.</p>'}</div></div>`;
+      <div class="card obr-topo">
+        <div class="obr-rosca" style="background:${T.tot ? `conic-gradient(${fat})` : '#e1e6ef'}"><div><b>${pct(feito, T.tot)}%</b><span>entregue</span></div></div>
+        <div class="obr-res"><h3>Resumo de ${mesNome(mes)}</h3><p class="small">${T.tot} obrigações com vencimento no mês · ${feito} entregues · ${T.atr + T.fazer} em aberto</p>
+          <div class="obr-ks">${kpi('#0A1630', T.tot, 'Obrigações do mês')}${kpi(C.ok[0], T.ok, 'Entregues no prazo', pct(T.ok, T.tot) + '%')}${kpi(C.tarde[0], T.tarde, 'Entregues com atraso', pct(T.tarde, T.tot) + '%')}${kpi(C.atr[0], T.atr, 'Atrasadas', 'vencidas e não entregues')}${kpi('#7b8699', T.fazer, 'A vencer', 'ainda no prazo')}</div>
+          <div class="obr-leg">${['ok', 'tarde', 'atr', 'fazer'].map(k => `<span><i style="background:${C[k][0]}"></i>${C[k][1]}</span>`).join('')}</div></div></div>
+      <div class="card"><h3 style="margin-top:0">Por responsável</h3>${resp.length ? `<div class="obr-resp">${resp.map((r, i) => { const p = pct(r.ok, r.tot);
+        return `<div class="obr-rc"><div class="obr-rh"><span class="ob-ini" style="background:${r.nome === 'Sem responsável' ? '#7b8699' : ['#0A1630', '#257de0', '#6a4ce2', '#0ea5a4', '#13804a', '#b07800'][i % 6]}">${esc(r.nome === 'Sem responsável' ? '—' : iniciais(r.nome))}</span><div><b>${esc(r.nome)}</b><small>${r.tot} obrigaç${r.tot === 1 ? 'ão' : 'ões'}</small></div><em style="color:${corPct(p)}">${p}%<small>no prazo</small></em></div>
+          ${barra(r)}<div class="obr-nums"><span style="color:${C.ok[0]}"><b>${r.ok}</b> no prazo</span><span style="color:#a06c00"><b>${r.tarde}</b> com atraso</span><span style="color:${C.atr[0]}"><b>${r.atr}</b> atrasadas</span><span><b>${r.fazer}</b> a fazer</span></div></div>`; }).join('')}</div>` : vazio}</div>
+      <div class="ob-grid obr-g2">
+        <div class="card"><h3 style="margin-top:0">Por obrigação</h3>${obs.length ? `<div class="obr-ob">${obs.map(r => { const p = pct(r.ok + r.tarde, r.tot);
+          return `<div class="obr-ol"><div class="obr-ot"><b>${esc(r.nome)}</b><span>${r.ok + r.tarde} de ${r.tot} cliente${r.tot === 1 ? '' : 's'}${r.atr ? ` · <em>${r.atr} atrasada${r.atr === 1 ? '' : 's'}</em>` : ''}</span><strong style="color:${corPct(p)}">${p}%</strong></div>${barra(r)}</div>`; }).join('')}</div>` : vazio}</div>
+        <div class="card"><h3 style="margin-top:0">Clientes com pendências</h3>${clis.length ? `<div class="obr-ob">${clis.map(r => `<div class="obr-cl"><span class="ob-ini" style="background:${r.atr ? '#d4453b' : '#7b8699'}">${esc(iniciais(r.nome))}</span><div><b>${esc(r.nome)}</b><span>${r.atr ? `<em>${r.atr} atrasada${r.atr === 1 ? '' : 's'}</em> · ` : ''}${r.fazer} a vencer</span></div><strong>${r.atr + r.fazer}</strong></div>`).join('')}</div>` : '<p class="empty">Nenhum cliente com pendência neste mês. 🎉</p>'}</div></div>`;
   }
 
   // telas compactas (pedido do Lucas, 14/12/2026): tudo do módulo fica dentro de .ob-pg, que aperta espaços, linhas e botões
@@ -948,6 +967,23 @@
       .ob-pg .ob-tab>div{padding:5px 2px;font-size:13px}.ob-pg .ob-grid{gap:8px}.ob-pg .ob-grid>.card{margin:0 0 8px}.ob-pg h3+.fin-lista{margin-top:0}
       .ob-pg>.small,.ob-pg p.small{margin:2px 0 6px}
       @media(min-width:761px){.ob-pg .fin-d{flex-direction:row;align-items:baseline;gap:10px}.ob-pg .fin-d b{flex:0 0 auto;max-width:45%}.ob-pg .fin-v{display:flex;align-items:baseline;gap:5px;flex:0 0 100px;text-align:left}.ob-pg .fin-v small{display:inline;font-weight:600}.ob-pg .fin-v.ob-ini{flex:0 0 30px!important;width:30px;justify-content:center;align-items:center}}
+      .obr-topo{display:flex;gap:26px;align-items:center}.obr-rosca{flex:0 0 170px;height:170px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+      .obr-rosca>div{width:118px;height:118px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center}.obr-rosca b{font-family:'Space Grotesk',Inter,sans-serif;font-size:32px;line-height:1}.obr-rosca span{font-size:12px;color:#5a6478}
+      .obr-res{flex:1;min-width:0}.obr-res h3{margin:0;text-transform:none}.obr-res>p{margin:2px 0 10px!important}
+      .obr-ks{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.obr-k{position:relative;background:#f4f6fa;border-radius:12px;padding:9px 10px 9px 14px;min-width:0}.obr-k>i{position:absolute;left:0;top:10px;bottom:10px;width:4px;border-radius:4px}
+      .obr-k b{display:block;font-family:'Space Grotesk',Inter,sans-serif;font-size:24px;line-height:1.1}.obr-k span{display:block;font-size:12px;font-weight:600;color:#0A1630}.obr-k small{display:block;font-size:11px;color:#5a6478}
+      .obr-leg{display:flex;gap:6px 16px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:#5a6478}.obr-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+      .obr-bar{display:flex;height:10px;border-radius:999px;overflow:hidden;background:#eef1f6}.obr-bar i{display:block;height:100%}
+      .obr-resp{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}.obr-rc{border:1px solid #e1e6ef;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:9px}
+      .obr-rh{display:flex;align-items:center;gap:10px}.obr-rh>div{flex:1;min-width:0}.obr-rh b{display:block;font-size:14px}.obr-rh small{font-size:12px;color:#5a6478}
+      .obr-rh em{font-style:normal;font-family:'Space Grotesk',Inter,sans-serif;font-size:22px;font-weight:700;text-align:right;line-height:1}.obr-rh em small{display:block;font-family:Inter,sans-serif;font-size:10.5px;font-weight:500;color:#7b8699}
+      .obr-nums{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;font-size:12px;color:#5a6478}.obr-nums b{font-size:13px}
+      .obr-ob{display:flex;flex-direction:column;gap:11px}.obr-ot{display:flex;align-items:baseline;gap:8px;margin-bottom:5px}.obr-ot b{font-size:13.5px}.obr-ot span{flex:1;font-size:12px;color:#5a6478}.obr-ot em,.obr-cl em{font-style:normal;color:#c2362f;font-weight:600}
+      .obr-ot strong{font-family:'Space Grotesk',Inter,sans-serif;font-size:15px}
+      .obr-cl{display:flex;align-items:center;gap:10px;padding-bottom:9px;border-bottom:1px solid #eef1f6}.obr-cl:last-child{border:0;padding-bottom:0}.obr-cl>div{flex:1;min-width:0}.obr-cl b{display:block;font-size:13.5px}.obr-cl span{font-size:12px;color:#5a6478}.obr-cl strong{font-family:'Space Grotesk',Inter,sans-serif;font-size:18px}
+      .obr-g2{grid-template-columns:1.4fr 1fr}
+      @media(max-width:900px){.obr-ks{grid-template-columns:repeat(3,1fr)}.obr-g2{grid-template-columns:1fr}}
+      @media(max-width:600px){.obr-topo{flex-direction:column;align-items:stretch}.obr-rosca{align-self:center}.obr-ks{grid-template-columns:repeat(2,1fr)}}
       .ob-lista{display:flex;flex-direction:column}
       .ob-row,.ob-cab{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,2fr) minmax(0,1.3fr) 104px 132px;gap:12px;align-items:center;padding:7px 8px;border-bottom:1px solid #eef1f6}
       .ob-row.cd{grid-template-columns:52px minmax(0,2.1fr) minmax(0,2fr) minmax(0,1.3fr) 104px 132px}
