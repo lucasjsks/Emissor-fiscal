@@ -313,7 +313,24 @@
     const hits = pal.filter(w => new RegExp('(^|[^A-Z0-9])' + escRe(w) + '([^A-Z0-9]|$)').test(T)).length;
     return hits >= Math.min(2, pal.length) && hits > 0 ? 2 : 0;
   }
-  const pesoOb = (m, T) => m.tarefa ? pesoTarefa(m, T) : Math.max(0, ...chavesDe(m).map(([k, w]) => new RegExp('(^|[^A-Z0-9])' + escRe(k.replace(/\*$/, '')) + (k.endsWith('*') ? '' : '([^A-Z0-9]|$)')).test(T) ? w : 0));
+  /* MODELO DO RECIBO (pedido do Lucas, 15/12/2026): o administrador envia um recibo de exemplo de cada obrigação;
+     o sistema guarda as palavras fixas do documento (títulos, rótulos), sem números, datas e nomes dos clientes,
+     em m.modelo {nome, palavras, em, por}. Recibo novo é dessa obrigação quando tem pelo menos metade dessas palavras. */
+  const PARADAS_MOD = new Set(['PARA', 'COMO', 'ESTE', 'ESTA', 'ESSE', 'ESSA', 'PELO', 'PELA', 'PELOS', 'PELAS', 'SOBRE', 'ENTRE', 'MAIS', 'MENOS', 'COMPLETO', 'TOTAL', 'PAGINA', 'PAGE', 'HTTP', 'HTTPS', 'WWW']);
+  function palavrasModelo(texto, nomeArq, nomesCli = []){
+    const bruto = String(texto || '') + ' ' + String(nomeArq || '').replace(/\.[a-z0-9]+$/i, '').replace(/[_\-.]+/g, ' ');
+    const T = norm(bruto), fora = new Set(nomesCli.flatMap(n => norm(n).split(/[^A-Z0-9]+/)));
+    const siglas = (bruto.match(/\b[A-Z]{3}\b/g) || []).map(norm);
+    const L = [...T.split(/[^A-Z]+/).filter(w => w.length >= 4), ...siglas].filter(w => !PARADAS_MOD.has(w) && !fora.has(w));
+    return [...new Set(L)].slice(0, 60);
+  }
+  function pesoModelo(md, T){
+    const tok = new Set(T.split(/[^A-Z0-9]+/)), p = md.palavras || [];
+    const sc = p.filter(w => tok.has(w)).length / p.length;
+    return sc >= 0.5 ? 4 + sc : 0;
+  }
+  const temModelo = m => !!(m && m.modelo && (m.modelo.palavras || []).length >= 5);
+  const pesoOb = (m, T) => m.tarefa ? pesoTarefa(m, T) : temModelo(m) ? pesoModelo(m.modelo, T) : Math.max(0, ...chavesDe(m).map(([k, w]) => new RegExp('(^|[^A-Z0-9])' + escRe(k.replace(/\*$/, '')) + (k.endsWith('*') ? '' : '([^A-Z0-9]|$)')).test(T) ? w : 0));
   // competências escritas no recibo: '2026-11', '2026-T4' ou '2025' (ano-calendário)
   function compsDe(T){
     const c = new Set(); let r;
@@ -348,15 +365,15 @@
       const semCli = pend.filter(o => o.tarefa && !dig(o.cli.doc) && pesoOb(o.mod, T) >= 2);
       return { cands:semCli, certo:semCli.length === 1, recibo:numeroRecibo(T, outros), cliOk:false, obOk:semCli.length > 0, compOk:false, outros };
     }
-    let obOk = false, compOk = false;
+    let obOk = false, compOk = false, cs = new Set();
     if (cliOk){
       const pesos = new Map(cands.map(o => [o.mod.id, pesoOb(o.mod, T)])), max = Math.max(0, ...pesos.values());
       if (max > 0){ cands = cands.filter(o => pesos.get(o.mod.id) === max); obOk = true; }
-      const cs = compsDe(T);
+      cs = compsDe(T);
       if (cs.size){ const f = cands.filter(o => !o.tarefa && cs.has(o.comp)); if (f.length){ cands = f; compOk = true; } }
     }
     const docs = achados.concat(outros);
-    return { cands, certo:cliOk && obOk && cands.length === 1, recibo:numeroRecibo(T, docs), cliOk, obOk, compOk, outros };
+    return { cands, certo:cliOk && obOk && cands.length === 1, recibo:numeroRecibo(T, docs), cliOk, obOk, compOk, outros, comps:[...cs] };
   }
   // obrigações em aberto que podem receber um recibo: vencimentos de 3 meses atrás até o mês que vem
   function pendentes(){
@@ -435,11 +452,26 @@
     inp.onchange = async () => {
       const arq = (inp.files || [])[0]; if (!arq) return;
       const r = identificarRecibo(await textoDoArquivo(arq), arq.name, [o]);
-      if (!r.cliOk && r.outros.length && !confirm(`O recibo parece ser de outro CNPJ (${r.outros.map(fmtDoc).join(', ')}), não de ${nomeCli(c)}. Dar baixa mesmo assim?`)) return;
+      const erro = problemaRecibo(r, o);
+      // funcionário, em obrigação "só com recibo": o sistema precisa reconhecer o documento (não há baixa manual)
+      if (erro && souFunc() && exigeRecibo(m)) return recusarRecibo(erro, m, c);
+      if (erro && !confirm(erro + '\n\nDar baixa mesmo assim?')) return;
       try { await baixarComRecibo(o, arq, { recibo:r.recibo }); closeModal(); toast(`Baixa dada: ${m.nome} · ${nomeCli(c)}.`); render(); }
       catch(err){ toast('Não foi possível dar a baixa: ' + err.message); }
     };
     inp.click();
+  }
+  // o que não bate entre o recibo e a obrigação (null = tudo certo)
+  function problemaRecibo(r, o){
+    if (!r.cliOk) return r.outros.length ? `O recibo é de outro CNPJ (${r.outros.map(fmtDoc).join(', ')}), não de ${nomeCli(o.cli)}.` : `Não encontrei o CNPJ/CPF de ${nomeCli(o.cli)} no recibo.`;
+    if (!r.obOk) return temModelo(o.mod) ? `Este documento não confere com o modelo de recibo de ${o.mod.nome} cadastrado pelo escritório.` : `Não reconheci este documento como recibo de ${o.mod.nome}.`;
+    if (r.comps.length && !r.comps.includes(o.comp)) return `O recibo é de outra competência (${r.comps.map(compNome).join(', ')}), e a obrigação é de ${compNome(o.comp)}.`;
+    return null;
+  }
+  function recusarRecibo(erro, m, c){
+    openModal(`${mhead('Recibo não aceito')}<div class="msg err" style="margin:6px 0 10px">${esc(erro)}</div>
+      <p class="small"><b>${esc(m.nome)}</b> só recebe baixa quando o sistema reconhece o recibo de transmissão${c ? ' de <b>' + esc(nomeCli(c)) + '</b>' : ''}. Confira se escolheu o arquivo certo (o PDF original do recibo). Se estiver certo, fale com o administrador do escritório.</p>
+      <div class="actions"><button class="btn pri" data-act="fecharModal">Entendi</button></div>`);
   }
   // baixa com um clique (obrigação no modo "clique")
   async function baixaClique(t){
@@ -464,11 +496,16 @@
         catch(err){ it.st = 'erro'; it.msg = 'Não foi possível dar a baixa: ' + err.message; }
       } else {
         it.st = 'escolher';
-        it.opcoes = (r.cands.length ? r.cands : pend).map(chaveOb);
-        if (!it.opcoes.length) it.opcoes = pend.map(chaveOb);
+        const pode = o => !(souFunc() && !o.tarefa && exigeRecibo(o.mod)); // só recibo reconhecido: sem escolha manual
+        it.opcoes = (r.cands.length ? r.cands : pend).filter(pode).map(chaveOb);
+        if (!it.opcoes.length) it.opcoes = pend.filter(pode).map(chaveOb);
         it.msg = !r.cliOk && r.cands.length ? 'Reconheci o recibo, mas há mais de uma tarefa parecida.' : !r.cliOk ? (r.outros.length ? `O CNPJ do recibo (${r.outros.map(fmtDoc).join(', ')}) não é de nenhum cliente com obrigação em aberto.` : 'Não achei o CNPJ/CPF de nenhum cliente no recibo.')
           : !r.obOk ? 'Achei o cliente, mas não reconheci qual obrigação é.' : r.cands.length > 1 ? 'Achei o cliente e a obrigação, mas há mais de uma competência em aberto.' : 'Não achei a obrigação em aberto para este recibo.';
-        it.sel = r.cands.length === 1 ? chaveOb(r.cands[0]) : '';
+        it.sel = r.cands.length === 1 && it.opcoes.includes(chaveOb(r.cands[0])) ? chaveOb(r.cands[0]) : '';
+        if (souFunc() && r.cands.some(o => !o.tarefa && exigeRecibo(o.mod)) && !it.sel){
+          it.msg += ' As obrigações que exigem recibo só recebem baixa quando o sistema reconhece o documento — confira o arquivo ou fale com o administrador.';
+          if (!it.opcoes.length){ it.st = 'erro'; }
+        }
       }
       render();
     }
@@ -477,6 +514,7 @@
     const it = (S.obRecLote || []).find(x => x.id === id); if (!it) return;
     const k = ($('#obRecSel_' + id) || {}).value || it.sel, o = obDaChave(k);
     if (!o) return toast('Escolha a obrigação deste recibo.');
+    if (souFunc() && !o.tarefa && exigeRecibo(o.mod)) return toast('Esta obrigação só recebe baixa quando o sistema reconhece o recibo.');
     if (btn) btn.disabled = true;
     try { const e = await baixarItem(o, it.arq, { recibo:it.recibo, via:'area' }); it.st = 'ok'; it.eid = e.id; it.tid = e.tarefa_id || null; it.desc = rotuloOb(o); it.manual = true; }
     catch(err){ toast('Não foi possível dar a baixa: ' + err.message); if (btn) btn.disabled = false; return; }
@@ -534,14 +572,38 @@
     openModal(`${mhead('Como dar baixa nas obrigações')}
       <p class="small">Com um clique, o funcionário marca a obrigação como entregue. <b>Só com o recibo</b>, a baixa acontece apenas quando o recibo de transmissão é anexado — pela própria obrigação ou no quadro <b>Arraste o recibo aqui</b> do Início, onde o sistema reconhece o recibo e dá a baixa sozinho.</p>
       <div class="row">${sel('obbPadrao', 'Padrão do escritório', cfg.baixa_padrao === 'recibo' ? 'recibo' : 'clique', [['clique', 'Com um clique'], ['recibo', 'Só com o recibo de transmissão']])}</div>
-      <div class="ob-bx">${L.map(m => `<div><span><b>${esc(m.nome)}</b><small>${m.padrao ? 'calendário padrão' : 'do escritório'}</small></span><select data-obb="${esc(m.id)}">${op(m.id, m.baixa)}</select></div>`).join('')}</div>
+      <p class="small" style="margin:8px 0 4px">📄 <b>Modelo do recibo:</b> envie um recibo de verdade de cada obrigação que exige recibo. O sistema aprende como é o documento e só aceita a baixa quando o recibo enviado pelo funcionário confere com o modelo.</p>
+      <div class="ob-bx">${L.map(m => `<div><span><b>${esc(m.nome)}</b><small id="obbm_${esc(m.id)}">${txtModelo(m)}</small></span>
+        <button class="btn sm" style="flex:0 0 auto" data-act="obModeloRec" data-id="${esc(m.id)}">📄 ${temModelo(m) ? 'Trocar modelo' : 'Enviar modelo'}</button><select data-obb="${esc(m.id)}">${op(m.id, m.baixa)}</select></div>`).join('')}</div>
       <div id="errM"></div><div class="actions"><button class="btn pri" data-act="obBaixaSalvar">Salvar</button></div>`);
+  }
+  const txtModelo = m => temModelo(m) ? `<span class="ob-mok">✓ modelo: ${esc(m.modelo.nome)}</span> · <a href="#" data-act="obModeloTirar" data-id="${esc(m.id)}">tirar</a>` : (m.padrao ? 'calendário padrão' : 'do escritório') + (exigeRecibo(m) ? ' · <span class="ob-msem">sem modelo (usa as palavras padrão)</span>' : '');
+  function enviarModeloRecibo(id){
+    const m = modeloDe(id); if (!m) return;
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.pdf,.xml,.txt,.rec';
+    inp.onchange = async () => {
+      const arq = (inp.files || [])[0]; if (!arq) return;
+      const lbl = document.getElementById('obbm_' + id); if (lbl) lbl.textContent = 'Lendo o modelo…';
+      const texto = await textoDoArquivo(arq);
+      const pal = palavrasModelo(texto, arq.name, (S.ob_clientes || []).flatMap(c => [c.razao, c.fantasia]));
+      if (!texto.trim() || pal.length < 5){ if (lbl) lbl.innerHTML = txtModelo(m); return toast('Não consegui ler o texto desse arquivo. Envie o PDF original do recibo (não foto nem digitalização).'); }
+      const atual = (S.ob_modelos || []).find(x => x.id === id);
+      const novo = { ...(atual || { id }), modelo:{ nome:arq.name, palavras:pal, em:isoNow(), por:quemSou() } };
+      if (await safe(() => put('ob_modelos', novo), `Modelo salvo: o sistema vai reconhecer os recibos de ${m.nome} por ele.`) && lbl) lbl.innerHTML = txtModelo({ ...m, modelo:novo.modelo });
+      else if (lbl) lbl.innerHTML = txtModelo(m);
+    };
+    inp.click();
+  }
+  async function tirarModeloRecibo(id){
+    const atual = (S.ob_modelos || []).find(x => x.id === id), m = modeloDe(id); if (!atual || !confirm('Tirar o modelo do recibo desta obrigação? O sistema volta a usar as palavras padrão.')) return;
+    const { modelo, ...resto } = atual;
+    if (await safe(() => put('ob_modelos', resto), 'Modelo retirado.')){ const lbl = document.getElementById('obbm_' + id); if (lbl) lbl.innerHTML = txtModelo({ ...m, modelo:null }); }
   }
   async function salvarBaixaCfg(btn){
     const pad = val('obbPadrao') === 'recibo' ? 'recibo' : 'clique', prop = S.ob_modelos || [], grav = [];
     if ((cfgOb().baixa_padrao || 'clique') !== pad) grav.push({ ...cfgOb(), id:'_cfg', baixa_padrao:pad });
     for (const s of document.querySelectorAll('[data-obb]')){
-      const id = s.dataset.obb, v = s.value, atual = prop.find(x => x.id === id);
+      const id = s.dataset.obb, v = s.value, atual = (S.ob_modelos || []).find(x => x.id === id);
       if (String((atual || {}).baixa || '') === v) continue;
       grav.push(atual ? { ...atual, baixa:v } : { id, baixa:v });
     }
@@ -897,6 +959,7 @@
       .ob-grupo small{background:#eef1f6;border-radius:999px;padding:1px 8px;font-size:11px;color:#5a6478}.ob-grupo.b{color:#c2362f}.ob-grupo.b small{background:#fee2e2;color:#c2362f}.ob-grupo.w{color:#d96c00}.ob-grupo.w small{background:#fff1dc;color:#d96c00}
       @media(max-width:760px){.ob-cab{display:none}.ob-row,.ob-row.cd{grid-template-columns:minmax(0,1fr) 112px;grid-template-areas:'ob ac' 'cli sit';gap:2px 10px;padding:8px 6px}
         .ob-c-dt,.ob-c-resp{display:none}.ob-c-ob{grid-area:ob}.ob-c-cli{grid-area:cli;font-size:12px;font-weight:500;color:#5a6478}.ob-c-sit{grid-area:sit}.ob-c-ac{grid-area:ac}.ob-c-sit .tag{font-size:10.5px}.ob-bt{height:28px;font-size:12px}.ob-bt .lng{display:none}.ob-bt .cur{display:inline}}
+      .ob-mok{color:#13804a;font-weight:700}.ob-msem{color:#b36200}.ob-bx>div{flex-wrap:wrap}.ob-bx small a{color:#c2362f}
       .obp{margin-bottom:10px}.obp-top{display:flex;align-items:flex-end;gap:10px;margin:0 0 8px}.obp-top>div:first-child{flex:1}.obp-top h3{margin:0;font-size:17px}.obp-top small{color:#5a6478;font-size:12.5px}
       .obp-g{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}.obp-c{background:#fff;border:1px solid #e1e6ef;border-radius:16px;overflow:hidden;min-width:0;display:flex;flex-direction:column}
       .obp-h{text-align:center;padding:16px 8px 12px;border-bottom:1px solid #eef1f6}.obp-h span{display:block;font-weight:700;font-size:15px}.obp-h b{display:block;font-family:'Space Grotesk',Inter,sans-serif;font-size:52px;line-height:1.05;font-weight:700;margin:4px 0 2px}.obp-h small{font-size:11.5px;color:#5a6478}
@@ -953,7 +1016,9 @@
       case 'obLink': window.open(t.getAttribute('href'), '_blank', 'noopener'); return true;
       case 'obMais': S.obLim = (S.obLim || 40) + 40; render(); return true;
       case 'obVer': verOb(t); return true;
-      case 'obEntregar': formEntrega(t, false); return true;
+      case 'obEntregar': { const m = modeloDe(t.dataset.m); if (m && souFunc() && exigeRecibo(m)){ closeModal(); anexarRecibo(t); } else formEntrega(t, false); return true; }
+      case 'obModeloRec': enviarModeloRecibo(id); return true;
+      case 'obModeloTirar': await tirarModeloRecibo(id); return true;
       case 'obClique': await baixaClique(t); return true;
       case 'obAnexarRec': anexarRecibo(t); return true;
       case 'obRecEscolher': await recEscolher(id, t); return true;
@@ -962,6 +1027,7 @@
       case 'obRecLimpar': S.obRecLote = []; render(); return true;
       case 'obRecExemplo': reciboExemplo(); return true;
       case 'obBaixaCfg': formBaixaCfg(); return true;
+      case 'fecharModal': closeModal(); return true;
       case 'obBaixaSalvar': await salvarBaixaCfg(t); return true;
       case 'obDispensar': formEntrega(t, true); return true;
       case 'obSalvarEnt': await salvarEntrega(t); return true;
@@ -1048,10 +1114,10 @@
       ob_certificados:'<circle cx="12" cy="9" r="6"/><path d="M8.5 13.5L7 22l5-3 5 3-1.5-8.5"/>',
       ob_clientes_v:'<path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/>' },
     // funcionário: dá baixa, cuida de tarefas, cadastra cliente e certificado; obrigações próprias e excluir: gerente/dono
-    perm:{ obCliExcluir:'empresa', obCertExcluir:'empresa', obModNovo:'empresa', obModEditar:'empresa', obModSalvar:'empresa', obModExcluir:'empresa', obModPadrao:'empresa', obBaixaCfg:'empresa', obBaixaSalvar:'empresa' },
+    perm:{ obCliExcluir:'empresa', obCertExcluir:'empresa', obModNovo:'empresa', obModEditar:'empresa', obModSalvar:'empresa', obModExcluir:'empresa', obModPadrao:'empresa', obBaixaCfg:'empresa', obBaixaSalvar:'empresa', obModeloRec:'empresa', obModeloTirar:'empresa' },
     acoes, inicioHtml:pg(inicioHtml), empresaHtml, demoDados,
     equipeTextos:() => ({ titulo:'Equipe do escritório', um:'funcionário', Um:'Funcionário', varios:'funcionários', renomear:true,
       texto:'Cada funcionário entra com o nome e a senha dele (sem e-mail), vê as obrigações e tarefas do escritório (já filtradas pelas que são dele), dá baixa com o comprovante e cuida dos certificados. Ele não vê os dados da empresa.' }),
-    _teste:{ OB_PADRAO, calcular, vencimentosNoMes, aplica, ajusta, ultimoUtil, nUtil, somaMes, certSit, tarSit, idEntrega, identificarRecibo, indicadores, compsDe, modoBaixa } // usado pelos testes automáticos
+    _teste:{ OB_PADRAO, calcular, vencimentosNoMes, aplica, ajusta, ultimoUtil, nUtil, somaMes, certSit, tarSit, idEntrega, identificarRecibo, indicadores, palavrasModelo, compsDe, modoBaixa } // usado pelos testes automáticos
   };
 });
