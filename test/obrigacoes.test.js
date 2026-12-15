@@ -144,3 +144,28 @@ test('obrigações: recibo de tarefa', () => {
   r = J(identificarRecibo('PGDAS-D CNPJ 11.222.333/0001-81 PA 11/2026', 'x.pdf', pend));
   assert.equal(r.certo, true); assert.equal(r.cands[0].mod.id, 'das');
 });
+
+test('obrigações: modelo do recibo enviado pelo escritório', () => {
+  const { identificarRecibo, palavrasModelo } = mod._teste;
+  const P = { id:'11222333000181', doc:'11222333000181' }, A = { id:'45997418000153', doc:'45997418000153' };
+  const recDctf = (cnpj, nome, pa) => `MINISTÉRIO DA FAZENDA Secretaria Especial da Receita Federal do Brasil
+    Declaração de Débitos e Créditos Tributários Federais Previdenciários e de Outras Entidades e Fundos
+    RECIBO DE ENTREGA DA DECLARAÇÃO Contribuinte: ${nome} CNPJ: ${cnpj} Período de Apuração: ${pa}
+    Categoria: Geral Origem: eSocial e EFD-Reinf Situação: Ativa Número do Recibo: 0000.2026.123
+    Autenticação digital Declaração recebida via Internet pelo Agente Receptor SERPRO`;
+  const palavras = J(palavrasModelo(recDctf('11.222.333/0001-81', 'PADARIA PAO QUENTE LTDA', '10/2026'), 'recibo.pdf', ['PADARIA PAO QUENTE LTDA', 'Padaria Pão Quente']));
+  assert.ok(palavras.length >= 10);
+  assert.ok(!palavras.includes('PADARIA')); // nome do cliente não entra no modelo
+  // obrigação inventada pelo escritório, sem palavras padrão: só o modelo reconhece
+  const dctfMod = { id:'p_dctf', nome:'Declaração mensal', modelo:{ nome:'recibo.pdf', palavras } };
+  const outra = { id:'p_outra', nome:'Outra coisa' };
+  const pend = [{ cli:A, mod:dctfMod, comp:'2026-11', venc:'2026-12-31' }, { cli:A, mod:outra, comp:'2026-11', venc:'2026-12-31' }, { cli:P, mod:dctfMod, comp:'2026-11', venc:'2026-12-31' }];
+  let r = J(identificarRecibo(recDctf('45.997.418/0001-53', 'ACADEMIA CORPO EM FORMA LTDA', '11/2026'), 'r.pdf', pend));
+  assert.equal(r.certo, true); assert.equal(r.cands[0].mod.id, 'p_dctf'); assert.equal(r.cands[0].cli.id, A.id);
+  // documento de outro tipo não confere com o modelo
+  r = J(identificarRecibo('Comprovante de pagamento PIX CNPJ 45.997.418/0001-53 valor R$ 100,00', 'pix.pdf', [pend[0]]));
+  assert.equal(r.obOk, false);
+  // competência diferente é informada
+  r = J(identificarRecibo(recDctf('45.997.418/0001-53', 'ACADEMIA', '09/2026'), 'r.pdf', [pend[0]]));
+  assert.deepEqual(r.comps, ['2026-09']);
+});
