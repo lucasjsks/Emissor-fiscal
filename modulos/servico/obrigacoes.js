@@ -158,14 +158,14 @@
     const EQ = equipe();
     return `<div class="row" style="align-items:center"><h2 style="flex:1">Obrigações</h2>
         <div class="ob-mes"><button class="btn sm" data-act="obMes" data-d="-1" aria-label="Mês anterior">‹</button><b>${mesNome(mes)}</b><button class="btn sm" data-act="obMes" data-d="1" aria-label="Próximo mês">›</button>${atual ? '' : '<button class="btn sm" data-act="obMes" data-d="0">Hoje</button>'}</div></div>
-      ${souFunc() ? painelHtml(mes) : ''}${quadroRecibos()}
+
       ${!ativos().length ? `<div class="msg info">Cadastre os clientes do escritório em <b>Clientes</b>: o calendário de obrigações de cada um é montado sozinho pelo regime tributário.</div>` : ''}
-      ${souFunc() ? '' : `<div class="card"><div class="ob-kpis">
+      <div class="card"><div class="ob-kpis">
         <div><b>${tot}</b><span>obrigações no mês</span></div>
         <div class="ok"><b>${feitas}</b><span>entregues</span></div>
         <div class="${atras ? 'bad' : ''}" data-act="obFiltro" data-f="atrasadas"><b>${atras}</b><span>atrasadas</span></div>
         <div class="${sete ? 'warn' : ''}" data-act="obFiltro" data-f="pend"><b>${sete}</b><span>vencem em 7 dias</span></div></div>
-        <div class="ob-barra" title="${pct}% entregue"><i style="width:${pct}%"></i></div><p class="small" style="margin:6px 0 0">${pct}% do mês entregue${atual && base.some(o => o.venc.slice(0, 7) < mes) ? ' · inclui atrasadas dos meses anteriores' : ''}</p></div>`}
+        <div class="ob-barra" title="${pct}% entregue"><i style="width:${pct}%"></i></div><p class="small" style="margin:6px 0 0">${pct}% do mês entregue${atual && base.some(o => o.venc.slice(0, 7) < mes) ? ' · inclui atrasadas dos meses anteriores' : ''}</p></div>
       <div class="card"><div class="row" style="margin:0"><input id="obBusca" placeholder="Buscar cliente, CNPJ ou obrigação…" value="${esc(S.obBusca || '')}" autocomplete="off" style="flex:3">
         <select id="obResp" style="flex:1;min-width:170px"><option value="" ${resp === '' ? 'selected' : ''}>Todos os responsáveis</option>${EQ.filter(x => x.id).map(x => `<option value="${esc(x.id)}" ${resp === x.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}<option value="-" ${resp === '-' ? 'selected' : ''}>Sem responsável</option></select></div>
         ${q ? '<p class="small" style="margin:6px 0 0">Buscando no mês todo.</p>' : `<div class="seg" style="margin-top:8px;flex-wrap:wrap">${F.map(([k, l, fn]) => `<button data-act="obFiltro" data-f="${k}" class="${f === k ? 'on' : ''}">${l} (${base.filter(fn).length})</button>`).join('')}</div>`}</div>
@@ -1105,11 +1105,12 @@
     id:'obrigacoes', nome:'Obrigações',
     cols:['ob_clientes', 'ob_entregas', 'ob_tarefas', 'ob_certificados', 'ob_modelos'],
     // [chave, rótulo, funcionário vê?]
-    abas:[['ob_obrigacoes', 'Obrigações', true], ['ob_tarefas_v', 'Tarefas', true], ['ob_certificados', 'Certificados', true], ['ob_clientes_v', 'Clientes', true]],
+    // o funcionário não tem o Início do sistema: ganha o Início do módulo (painel de indicadores + quadro do recibo), que vira a primeira tela dele
+    get abas(){ return [...(S.papel === 'operador' ? [['ob_inicio', 'Início', true]] : []), ['ob_obrigacoes', 'Obrigações', true], ['ob_tarefas_v', 'Tarefas', true], ['ob_certificados', 'Certificados', true], ['ob_clientes_v', 'Clientes', true]]; },
     // escritório não vende produtos: fica Início, as abas do módulo, Relatórios e Empresa
     esconder:['nfe', 'clientes', 'venda', 'notas', 'compras', 'produtos', 'caixa', 'financeiro'],
-    views:{ ob_obrigacoes:pg(vObrigacoes), ob_tarefas_v:pg(vTarefas), ob_certificados:pg(vCertificados), ob_clientes_v:pg(vClientes), relatorios:pg(vRelatorios) },
-    icones:{ ob_obrigacoes:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 15l2 2 4-4"/>',
+    views:{ ob_inicio:pg(inicioHtml), ob_obrigacoes:pg(vObrigacoes), ob_tarefas_v:pg(vTarefas), ob_certificados:pg(vCertificados), ob_clientes_v:pg(vClientes), relatorios:pg(vRelatorios) },
+    icones:{ ob_inicio:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>', ob_obrigacoes:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 15l2 2 4-4"/>',
       ob_tarefas_v:'<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>',
       ob_certificados:'<circle cx="12" cy="9" r="6"/><path d="M8.5 13.5L7 22l5-3 5 3-1.5-8.5"/>',
       ob_clientes_v:'<path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/>' },
