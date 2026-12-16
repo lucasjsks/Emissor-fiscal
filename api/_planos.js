@@ -13,10 +13,11 @@ export const PLANOS = [
   // emissor de NFS-e para escritório de contabilidade (pedido do Lucas, 02/12/2026): R$ 159,90 sem limite de empresas clientes (até 04/12/2026 eram 10)
   { id:'nfse', nome:'Emissor de NFS-e', valor:159.90, caixas:1, doc:'nfse', resumo:'NFS-e do Padrão Nacional de empresas clientes sem limite, por procuração ou certificado A1' },
   { id:'obrigacoes', nome:'Obrigações e certificados', valor:89.99, caixas:1, doc:'obrigacoes', resumo:'Obrigações acessórias, tarefas e vencimento de certificados dos clientes do escritório' },
+  { id:'escala', nome:'Escala de trabalho', valor:49.99, caixas:1, doc:'escala', resumo:'Escalas de trabalho 5x2 e 12x36 das empresas clientes do escritório, sem limite de empresas' },
 ];
 export const planoPorId = id => PLANOS.find(p => p.id === id) || null;
 // grupo de planos da empresa: academia (qualquer documento) ou, nos outros ramos, CPF / CNPJ
-export const docDaEmpresa = e => (e && e.modulo === 'industria') ? 'industria' : (e && e.modulo === 'servico' && ['academia', 'protocolos', 'nfse', 'obrigacoes'].includes(e.servico)) ? e.servico : (e && e.doc_tipo === 'cpf') ? 'cpf' : 'cnpj';
+export const docDaEmpresa = e => (e && e.modulo === 'industria') ? 'industria' : (e && e.modulo === 'servico' && ['academia', 'protocolos', 'nfse', 'obrigacoes', 'escala'].includes(e.servico)) ? e.servico : (e && e.doc_tipo === 'cpf') ? 'cpf' : 'cnpj';
 // plano que vale para a empresa (o gravado, se combinar com o tipo da empresa)
 export const planoDaEmpresa = e => { const p = planoPorId(((e || {}).plano || {}).id); return p && p.doc === docDaEmpresa(e) ? p : null; };
 // valor especial combinado com o cliente (Painel NotaOne) vence o valor do plano

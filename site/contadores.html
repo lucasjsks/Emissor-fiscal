@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NotaOne para contadores — ferramentas para escritórios de contabilidade</title>
-<meta name="description" content="Ferramentas grátis para escritórios de contabilidade: DANFE em PDF a partir do XML, conferência de chave de acesso, consulta de CNPJ, consulta de CNAE com anexo do Simples Nacional, calculadora de rescisão trabalhista 2026, gerador de escala de trabalho 5x2 e 12x36, simulador da reforma tributária (IBS e CBS) e emissor de NFS-e para empresas clientes.">
+<meta name="description" content="Ferramentas grátis para escritórios de contabilidade: DANFE em PDF a partir do XML, conferência de chave de acesso, consulta de CNPJ, consulta de CNAE com anexo do Simples Nacional, calculadora de rescisão trabalhista 2026 e simulador da reforma tributária (IBS e CBS). Para o escritório: emissor de NFS-e, controle de obrigações e escala de trabalho 5x2 e 12x36 das empresas clientes.">
 <meta property="og:title" content="NotaOne para contadores">
 <meta property="og:description" content="XML da NF-e para PDF (DANFE), vários de uma vez, sem cadastro.">
 <meta property="og:image" content="/img/logo.png">
@@ -95,36 +95,6 @@ main{padding:0 0 70px}
 @media (max-width:820px){.rs{grid-template-columns:1fr}}
 @media (max-width:640px){.rs-o{padding:12px}.rs-t{font-size:13px}.rs-f input,.rs-f select{font-size:16px;padding:9px 10px}}
 @media print{header,footer,.volta,#rsForm,.rs-ac,.rf-tabs,.rf-f,.rf-al,.parc,#zapSite,.cn-av{display:none!important}.rs{display:block}.card{box-shadow:none;border:0}}
-/* Gerador de escala de trabalho (pedido do Lucas, 16/12/2026; conta em site/escala.js) */
-.es-f{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 14px;align-items:end}
-.es-f label{display:block;font-weight:600;font-size:14px}.es-f small{font-weight:400;color:#6A7690}
-.es-f input,.es-f select,.es-f textarea{display:block;width:100%;margin-top:4px;font:inherit;font-size:15px;padding:10px 12px;border:1.5px solid #C9D2E2;border-radius:12px;background:#fff;color:#0A1630;min-width:0;box-sizing:border-box}
-.es-f textarea{min-height:120px;resize:vertical;line-height:1.45}
-.es-f .s2{grid-column:span 2}.es-f .s4{grid-column:1/-1}.es-f .s2r{grid-column:span 2;grid-row:span 4;align-self:stretch}.es-f .s2r textarea{height:calc(100% - 26px);min-height:150px}
-.es-h{grid-column:1/-1;background:#F4F6FA;border-radius:12px;padding:10px 14px;font-size:14px;color:#2E3B57}.es-h b{color:#0A1630}
-.es-tp{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.es-tp button{border:1.5px solid #D5DCE8;background:#fff;border-radius:14px;padding:10px 12px;font:inherit;text-align:left;cursor:pointer;color:#0A1630}
-.es-tp button b{display:block;font-size:15px}.es-tp button span{font-size:12.5px;color:#4A5875}
-.es-tp button.on{border-color:#0A1630;background:#0A1630;color:#fff}.es-tp button.on span{color:#C6F432}
-.es-o{margin-top:20px}.es-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}.es-top h3{margin:0;font-size:20px}
-.es-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:#4A5875;align-items:center}.es-leg i{display:inline-flex;width:22px;height:20px;border-radius:6px;align-items:center;justify-content:center;font-style:normal;font-weight:800;font-size:11px;margin-right:4px}
-.es-w{overflow-x:auto;border:1px solid #E6EAF1;border-radius:14px}
-.es-t{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100%}
-.es-t th,.es-t td{padding:0;text-align:center;border-bottom:1px solid #EEF1F6}
-.es-t thead th{background:#F8FAFD;font-weight:700;color:#4A5875;padding:6px 0;min-width:30px;line-height:1.15}.es-t thead th small{display:block;font-weight:600;font-size:10.5px;color:#8792A8}
-.es-t th.fds{background:#EEF2F8}.es-t th.dom small{color:#C2362F}
-.es-t .nm{position:sticky;left:0;background:#fff;text-align:left;padding:6px 12px;font-weight:700;white-space:nowrap;z-index:1;border-right:1px solid #EEF1F6;min-width:130px}
-.es-t thead .nm{background:#F8FAFD}
-.es-c{width:26px;height:24px;margin:3px auto;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;cursor:pointer;user-select:none;border:0;font-family:inherit}
-.es-c.T{background:#E3EAF8;color:#0A1630}.es-c.F{background:#C6F432;color:#0A1630}.es-c:hover{outline:2px solid #0A1630}
-.es-t .es-tot{font-weight:700;padding:0 8px;white-space:nowrap;color:#0A1630}.es-t thead .es-tot{font-size:11px}
-.es-t tr.cob td{background:#F8FAFD;font-weight:700;color:#4A5875;padding:6px 0}.es-t tr.cob .zero{color:#C2362F}
-.es-av{margin-top:12px;display:flex;flex-direction:column;gap:6px}.es-av div{border-radius:12px;padding:9px 14px;font-size:14px;line-height:1.45}
-.es-av .alto{background:#FFF1F0;color:#A1271F}.es-av .medio{background:#FFF4DB;color:#8A5A00}.es-av .info{background:#EEF3FC;color:#24406E}.es-av .ok{background:#EEFAF3;color:#0b5f43}
-.es-ac{display:flex;gap:8px;flex-wrap:wrap}.es-ac .bt{padding:8px 16px;min-height:0;font-size:14px}
-.es-f>*,.es-tp>*{min-width:0}.es-f input[type=time],.es-f input[type=month]{-webkit-appearance:none;appearance:none;min-height:44px}
-@media (max-width:820px){.es-f{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.es-f .s2r{grid-row:auto}.es-tp{grid-template-columns:1fr}}
-@media (max-width:640px){.es-f input,.es-f select,.es-f textarea{font-size:16px}.es-f .s2,.es-f .s2r{grid-column:1/-1}.es-t .nm{min-width:96px;padding:6px 8px}}
 /* Simulador da reforma tributária (pedido do Lucas, 11/12/2026; conta em site/reforma.js) */
 .rf-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 18px;border-bottom:1.5px solid #E6EAF1;padding-bottom:10px}
 .rf-tabs button{border:1.5px solid #D5DCE8;background:#fff;border-radius:999px;padding:8px 16px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;color:#0A1630}
@@ -158,7 +128,7 @@ footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{c
 <div class="hero">
 <span class="tag">FERRAMENTAS GRÁTIS · SEM CADASTRO</span>
 <h1 class="g">Tudo o que o <span>escritório de contabilidade</span> usa no dia a dia.</h1>
-<p>DANFE em PDF a partir do XML, conferência de chave de acesso, consulta completa de CNPJ e de CNAE com o anexo do Simples Nacional, calculadora de rescisão trabalhista, gerador de escala de trabalho, simulador da reforma tributária e emissor de <span style="white-space:nowrap">NFS-e</span> para as suas empresas clientes. Direto no navegador, sem instalar nada.</p>
+<p>DANFE em PDF a partir do XML, conferência de chave de acesso, consulta completa de CNPJ e de CNAE com o anexo do Simples Nacional, calculadora de rescisão trabalhista, simulador da reforma tributária, emissor de <span style="white-space:nowrap">NFS-e</span> e escala de trabalho para as suas empresas clientes. Direto no navegador, sem instalar nada.</p>
 <div class="atal"><a class="bt lim" href="#ferramentas">Ver todas as ferramentas</a><a class="bt cla" href="/site/cadastro?plano=nfse" style="border-color:#fff">Emissor de NFS-e</a></div>
 </div>
 </div>
@@ -172,7 +142,7 @@ footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{c
 <div class="fc"><span class="sel gratis">GRÁTIS</span><h3 class="g">Consulta de CNPJ completa</h3><p>Situação cadastral, Simples Nacional e MEI, CNAE principal e secundários, sócios e endereço da empresa.</p><a class="bt esc" href="#cnpj">Abrir ferramenta</a></div>
 <div class="fc"><span class="sel gratis">GRÁTIS</span><h3 class="g">Consulta CNAE + Anexos do Simples Nacional</h3><p>Digite a atividade ou o código CNAE e veja o anexo provável do Simples, se há Fator R e se a atividade permite MEI.</p><a class="bt esc" href="#cnae">Abrir ferramenta</a></div>
 <div class="fc"><span class="sel gratis">GRÁTIS</span><h3 class="g">Calculadora de rescisão trabalhista</h3><p>Saldo de salário, aviso prévio, férias, 13º, multa do FGTS e descontos de INSS e IRRF com as tabelas de 2026.</p><a class="bt esc" href="#rescisao">Abrir ferramenta</a></div>
-<div class="fc"><span class="sel gratis">GRÁTIS</span><h3 class="g">Gerador de escala de trabalho</h3><p>Monte em segundos a escala do mês na 5x2 (fixa ou com revezamento) ou na 12x36, com avisos das regras novas, PDF e planilha.</p><a class="bt esc" href="#escala">Abrir ferramenta</a></div>
+<div class="fc pago"><span class="sel">PAGO · R$ 49,99/mês</span><h3 class="g">Escala de trabalho</h3><p>Monte as escalas de todas as empresas clientes na 5x2 (fixa ou com revezamento) ou na 12x36, com avisos das regras novas, PDF para assinar e planilha. Empresas ilimitadas.</p><a class="bt esc" href="/site/cadastro?plano=escala">Contratar</a></div>
 <div class="fc"><span class="sel gratis">GRÁTIS</span><h3 class="g">Simulador da reforma tributária</h3><p>Veja o preço de venda, a carga da empresa e se vale sair do DAS com o IBS/CBS, ano a ano de 2026 a 2033, já com a CBS de 10,5% de 2027.</p><a class="bt esc" href="#reforma">Abrir ferramenta</a></div>
 <div class="fc pago"><span class="sel">PAGO · R$ 159,90/mês</span><h3 class="g">Emissor de NFS-e para escritórios</h3><p>Emita a NFS-e do Padrão Nacional das suas empresas clientes num lugar só, com a procuração do escritório. Sem limite de empresas.</p><a class="bt esc" href="/site/cadastro?plano=nfse">Contratar</a></div>
 <div class="fc pago"><span class="sel">PAGO · R$ 89,99/mês</span><h3 class="g">Tarefas e obrigações acessórias</h3><p>Controle as tarefas do escritório, as obrigações de cada cliente e o vencimento dos certificados, com responsáveis, prazos e baixa pelo recibo.</p><a class="bt esc" href="/site/cadastro?plano=obrigacoes">Contratar</a></div>
@@ -249,33 +219,6 @@ footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{c
 <div class="rs-o" id="rsRes"><div class="rs-vz">Preencha os dados e clique em <b>Calcular rescisão</b>.</div></div>
 </div>
 <p class="cn-av">Cálculo estimativo. Não considera convenção coletiva, insalubridade ou periculosidade, faltas, férias em dobro, estabilidades nem rescisão antecipada do contrato de experiência. Férias e aviso prévio indenizados não têm INSS nem IRRF. Confira sempre com o contador.</p>
-</section>
-</div>
-
-<div class="tool" id="t-escala"><a class="volta" href="#ferramentas">← Todas as ferramentas</a>
-<section class="card" id="escala">
-<div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg></div>
-<h2 class="g">Gerador de escala de trabalho</h2>
-<p class="sub">Escolha o mês, o tipo de escala e digite os nomes. O sistema monta a escala com as folgas de cada um, confere as regras da 5x2 (em vigor desde 16/12/2026) e gera o PDF para assinar e a planilha. Clique em qualquer dia para trocar trabalho por folga.</p>
-<div class="es-f" id="esForm">
-<div class="es-tp" id="esTipo">
-<button type="button" data-t="5x2" class="on"><b>5x2 fixa</b><span>Segunda a sexta, folga sábado e domingo</span></button>
-<button type="button" data-t="5x2rev"><b>5x2 com revezamento</b><span>Para quem abre todos os dias: 2 folgas por semana, domingo de folga em rodízio</span></button>
-<button type="button" data-t="12x36"><b>12x36</b><span>12 horas de trabalho e 36 de descanso, dias alternados</span></button>
-</div>
-<label class="s2">Empresa <small>(opcional, sai no PDF)</small><input id="esEmp" placeholder="Nome da empresa"></label>
-<label class="s2r">Funcionários <small>(um nome por linha)</small><textarea id="esNomes" placeholder="Ana Souza&#10;Bruno Lima&#10;Carla Mendes"></textarea></label>
-<label>Mês<input id="esMes" type="month"></label>
-<label id="esCicloBox" style="visibility:hidden">Domingo de folga<select id="esCiclo"><option value="3">a cada 3 semanas</option><option value="2">a cada 2 semanas</option></select></label>
-<label>Entrada<input id="esEnt" type="time" value="08:00"></label>
-<label>Saída<input id="esSai" type="time" value="17:24"></label>
-<label class="s2">Intervalo <small>(almoço)</small><input id="esInt" type="time" value="01:00"></label>
-<div class="es-h" id="esHoras"></div>
-<button class="bt esc s4" id="esBt" style="width:100%">Gerar escala</button>
-<div id="esErro" class="s4"></div>
-</div>
-<div class="es-o" id="esRes"></div>
-<p class="cn-av">Feriados não são considerados: ajuste os dias clicando neles. A escala 5x2 começou em 16/12/2026 (EC 141/2026) com limite de 42 horas por semana até 15/12/2027 e de 40 horas depois. Confira sempre a convenção coletiva da categoria.</p>
 </section>
 </div>
 
@@ -584,87 +527,6 @@ addEventListener('DOMContentLoaded', () => {
   $('#cnRes').addEventListener('click', ev => { if (ev.target.closest('.cn-nova')) limparCnae(); });
   $('#cn').addEventListener('input', () => { $('#cnLimpar').hidden = !$('#cn').value && !$('#cnRes').innerHTML; });
   document.querySelectorAll('.cn-ex button').forEach(b => b.addEventListener('click', () => { $('#cn').value = b.dataset.q; consultarCnae(b.dataset.q); }));
-});
-</script>
-<script src="/site/escala.js"></script>
-<script>
-/* ---------- Gerador de escala de trabalho (conta em site/escala.js) ---------- */
-addEventListener('DOMContentLoaded', () => {
-  const E = window.ESCALA, q = s => document.querySelector(s);
-  const escE = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
-  let tipo = '5x2', esc = null;
-  const hoje = new Date(); q('#esMes').value = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0');
-  const PADRAO = { '5x2':['08:00','17:24','01:00'], '5x2rev':['08:00','17:24','01:00'], '12x36':['07:00','19:00','01:00'] };
-  const minDia = () => E.minutosDia(q('#esEnt').value, q('#esSai').value, q('#esInt').value);
-  function mostrarHoras(){
-    const m = minDia();
-    if (isNaN(m)) return q('#esHoras').innerHTML = 'Informe entrada, saída e intervalo.';
-    q('#esHoras').innerHTML = tipo === '12x36'
-      ? `<b>${E.fmtH(m)}</b> por plantão, em dias alternados.`
-      : `<b>${E.fmtH(m)}</b> por dia · <b>${E.fmtH(m * 5)}</b> por semana (5 dias)${m * 5 > 42 * 60 ? ' · <span style="color:#A1271F;font-weight:700">acima do limite de 42h</span>' : m * 5 > 40 * 60 ? ' · dentro das 42h (a partir de 16/12/2027 o limite cai para 40h)' : ' · dentro do limite'}`;
-  }
-  q('#esTipo').addEventListener('click', ev => {
-    const b = ev.target.closest('button'); if (!b) return;
-    tipo = b.dataset.t; q('#esTipo').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
-    q('#esCicloBox').style.visibility = tipo === '5x2rev' ? 'visible' : 'hidden';
-    [q('#esEnt').value, q('#esSai').value, q('#esInt').value] = PADRAO[tipo];
-    mostrarHoras(); if (esc) gerar();
-  });
-  ['#esEnt','#esSai','#esInt'].forEach(s => q(s).addEventListener('input', () => { mostrarHoras(); if (esc) desenhar(); }));
-  mostrarHoras();
-  const nomes = () => q('#esNomes').value.split(/\n/).map(s => s.trim()).filter(Boolean);
-  function gerar(){
-    q('#esErro').innerHTML = '';
-    const n = nomes();
-    if (!n.length) return q('#esErro').innerHTML = '<div class="msg err">Digite o nome de pelo menos um funcionário.</div>';
-    if (n.length > 60) return q('#esErro').innerHTML = '<div class="msg err">Use no máximo 60 funcionários por escala.</div>';
-    if (!q('#esMes').value) return q('#esErro').innerHTML = '<div class="msg err">Escolha o mês.</div>';
-    esc = E.gerar({ mes:q('#esMes').value, tipo, nomes:n, ciclo:+q('#esCiclo').value });
-    desenhar(); setTimeout(() => q('#esRes').scrollIntoView({ behavior:'smooth', block:'start' }), 0);
-  }
-  function tabela(r, comClique){
-    const d = esc.dias;
-    return `<table class="es-t"><thead><tr><th class="nm">Funcionário</th>${d.map(x => `<th class="${x.dow >= 5 ? 'fds' : ''} ${x.dow === 6 ? 'dom' : ''}">${x.d}<small>${E.LETRA_DIA[x.dow]}</small></th>`).join('')}<th class="es-tot">Dias</th><th class="es-tot">Folgas</th><th class="es-tot">Dom.<br>folga</th><th class="es-tot">Horas</th></tr></thead><tbody>
-    ${esc.linhas.map((l, i) => `<tr><td class="nm">${escE(l.nome)}</td>${l.cel.map((c, k) => `<td>${comClique ? `<button class="es-c ${c}" data-i="${i}" data-k="${k}" title="${d[k].d}/${esc.mes.slice(5)} · clique para trocar">${c}</button>` : `<span class="es-c ${c}">${c}</span>`}</td>`).join('')}<td class="es-tot">${r.pessoas[i].trab}</td><td class="es-tot">${r.pessoas[i].folgas}</td><td class="es-tot">${r.pessoas[i].domFolga}</td><td class="es-tot">${E.fmtH(r.pessoas[i].minutos)}</td></tr>`).join('')}
-    <tr class="cob"><td class="nm">Trabalhando no dia</td>${r.cobertura.map(c => `<td class="${c ? '' : 'zero'}">${c}</td>`).join('')}<td colspan="4"></td></tr></tbody></table>`;
-  }
-  const NOME_TIPO = { '5x2':'5x2 fixa', '5x2rev':'5x2 com revezamento', '12x36':'12x36' };
-  function desenhar(){
-    const m = minDia(), r = E.resumir(esc, isNaN(m) ? 0 : m);
-    const av = r.avisos.length ? r.avisos : [{ g:'ok', t:'Nenhum problema encontrado: todos com as folgas da semana e dentro do limite de horas.' }];
-    q('#esRes').innerHTML = `<div class="es-top"><h3>Escala de ${E.tituloMes(esc.mes)} · ${NOME_TIPO[esc.tipo]}</h3>
-      <div class="es-ac"><button class="bt esc" id="esPdf">Imprimir / salvar PDF</button><button class="bt cla" id="esCsv">Baixar planilha</button><button class="bt cla" id="esNovo">Refazer do zero</button></div></div>
-      <div class="es-leg"><span><i class="es-c T">T</i>Trabalho</span><span><i class="es-c F">F</i>Folga</span><span>Clique num dia para trocar.</span><span>${isNaN(m) ? '' : 'Jornada: ' + escE(q('#esEnt').value) + ' às ' + escE(q('#esSai').value) + ', intervalo de ' + E.fmtH(E.min(q('#esInt').value) || 0)}</span></div>
-      <div class="es-w" style="margin-top:10px">${tabela(r, true)}</div>
-      <div class="es-av">${av.map(a => `<div class="${a.g}">${a.g === 'ok' ? '✓ ' : '⚠ '}${escE(a.t)}</div>`).join('')}</div>`;
-  }
-  q('#esRes').addEventListener('click', ev => {
-    const c = ev.target.closest('.es-c[data-i]');
-    if (c){ const l = esc.linhas[+c.dataset.i]; l.cel[+c.dataset.k] = l.cel[+c.dataset.k] === 'T' ? 'F' : 'T'; return desenhar(); }
-    if (ev.target.id === 'esNovo') return gerar();
-    if (ev.target.id === 'esCsv'){
-      const m = minDia(), b = new Blob([E.csv(esc, isNaN(m) ? 0 : m)], { type:'text/csv;charset=utf-8' }), a = document.createElement('a');
-      a.href = URL.createObjectURL(b); a.download = 'escala-' + esc.mes + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); return;
-    }
-    if (ev.target.id === 'esPdf'){
-      const m = minDia(), r = E.resumir(esc, isNaN(m) ? 0 : m), emp = q('#esEmp').value.trim(), w = window.open('', '_blank');
-      if (!w) return alert('Permita a abertura de janelas para gerar o PDF.');
-      const css = [...document.styleSheets].map(s => { try { return [...s.cssRules].map(x => x.cssText).filter(t => /\.es-/.test(t)).join('\n'); } catch(_) { return ''; } }).join('\n');
-      w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Escala de ${E.tituloMes(esc.mes)}</title><style>
-        @page{size:A4 landscape;margin:10mm}body{font-family:Inter,Arial,sans-serif;color:#0A1630;margin:0}${css}
-        h1{font-size:18px;margin:0}.sb{font-size:12px;color:#4A5875;margin:4px 0 10px}.es-t{font-size:10px;width:100%}.es-t .nm{min-width:0;position:static}.es-c{width:18px;height:16px;margin:1px auto;font-size:9px;cursor:default;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-        .es-t thead th{min-width:0;padding:3px 0}.es-t th,.es-t td{-webkit-print-color-adjust:exact;print-color-adjust:exact}.ass{display:grid;grid-template-columns:repeat(3,1fr);gap:28px 30px;margin-top:34px;font-size:11px}.ass div{border-top:1px solid #0A1630;padding-top:4px;text-align:center}
-        .bar{margin:12px 0}.bar button{font:inherit;padding:8px 16px;border-radius:10px;border:0;background:#0A1630;color:#fff;cursor:pointer}@media print{.bar{display:none}}</style></head><body>
-        <div class="bar"><button onclick="print()">Imprimir / salvar PDF</button></div>
-        <h1>${emp ? escE(emp) + ' · ' : ''}Escala de trabalho de ${E.tituloMes(esc.mes)}</h1>
-        <div class="sb">${NOME_TIPO[esc.tipo]}${isNaN(m) ? '' : ' · jornada ' + escE(q('#esEnt').value) + ' às ' + escE(q('#esSai').value) + ' (' + E.fmtH(m) + ' por dia)'} · T = trabalho · F = folga</div>
-        <div class="es-w">${tabela(r, false)}</div>
-        <div class="ass">${esc.linhas.map(l => `<div>${escE(l.nome)}</div>`).join('')}<div>Responsável pela empresa</div></div>
-        <p style="font-size:9px;color:#6A7690;margin-top:18px">Gerado em notaoneapp.com.br/contadores#escala</p></body></html>`);
-      w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch(_){} }, 400);
-    }
-  });
-  q('#esBt').addEventListener('click', gerar);
 });
 </script>
 <script src="/site/rescisao.js"></script>

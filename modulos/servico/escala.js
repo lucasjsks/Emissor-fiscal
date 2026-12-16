@@ -3,7 +3,7 @@
    Para ESCRITÓRIO DE CONTABILIDADE (plano previsto: R$ 49,99, empresas ilimitadas): o escritório
    cadastra as empresas clientes e os funcionários de cada uma, e monta, guarda e imprime a escala de
    cada mês (5x2 fixa, 5x2 com revezamento ou 12x36), com os avisos das regras da escala 5x2
-   (EC 141/2026). Enquanto o Lucas confere, só aparece no modo de teste do Painel NotaOne.
+   (EC 141/2026). Lançado em 16/12/2026 (plano escala, R$ 49,99, empresas ilimitadas).
    A conta da escala é a mesma da ferramenta grátis do site: site/escala.js (window.ESCALA),
    carregado pelo index.html antes deste arquivo. O rodízio usa a posição fixa do funcionário no
    cadastro (idx), então a escala do mês seguinte continua a do anterior mesmo se alguém sair.
