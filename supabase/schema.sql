@@ -456,7 +456,7 @@ language plpgsql security definer set search_path = public as $$
 declare n int;
 begin
   if current_setting('role', true) in ('authenticated', 'anon') and not public.eh_admin() then raise exception 'Sem permissão.'; end if; -- em security definer o current_user é o dono da função; o papel de quem chamou fica em 'role'
-  if p_ramo not in ('comercio', 'academia', 'protocolos', 'redes', 'nfse', 'obrigacoes') then raise exception 'Ramo inválido: use comercio, redes, academia, protocolos, nfse ou obrigacoes.'; end if;
+  if p_ramo not in ('comercio', 'academia', 'protocolos', 'redes', 'nfse', 'obrigacoes', 'escala') then raise exception 'Ramo inválido: use comercio, redes, academia, protocolos, nfse, obrigacoes ou escala.'; end if;
   update public.docs set data = (data - 'modulo' - 'servico') || case when p_ramo = 'comercio' then '{"modulo":"comercio"}'::jsonb
       when p_ramo = 'redes' then '{"modulo":"industria","servico":"redes"}'::jsonb else jsonb_build_object('modulo', 'servico', 'servico', p_ramo) end
    where col = 'empresas' and public.doc_empresa(data) = regexp_replace(p_doc, '\D', '', 'g');
