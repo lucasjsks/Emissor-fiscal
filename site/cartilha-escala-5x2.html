@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cartilha: escala 5x2 — o fim da 6x1 no DP | NotaOne</title>
+<meta name="description" content="Cartilha para contadores e DP: a escala 5x2 começou em 16/12/2026 (EC 141/2026, mantida pelo STF). Jornada de 42 h e 8h24 por dia, divisor 210, duas folgas, horas extras, acordos coletivos, domésticos, quem fica de fora, eSocial até 15/01/2027 e checklist.">
+<meta property="og:title" content="Cartilha: escala 5x2 começou em 16/12">
+<meta property="og:description" content="42 horas, duas folgas, divisor 210, horas extras, acordos coletivos, eSocial e checklist do DP.">
+<meta property="og:image" content="https://notaoneapp.com.br/img/cartilha-escala-5x2.png">
+<meta property="og:url" content="https://notaoneapp.com.br/cartilha-escala-5x2">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Cartilha: escala 5x2 (pedido do Lucas, 16/12/2026; mesmo visual da cartilha da CBS) */
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:Inter,sans-serif;color:#0A1630;background:#F5F7FB;line-height:1.6}
+a{color:#0E7A5A}
+header{background:#0A1630;color:#fff;position:relative;overflow:hidden}
+header:after{content:"";position:absolute;right:-160px;top:40px;width:520px;height:520px;border-radius:50%;border:2px solid rgba(255,255,255,.07);pointer-events:none}
+.nav{max-width:1100px;margin:0 auto;padding:20px 24px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;position:relative;z-index:1}
+.marca{display:flex;align-items:center;gap:12px;text-decoration:none;color:#fff;flex:1 1 auto}
+.marca img{width:42px;height:42px;object-fit:contain}
+.marca b{font-family:'Space Grotesk',sans-serif;font-size:24px;letter-spacing:-.5px}.marca b span{color:#C6F432}
+.marca small{display:block;font-size:12px;color:#B8C2D9;font-weight:600;letter-spacing:2px}
+.links{display:flex;gap:18px;flex-wrap:wrap;font-size:15px;font-weight:500}.links a{color:#D5DCEB;text-decoration:none}
+.bt{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;font-weight:700;font-size:15px;padding:11px 18px;border-radius:999px;border:0;cursor:pointer;font-family:inherit}
+.bt.lim{background:#C6F432;color:#0A1630}.bt.bra{background:#fff;color:#0A1630}.bt.esc{background:#0A1630;color:#fff}.bt.zap{background:#25D366;color:#fff}
+.heroi{max-width:1100px;margin:0 auto;padding:26px 24px 50px;position:relative;z-index:1}
+.heroi .tag{display:inline-block;background:rgba(198,244,50,.14);color:#C6F432;font-weight:700;font-size:13px;padding:7px 13px;border-radius:999px;margin-bottom:16px;letter-spacing:.6px}
+.heroi h1{font-family:'Space Grotesk',sans-serif;font-size:46px;line-height:1.06;letter-spacing:-1.5px;margin:0 0 14px;max-width:820px}
+.heroi h1 span{color:#C6F432}
+.heroi p{color:#D5DCEB;font-size:18px;margin:0 0 22px;max-width:700px}
+.heroi .acoes{display:flex;gap:10px;flex-wrap:wrap}
+.heroi .data{margin-top:18px;font-size:13px;color:#9FB0CF}
+main{max-width:1100px;margin:0 auto;padding:30px 24px 70px}
+.resumo{background:#fff;border:1px solid #E3E8F0;border-left:0;border-radius:20px;padding:22px 26px;margin:-56px 0 26px;position:relative;z-index:2;box-shadow:0 18px 40px rgba(10,22,48,.08)}
+.resumo h2{margin:0 0 10px;font-size:20px;font-family:'Space Grotesk',sans-serif}
+.resumo ul{margin:0;padding-left:20px}.resumo li{margin:4px 0}
+section.bl{background:#fff;border:1px solid #E3E8F0;border-radius:20px;padding:24px 26px;margin-bottom:18px}
+section.bl h2{font-family:'Space Grotesk',sans-serif;font-size:24px;letter-spacing:-.4px;margin:0 0 12px;display:flex;align-items:center;gap:12px}
+section.bl h2 i{font-style:normal;flex:0 0 36px;height:36px;border-radius:11px;background:#0A1630;color:#C6F432;display:flex;align-items:center;justify-content:center;font-size:17px}
+section.bl p{margin:8px 0}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+.nums>div{background:#F4F6FA;border-radius:16px;padding:14px 16px}
+.nums b{display:block;font-family:'Space Grotesk',sans-serif;font-size:32px;line-height:1.1}
+.nums span{font-size:13px;color:#4A5875}
+.nums .des{background:#0A1630;color:#fff}.nums .des b{color:#C6F432}.nums .des span{color:#C9D3E6}
+table{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #EEF1F6;vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:#4A5875;background:#F7F9FC}
+td small{display:block;color:#4A5875;font-size:13px}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tabw{overflow-x:auto}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px}
+.duas>div{border:1px solid #E3E8F0;border-radius:16px;padding:16px 18px}
+.duas h3{margin:0 0 6px;font-size:16px}
+.sai{border-color:#F3C9C5!important;background:#FFF7F6}.entra{border-color:#BFE6D2!important;background:#F2FBF6}
+.duas ul{margin:0;padding-left:18px}.duas li{margin:4px 0}
+.ex{background:#F4F6FA;border-radius:16px;padding:16px 18px;margin-top:12px}
+.ex .lin{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed #D5DCE8}.ex .lin:last-child{border-bottom:0;font-weight:700;font-size:17px}
+.tempo{display:grid;gap:8px;margin-top:10px}
+.tempo>div{display:grid;grid-template-columns:90px 1fr;gap:14px;align-items:start;padding:10px 12px;border-radius:14px;background:#F7F9FC}
+.tempo b{font-family:'Space Grotesk',sans-serif;font-size:20px}
+.tempo .ag{background:#0A1630;color:#fff}.tempo .ag b{color:#C6F432}
+.check{list-style:none;padding:0;margin:8px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:8px 18px}
+.check li{position:relative;padding:6px 0 6px 34px}
+.check li:before{content:"";position:absolute;left:0;top:8px;width:22px;height:22px;border-radius:7px;border:2px solid #0A1630;box-sizing:border-box}
+.aviso{background:#FFF7E6;border:1px solid #F5DDA6;border-radius:14px;padding:12px 16px;font-size:14px;color:#6B4A00;margin-top:12px}
+.cta{background:#0A1630;color:#fff;border-radius:22px;padding:28px;display:flex;gap:20px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:24px 0}
+.cta h2{font-family:'Space Grotesk',sans-serif;margin:0 0 6px;font-size:26px}.cta h2 span{color:#C6F432}
+.cta p{margin:0;color:#C9D3E6;max-width:560px}
+.cta .acoes{display:flex;gap:10px;flex-wrap:wrap}
+.fontes{font-size:13px;color:#4A5875}.fontes ul{padding-left:18px;margin:6px 0}
+footer{background:#0A1630;color:#9FB0CF;font-size:13px}
+footer .w{max-width:1100px;margin:0 auto;padding:22px 24px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+footer a{color:#D5DCEB}
+#zapSite{position:fixed;right:18px;bottom:18px;z-index:50;display:flex;align-items:center;gap:8px;background:#25D366;color:#fff;text-decoration:none;font-weight:700;padding:12px 16px;border-radius:999px;box-shadow:0 10px 24px rgba(0,0,0,.2)}
+@media(max-width:760px){.heroi h1{font-size:32px}.nums{grid-template-columns:repeat(2,1fr)}.duas,.check{grid-template-columns:1fr}.links{display:none}.tempo>div{grid-template-columns:62px 1fr}#zapSite span{display:none}.resumo{margin-top:-40px}section.bl,.resumo{padding:18px}}
+@media print{header .nav,.heroi .acoes,.cta .acoes,#zapSite,footer{display:none!important}header{background:#fff;color:#0A1630}.heroi h1 span{color:#0E7A5A}.heroi p,.heroi .data{color:#4A5875}body{background:#fff}.resumo{margin-top:0;box-shadow:none}section.bl,.resumo,.cta{break-inside:avoid}.cta{background:#F4F6FA;color:#0A1630}.cta p{color:#4A5875}}
+.bt-tab td:nth-child(2){white-space:nowrap;font-weight:700}
+.sim{color:#13804a}.nao{color:#C0392B}
+.formula{background:#0A1630;color:#fff;border-radius:16px;padding:16px 20px;font-family:'Space Grotesk',sans-serif;font-size:19px;line-height:1.5;margin:12px 0}
+.formula b{color:#C6F432}
+@media(max-width:760px){.bt-tab table,.bt-tab tbody,.bt-tab tr,.bt-tab td{display:block}.bt-tab th{display:none}.bt-tab tr{padding:10px 0;border-bottom:1px solid #EEF1F6}.bt-tab td{border:0;padding:2px 0}.formula{font-size:16px}}
+.duas2 td:first-child{font-weight:700}
+.duas2 td:nth-child(2){white-space:normal;font-weight:400}
+.duas2 td i{display:none;font-style:normal;font-size:11px;font-weight:700;letter-spacing:.06em;color:#5B6B85}
+@media(max-width:760px){.duas2 td i{display:block;margin-top:6px}.duas2 td:first-child{font-size:15px}}
+</style>
+</head>
+<body>
+<header>
+<div class="nav">
+<a class="marca" href="/"><img src="/img/logo.png" alt=""><span><b>Nota<span>One</span></b><small>CARTILHA</small></span></a>
+<div class="links"><a href="/informativos">← Todos os informativos</a><a href="/contadores">Ferramentas</a><a href="/blog">Blog</a></div>
+<a class="bt lim" href="/contadores#rescisao">Calculadora de rescisão</a>
+</div>
+<div class="heroi">
+<span class="tag">CARTILHA PARA CONTADORES · DEPARTAMENTO PESSOAL</span>
+<h1>Escala 5x2: <span>o fim da 6x1 começou hoje.</span></h1>
+<p>A Emenda Constitucional 141/2026 trocou a escala de seis dias de trabalho por uma folga pela de cinco dias e duas folgas, sem corte de salário. O STF manteve a data de 16/12/2026. Veja o que muda na jornada, na folha e no eSocial, e o que o DP precisa fazer agora.</p>
+<div class="acoes"><a class="bt zap" id="btZap" href="#" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M17.5 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1-.2.3-.8.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.5-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.5.1-.6l.4-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.1c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.4s1 2.8 1.2 3c.1.2 2 3.1 4.9 4.3 2.4 1 2.9.8 3.4.7.5-.1 1.7-.7 1.9-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3zM12 2a10 10 0 0 0-8.6 15l-1.4 5 5.2-1.4A10 10 0 1 0 12 2z"/></svg>Compartilhar no WhatsApp</a><button class="bt bra" type="button" onclick="print()">Imprimir / salvar PDF</button><button class="bt bra" type="button" id="btCopiar">Copiar link</button></div>
+<div class="data">Atualizada em 16 de dezembro de 2026 · Equipe NotaOne</div>
+</div>
+</header>
+
+<main>
+<div class="resumo">
+<h2>Em 30 segundos</h2>
+<ul>
+<li><b>Desde hoje (16/12/2026):</b> dois dias de descanso remunerado por semana e limite de <b>42 horas semanais</b> (antes eram 44).</li>
+<li><b>Em 16/12/2027:</b> o limite cai para <b>40 horas</b>, com no máximo 8 horas por dia.</li>
+<li><b>Salário não pode ser reduzido</b>, nem o piso da categoria. O divisor do salário-hora passa de 220 para <b>210</b>.</li>
+<li>A <b>6x1 só continua por convenção ou acordo coletivo</b>, em caráter excepcional e com média de duas folgas por semana no mês.</li>
+<li>Os empregadores têm até <b>15/01/2027</b> para atualizar a jornada dos empregados no <b>eSocial</b>.</li>
+</ul>
+</div>
+
+<section class="bl" id="oque"><h2><i>1</i>O que aconteceu</h2>
+<p>A <b>Emenda Constitucional 141/2026</b> (origem: PEC 221/2019) foi promulgada em <b>16/10/2026</b> e mudou o art. 7º da Constituição. Ela deu dois meses de adaptação e uma transição de um ano até as 40 horas. A regra foi detalhada pelo <b>Decreto 13.173/2026</b> e pela <b>Portaria MTE 2.041/2026</b> (DOU de 23/11/2026).</p>
+<p>Confederações de empresas (CNI, CNC e CACB) pediram o adiamento no STF em quatro ações (ADI 8.041, 8.042, 8.051 e 8.052). O relator, ministro <b>Flávio Dino</b>, manteve o início em <b>16/12/2026</b> e flexibilizou algumas regras da transição. A maioria do plenário acompanhou o voto no julgamento virtual encerrado em 15/12.</p>
+<div class="nums"><div class="des"><b>5x2</b><span>dois dias de descanso remunerado por semana</span></div><div><b>42 h</b><span>por semana, de 16/12/2026 a 15/12/2027</span></div><div><b>40 h</b><span>por semana, a partir de 16/12/2027</span></div><div><b>14,9 mi</b><span>trabalhadores na 6x1, segundo o MTE</span></div></div>
+</section>
+
+<section class="bl" id="tempo"><h2><i>2</i>Linha do tempo</h2>
+<div class="tempo">
+<div><b>16/10/26</b><span>Promulgação da EC 141/2026. Começam os dois meses de adaptação.</span></div>
+<div class="ag"><b>16/12/26</b><span><b>Hoje:</b> começa a 5x2 com 42 horas por semana. Cláusulas de convenção ou acordo incompatíveis com a nova regra perdem efeito.</span></div>
+<div><b>15/01/27</b><span>Prazo para atualizar a jornada dos empregados no eSocial.</span></div>
+<div><b>Mar/27</b><span>Terminam os 90 dias de fiscalização orientativa do MTE (dupla visita antes de multar) e o prazo para renegociar contrapartidas das convenções.</span></div>
+<div><b>16/10/27</b><span>Fim do prazo de 12 meses para as terceirizadas que prestam serviço ao poder público (por aditivo ao contrato).</span></div>
+<div><b>16/12/27</b><span>Limite de <b>40 horas semanais</b> e 8 horas por dia. Divisor 200.</span></div>
+</div>
+</section>
+
+<section class="bl" id="jornada"><h2><i>3</i>Como fica a jornada na transição</h2>
+<p>As 42 horas divididas em cinco dias dão <b>8h24 por dia</b>. Pelo voto do STF:</p>
+<ul>
+<li><b>Sem acordo coletivo:</b> o empregador pode distribuir as 2 horas a mais pelos cinco dias (até 8h24 por dia), <b>sem adicional</b> sobre esses 24 minutos, até 15/12/2027.</li>
+<li><b>Com acordo ou convenção:</b> vale o que foi negociado. A jornada pode ser desigual entre os dias, até <b>10 horas diárias</b> (art. 59, §2º, da CLT).</li>
+<li><b>A partir de 16/12/2027:</b> no máximo 8 horas por dia e 40 por semana, em cinco dias.</li>
+<li>Quem já trabalha <b>40 horas ou menos</b> não tem redução de jornada, mas passa a ter direito às duas folgas.</li>
+</ul>
+</section>
+
+<section class="bl" id="folha"><h2><i>4</i>Salário, horas extras e folha</h2>
+<div class="tabw"><table>
+<tr><th>Jornada semanal</th><th>Período</th><th style="text-align:right">Divisor</th></tr>
+<tr><td>44 horas</td><td>até 15/12/2026</td><td class="n">220</td></tr>
+<tr><td>42 horas</td><td>16/12/2026 a 15/12/2027</td><td class="n">210</td></tr>
+<tr><td>40 horas</td><td>a partir de 16/12/2027</td><td class="n">200</td></tr>
+</table></div>
+<p>Se a convenção ou o contrato já usa um divisor menor, ele continua valendo quando for mais favorável ao empregado.</p>
+<div class="ex"><b>Exemplo:</b> salário mensal de R$ 2.200,00.
+<div class="lin"><span>Hora normal antes (÷ 220)</span><span>R$ 10,00</span></div>
+<div class="lin"><span>Hora normal na 5x2 com 42 h (÷ 210)</span><span>R$ 10,48</span></div>
+<div class="lin"><span>Hora extra de 50% antes</span><span>R$ 15,00</span></div>
+<div class="lin"><span>Hora extra de 50% com 42 h</span><span>R$ 15,71</span></div>
+</div>
+<ul>
+<li><b>Mensalista:</b> o salário e o piso não podem cair por causa da nova jornada. O segundo dia de folga, sozinho, não aumenta nem reduz o salário.</li>
+<li><b>Horas extras:</b> são as que passam do limite diário combinado ou das 42 horas semanais, com adicional mínimo de 50% (ou o da convenção).</li>
+<li><b>Horista:</b> a emenda não traz regra própria de cálculo. Se o valor recebido cair só por causa da mudança, há risco de questionamento. Confira a convenção da categoria.</li>
+<li>Reveja os reflexos no <b>DSR, adicional noturno, banco de horas</b> e médias de férias e 13º.</li>
+</ul>
+</section>
+
+<section class="bl" id="folgas"><h2><i>5</i>As duas folgas e a compensação</h2>
+<ul>
+<li><b>Regra geral:</b> os dois descansos são tirados na mesma semana, de preferência um deles no <b>domingo</b>.</li>
+<li><b>Trabalho aos domingos:</b> a empresa precisa organizar uma <b>escala de revezamento mensal</b>, sujeita à fiscalização.</li>
+<li><b>6x1 ou outra escala:</b> só por convenção ou acordo coletivo, em caráter excepcional, desde que haja <b>média de duas folgas por semana</b> no mês, pelo menos uma folga a cada semana e compensação <b>no mesmo mês</b>.</li>
+<li>A folga é de <b>dia inteiro</b>: transformar o segundo descanso em horas soltas é arriscado.</li>
+<li><b>Folga trabalhada sem compensação</b> é paga em dobro (Lei 605/1949 e Súmula 146 do TST). A aplicação ao segundo dia de folga ainda pode ser discutida na Justiça.</li>
+</ul>
+<p class="aviso">Acordo antigo que prevê 6x1 <b>não</b> serve mais: as cláusulas incompatíveis perderam efeito em 16/12/2026. As demais continuam valendo, inclusive autorizações para trabalho em domingos e feriados. Há <b>90 dias</b> para renegociar as contrapartidas.</p>
+</section>
+
+<section class="bl" id="quem"><h2><i>6</i>Quem entra e quem fica de fora</h2>
+<div class="duas">
+<div class="entra"><h3>Entram na 5x2</h3><ul>
+<li>Empregados CLT urbanos e rurais.</li>
+<li>Empregados <b>domésticos</b> (atualizar o eSocial Doméstico).</li>
+<li><b>Micro e pequenas empresas</b>: valem as regras gerais até uma lei complementar criar tratamento diferenciado.</li>
+<li>Terceirizados do poder público: em até 12 meses, por aditivo ao contrato.</li>
+</ul></div>
+<div class="sai"><h3>Regras próprias ou exceções</h3><ul>
+<li>Empregado com <b>nível superior</b> e salário de pelo menos <b>2,5 vezes o teto do INSS</b> (hoje R$ 21.188,87): a redução de horas depende do empregador ou de acordo coletivo. Não vale para celetistas da administração pública.</li>
+<li><b>Servidores estatutários</b>: seguem as leis de cada ente.</li>
+<li><b>12x36</b> e regimes contínuos: a lei poderá prever regras diferentes.</li>
+</ul></div>
+</div>
+</section>
+
+<section class="bl" id="checklist"><h2><i>7</i>Checklist do DP</h2>
+<ul class="check">
+<li>Listar os empregados na <b>6x1</b> e montar a nova escala com duas folgas.</li>
+<li>Ajustar o <b>controle de ponto</b> para 42 horas e até 8h24 por dia.</li>
+<li>Trocar o <b>divisor para 210</b> na folha de dezembro (hora extra, faltas, adicional noturno).</li>
+<li>Conferir que <b>nenhum salário ou piso</b> foi reduzido.</li>
+<li>Revisar a <b>convenção coletiva</b> e os acordos: o que perdeu efeito e o que precisa ser renegociado em 90 dias.</li>
+<li>Montar a <b>escala de revezamento mensal</b> de quem trabalha aos domingos.</li>
+<li>Atualizar a jornada no <b>eSocial até 15/01/2027</b>, inclusive dos domésticos.</li>
+<li>Agendar a revisão para as <b>40 horas em 16/12/2027</b> (divisor 200).</li>
+</ul>
+</section>
+
+<div class="cta"><div><h2>Prazos do DP <span>sem esquecer nenhum</span></h2><p>Com o controle de obrigações do NotaOne o escritório acompanha o eSocial, a DCTFWeb, o FGTS Digital e as tarefas de cada cliente, com responsável, prazo e baixa pelo recibo.</p></div>
+<div class="acoes"><a class="bt lim" href="/site/cadastro?plano=obrigacoes">Conhecer o controle de obrigações</a><a class="bt bra" href="/informativos">Mais informativos</a></div></div>
+
+<div class="fontes"><b>Fontes</b> (consultadas em 16/12/2026)
+<ul>
+<li><a href="https://agenciabrasil.ebc.com.br/politica/noticia/2026-10/saiba-quando-comeca-valer-o-fim-da-escala-6-por-1" target="_blank" rel="noopener">Agência Brasil — Saiba quando começa a valer o fim da escala 6x1</a></li>
+<li><a href="https://www.jota.info/stf/do-supremo/dino-vota-para-que-implementacao-da-5x2-comece-em-16-de-dezembro" target="_blank" rel="noopener">JOTA — Dino vota para que a implementação da 5x2 comece em 16 de dezembro</a></li>
+<li><a href="https://jusdocs.com/blog/escala-5x2-voto-dino-stf-quem-falta-votar" target="_blank" rel="noopener">Jusdocs — O voto de Dino ponto a ponto</a></li>
+<li><a href="https://www.lex.com.br/portaria-mte-no-2-041-de-19-de-novembro-de-2026/" target="_blank" rel="noopener">Portaria MTE nº 2.041/2026 (texto)</a></li>
+<li><a href="https://www.legisweb.com.br/noticia/?id=34932" target="_blank" rel="noopener">LegisWeb — Portaria com regras complementares da escala 5x2</a></li>
+<li><a href="https://www.coad.com.br/home/noticias-detalhe/141087/orientacao-esocial-normas-para-apresentacao" target="_blank" rel="noopener">COAD — Como registrar a nova jornada no eSocial</a></li>
+<li><a href="https://www.goncalveserodrigues.com.br/blog/escala-5x2-em-2026-entenda-o-que-muda-a-partir-de-1612" target="_blank" rel="noopener">Gonçalves e Rodrigues — Escala 5x2: o que muda a partir de 16/12</a></li>
+</ul>
+<p>Material informativo do NotaOne, em linguagem simples. Não substitui a leitura da Emenda, do Decreto, da Portaria, da convenção coletiva de cada categoria nem a análise de cada caso.</p></div>
+</main>
+
+<footer><div class="w"><span>© 2026 NotaOne · Emissão Inteligente</span><span><a href="/">Site</a> · <a href="/informativos">Informativos</a> · <a href="/contadores">Para contadores</a> · <a href="/blog">Blog</a> · <a href="/termos">Termos de uso</a></span></div></footer>
+
+<a id="zapSite" href="https://wa.me/5586981931921?text=Ol%C3%A1!%20Vim%20pela%20cartilha%20da%20escala%205x2%20do%20NotaOne%20e%20quero%20saber%20mais." target="_blank" rel="noopener" aria-label="Fale conosco no WhatsApp"><svg width="22" height="22" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M17.5 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1-.2.3-.8.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.5-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.5.1-.6l.4-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.1c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.4s1 2.8 1.2 3c.1.2 2 3.1 4.9 4.3 2.4 1 2.9.8 3.4.7.5-.1 1.7-.7 1.9-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3zM12 2a10 10 0 0 0-8.6 15l-1.4 5 5.2-1.4A10 10 0 1 0 12 2z"/></svg><span>Fale conosco</span></a>
+
+<script>
+const LINK = 'https://notaoneapp.com.br/cartilha-escala-5x2';
+const MSG = '📌 Cartilha: escala 5x2 começou hoje (16/12). 42 horas, duas folgas, divisor 210, horas extras, acordos coletivos, eSocial até 15/01 e checklist do DP:\n' + LINK;
+document.getElementById('btZap').href = 'https://wa.me/?text=' + encodeURIComponent(MSG);
+document.getElementById('btCopiar').addEventListener('click', async ev => {
+  try { await navigator.clipboard.writeText(LINK); ev.target.textContent = 'Link copiado ✓'; } catch(_){ prompt('Copie o link:', LINK); }
+  setTimeout(() => { ev.target.textContent = 'Copiar link'; }, 2500);
+});
+</script>
+<script src="/site/visita.js" data-pagina="cartilha-escala-5x2" defer></script>
+</body>
+</html>
