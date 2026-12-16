@@ -536,6 +536,8 @@ details.dsh-det summary{cursor:pointer;font-weight:600;color:#0A1630;padding:6px
 <script src="modulos/servico/protocolos.js"></script>
 <script src="modulos/servico/nfse.js"></script>
 <script src="modulos/servico/obrigacoes.js"></script>
+<script src="site/escala.js"></script>
+<script src="modulos/servico/escala.js"></script>
 <script src="modulos/industria/redes.js"></script>
 <script>
 /* ================== utilidades ================== */
@@ -3342,7 +3344,7 @@ async function salvarValorNotaone(id, t, voltar){
    O administrador abre o sistema de qualquer ramo com uma empresa de exemplo e usa tudo como um cliente.
    Os dados ficam só na memória desta aba (db = null, local = exemplo): nada vai para o banco, a SEFAZ,
    o Storage ou o Asaas (api() recusa; a emissão é simulada como autorizada). Ao sair, volta tudo como estava. */
-const DEMO_RAMOS = [['comercio','Comércio (emite nota)'],['comercio_pf','Sistema gerencial (sem nota)'],['redes','Indústria'],['academia','Academia'],['protocolos','Protocolos de serviços'],['nfse','Emissor de NFS-e'],['obrigacoes','Obrigações e certificados']];
+const DEMO_RAMOS = [['comercio','Comércio (emite nota)'],['comercio_pf','Sistema gerencial (sem nota)'],['redes','Indústria'],['academia','Academia'],['protocolos','Protocolos de serviços'],['nfse','Emissor de NFS-e'],['obrigacoes','Obrigações e certificados'],['escala','Escala de trabalho (em teste)']];
 function demoDados(r){
   const hoje = isoNow().slice(0, 10), dh = (d, h = '10:00') => diaMais(hoje, d) + 'T' + h + ':00-03:00', L = {}, E = 'DEMO';
   const add = (col, o) => { const c = col === 'empresas' ? 'empresas' : `empresas/${E}/${col}`; (L[c] = L[c] || {})[o.id] = o; };
@@ -3350,6 +3352,7 @@ function demoDados(r){
   if (r === 'academia') add('empresas', { ...base, cnpj:'12345678000195', razao:'ACADEMIA EXEMPLO LTDA', fantasia:'Academia Exemplo', modulo:'servico', servico:'academia', plano:{ id:'academia', nome:'Academia', valor:89.99, caixas:1 } });
   else if (r === 'nfse') add('empresas', { ...base, cnpj:'12345678000195', razao:'CONTABILIDADE EXEMPLO LTDA', fantasia:'Contabilidade Exemplo', modulo:'servico', servico:'nfse', nfse_ambiente:'homologacao', plano:{ id:'nfse', nome:'Emissor de NFS-e', valor:159.90, caixas:1 } });
   else if (r === 'obrigacoes') add('empresas', { ...base, cnpj:'12345678000195', razao:'CONTABILIDADE EXEMPLO LTDA', fantasia:'Contabilidade Exemplo', modulo:'servico', servico:'obrigacoes', funcionarios:[{ user_id:'demo-f1', nome:'Joana Lima' }, { user_id:'demo-f2', nome:'Pedro Alves' }], plano:{ id:'obrigacoes', nome:'Obrigações e certificados', valor:89.99, caixas:1 } });
+  else if (r === 'escala') add('empresas', { ...base, cnpj:'12345678000195', razao:'CONTABILIDADE EXEMPLO LTDA', fantasia:'Contabilidade Exemplo', modulo:'servico', servico:'escala', funcionarios:[{ user_id:'demo-f1', nome:'Joana Lima' }], plano:{ id:'escala', nome:'Escala de trabalho', valor:49.99, caixas:1 } });
   else if (r === 'protocolos') add('empresas', { ...base, cnpj:'12345678000195', razao:'ESCRITÓRIO EXEMPLO LTDA', fantasia:'Escritório Exemplo', modulo:'servico', servico:'protocolos', plano:{ id:'protocolos', nome:'Protocolos', valor:89.99, caixas:1 } });
   else if (r === 'redes') add('empresas', { ...base, cnpj:'12345678000195', ie:'194567890', razao:'INDÚSTRIA EXEMPLO LTDA', fantasia:'Indústria Exemplo', regime:'1', modulo:'industria', servico:'redes', serie_nfce:'1', prox_nfce:1, serie_nfe:'1', prox_nfe:1, plano:{ id:'industria', nome:'Indústria', valor:119.99, caixas:1 } });
   else if (r === 'comercio_pf') add('empresas', { ...base, doc_tipo:'cpf', cpf:'52998224725', cnpj:'', razao:'JOSÉ EXEMPLO', fantasia:'Loja Exemplo', modulo:'comercio', prox_venda:6, plano:{ id:'cpf', nome:'Pessoa Física', valor:49.99, caixas:1 } });
@@ -3391,6 +3394,7 @@ function demoDados(r){
   L.config = { empresaAtual:E };
   if (r === 'nfse' && MODULOS.nfse && MODULOS.nfse.demoDados) MODULOS.nfse.demoDados(add, dh); // exemplo do Emissor de NFS-e vem do arquivo do módulo
   if (r === 'redes' && MODULOS.redes && MODULOS.redes.demoDados) MODULOS.redes.demoDados(add, dh);
+  if (r === 'escala' && MODULOS.escala && MODULOS.escala.demoDados) MODULOS.escala.demoDados(add, dh); // exemplo da escala de trabalho vem do arquivo do módulo (só no modo de teste do Painel por enquanto)
   if (r === 'obrigacoes' && MODULOS.obrigacoes && MODULOS.obrigacoes.demoDados) MODULOS.obrigacoes.demoDados(add, dh); // exemplo do controle de obrigações vem do arquivo do módulo (só no modo de teste do Painel por enquanto) // exemplo da indústria vem do arquivo do módulo
   return L;
 }
