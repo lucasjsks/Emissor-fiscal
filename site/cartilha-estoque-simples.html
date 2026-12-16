@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cartilha: crédito do estoque de 31/12/2026 no Simples Nacional | NotaOne</title>
+<meta name="description" content="Cartilha para contadores: o crédito presumido de CBS de 9,25% sobre o estoque de 31/12/2026 (art. 381 da LC 214/2025) e as empresas do Simples Nacional — tudo no DAS, IBS/CBS por fora e quem sai do Simples, o PLP 219/2025, quanto está em jogo, inventário e checklist.">
+<meta property="og:title" content="Cartilha: crédito do estoque no Simples Nacional">
+<meta property="og:description" content="Crédito de 9,25% sobre o estoque de 31/12/2026: quem tem direito, a lacuna do Simples, o PLP 219/2025 e o que fazer no inventário.">
+<meta property="og:image" content="https://notaoneapp.com.br/img/cartilha-estoque-simples.png">
+<meta property="og:url" content="https://notaoneapp.com.br/cartilha-estoque-simples">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Cartilha: crédito do estoque no Simples (pedido do Lucas, 16/12/2026; mesmo visual da cartilha da CBS) */
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:Inter,sans-serif;color:#0A1630;background:#F5F7FB;line-height:1.6}
+a{color:#0E7A5A}
+header{background:#0A1630;color:#fff;position:relative;overflow:hidden}
+header:after{content:"";position:absolute;right:-160px;top:40px;width:520px;height:520px;border-radius:50%;border:2px solid rgba(255,255,255,.07);pointer-events:none}
+.nav{max-width:1100px;margin:0 auto;padding:20px 24px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;position:relative;z-index:1}
+.marca{display:flex;align-items:center;gap:12px;text-decoration:none;color:#fff;flex:1 1 auto}
+.marca img{width:42px;height:42px;object-fit:contain}
+.marca b{font-family:'Space Grotesk',sans-serif;font-size:24px;letter-spacing:-.5px}.marca b span{color:#C6F432}
+.marca small{display:block;font-size:12px;color:#B8C2D9;font-weight:600;letter-spacing:2px}
+.links{display:flex;gap:18px;flex-wrap:wrap;font-size:15px;font-weight:500}.links a{color:#D5DCEB;text-decoration:none}
+.bt{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;font-weight:700;font-size:15px;padding:11px 18px;border-radius:999px;border:0;cursor:pointer;font-family:inherit}
+.bt.lim{background:#C6F432;color:#0A1630}.bt.bra{background:#fff;color:#0A1630}.bt.esc{background:#0A1630;color:#fff}.bt.zap{background:#25D366;color:#fff}
+.heroi{max-width:1100px;margin:0 auto;padding:26px 24px 50px;position:relative;z-index:1}
+.heroi .tag{display:inline-block;background:rgba(198,244,50,.14);color:#C6F432;font-weight:700;font-size:13px;padding:7px 13px;border-radius:999px;margin-bottom:16px;letter-spacing:.6px}
+.heroi h1{font-family:'Space Grotesk',sans-serif;font-size:46px;line-height:1.06;letter-spacing:-1.5px;margin:0 0 14px;max-width:820px}
+.heroi h1 span{color:#C6F432}
+.heroi p{color:#D5DCEB;font-size:18px;margin:0 0 22px;max-width:700px}
+.heroi .acoes{display:flex;gap:10px;flex-wrap:wrap}
+.heroi .data{margin-top:18px;font-size:13px;color:#9FB0CF}
+main{max-width:1100px;margin:0 auto;padding:30px 24px 70px}
+.resumo{background:#fff;border:1px solid #E3E8F0;border-left:0;border-radius:20px;padding:22px 26px;margin:-56px 0 26px;position:relative;z-index:2;box-shadow:0 18px 40px rgba(10,22,48,.08)}
+.resumo h2{margin:0 0 10px;font-size:20px;font-family:'Space Grotesk',sans-serif}
+.resumo ul{margin:0;padding-left:20px}.resumo li{margin:4px 0}
+section.bl{background:#fff;border:1px solid #E3E8F0;border-radius:20px;padding:24px 26px;margin-bottom:18px}
+section.bl h2{font-family:'Space Grotesk',sans-serif;font-size:24px;letter-spacing:-.4px;margin:0 0 12px;display:flex;align-items:center;gap:12px}
+section.bl h2 i{font-style:normal;flex:0 0 36px;height:36px;border-radius:11px;background:#0A1630;color:#C6F432;display:flex;align-items:center;justify-content:center;font-size:17px}
+section.bl p{margin:8px 0}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+.nums>div{background:#F4F6FA;border-radius:16px;padding:14px 16px}
+.nums b{display:block;font-family:'Space Grotesk',sans-serif;font-size:32px;line-height:1.1}
+.nums span{font-size:13px;color:#4A5875}
+.nums .des{background:#0A1630;color:#fff}.nums .des b{color:#C6F432}.nums .des span{color:#C9D3E6}
+table{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #EEF1F6;vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:#4A5875;background:#F7F9FC}
+td small{display:block;color:#4A5875;font-size:13px}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tabw{overflow-x:auto}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px}
+.duas>div{border:1px solid #E3E8F0;border-radius:16px;padding:16px 18px}
+.duas h3{margin:0 0 6px;font-size:16px}
+.sai{border-color:#F3C9C5!important;background:#FFF7F6}.entra{border-color:#BFE6D2!important;background:#F2FBF6}
+.duas ul{margin:0;padding-left:18px}.duas li{margin:4px 0}
+.ex{background:#F4F6FA;border-radius:16px;padding:16px 18px;margin-top:12px}
+.ex .lin{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed #D5DCE8}.ex .lin:last-child{border-bottom:0;font-weight:700;font-size:17px}
+.tempo{display:grid;gap:8px;margin-top:10px}
+.tempo>div{display:grid;grid-template-columns:90px 1fr;gap:14px;align-items:start;padding:10px 12px;border-radius:14px;background:#F7F9FC}
+.tempo b{font-family:'Space Grotesk',sans-serif;font-size:20px}
+.tempo .ag{background:#0A1630;color:#fff}.tempo .ag b{color:#C6F432}
+.check{list-style:none;padding:0;margin:8px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:8px 18px}
+.check li{position:relative;padding:6px 0 6px 34px}
+.check li:before{content:"";position:absolute;left:0;top:8px;width:22px;height:22px;border-radius:7px;border:2px solid #0A1630;box-sizing:border-box}
+.aviso{background:#FFF7E6;border:1px solid #F5DDA6;border-radius:14px;padding:12px 16px;font-size:14px;color:#6B4A00;margin-top:12px}
+.cta{background:#0A1630;color:#fff;border-radius:22px;padding:28px;display:flex;gap:20px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:24px 0}
+.cta h2{font-family:'Space Grotesk',sans-serif;margin:0 0 6px;font-size:26px}.cta h2 span{color:#C6F432}
+.cta p{margin:0;color:#C9D3E6;max-width:560px}
+.cta .acoes{display:flex;gap:10px;flex-wrap:wrap}
+.fontes{font-size:13px;color:#4A5875}.fontes ul{padding-left:18px;margin:6px 0}
+footer{background:#0A1630;color:#9FB0CF;font-size:13px}
+footer .w{max-width:1100px;margin:0 auto;padding:22px 24px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+footer a{color:#D5DCEB}
+#zapSite{position:fixed;right:18px;bottom:18px;z-index:50;display:flex;align-items:center;gap:8px;background:#25D366;color:#fff;text-decoration:none;font-weight:700;padding:12px 16px;border-radius:999px;box-shadow:0 10px 24px rgba(0,0,0,.2)}
+@media(max-width:760px){.heroi h1{font-size:32px}.nums{grid-template-columns:repeat(2,1fr)}.duas,.check{grid-template-columns:1fr}.links{display:none}.tempo>div{grid-template-columns:62px 1fr}#zapSite span{display:none}.resumo{margin-top:-40px}section.bl,.resumo{padding:18px}}
+@media print{header .nav,.heroi .acoes,.cta .acoes,#zapSite,footer{display:none!important}header{background:#fff;color:#0A1630}.heroi h1 span{color:#0E7A5A}.heroi p,.heroi .data{color:#4A5875}body{background:#fff}.resumo{margin-top:0;box-shadow:none}section.bl,.resumo,.cta{break-inside:avoid}.cta{background:#F4F6FA;color:#0A1630}.cta p{color:#4A5875}}
+.bt-tab td:nth-child(2){white-space:nowrap;font-weight:700}
+.sim{color:#13804a}.nao{color:#C0392B}
+.formula{background:#0A1630;color:#fff;border-radius:16px;padding:16px 20px;font-family:'Space Grotesk',sans-serif;font-size:19px;line-height:1.5;margin:12px 0}
+.formula b{color:#C6F432}
+@media(max-width:760px){.bt-tab table,.bt-tab tbody,.bt-tab tr,.bt-tab td{display:block}.bt-tab th{display:none}.bt-tab tr{padding:10px 0;border-bottom:1px solid #EEF1F6}.bt-tab td{border:0;padding:2px 0}.formula{font-size:16px}}
+.duas2 td:first-child{font-weight:700}
+.duas2 td:nth-child(2){white-space:normal;font-weight:400}
+.duas2 td i{display:none;font-style:normal;font-size:11px;font-weight:700;letter-spacing:.06em;color:#5B6B85}
+@media(max-width:760px){.duas2 td i{display:block;margin-top:6px}.duas2 td:first-child{font-size:15px}}
+</style>
+</head>
+<body>
+<header>
+<div class="nav">
+<a class="marca" href="/"><img src="/img/logo.png" alt=""><span><b>Nota<span>One</span></b><small>CARTILHA</small></span></a>
+<div class="links"><a href="/informativos">← Todos os informativos</a><a href="/contadores">Ferramentas</a><a href="/blog">Blog</a></div>
+<a class="bt lim" href="/contadores#reforma">Simulador: Simples ficar ou sair</a>
+</div>
+<div class="heroi">
+<span class="tag">CARTILHA PARA CONTADORES · SIMPLES NACIONAL</span>
+<h1>Crédito do estoque de 31/12/2026: <span>e as empresas do Simples?</span></h1>
+<p>A reforma criou um crédito de CBS de 9,25% sobre o estoque da virada do ano, mas a lei foi escrita para quem já está no regime regular. Veja quem tem direito, onde está a lacuna do Simples, quanto está em jogo e o que fazer no inventário antes de 31/12.</p>
+<div class="acoes"><a class="bt zap" id="btZap" href="#" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M17.5 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1-.2.3-.8.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.5-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.5.1-.6l.4-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.1c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.4s1 2.8 1.2 3c.1.2 2 3.1 4.9 4.3 2.4 1 2.9.8 3.4.7.5-.1 1.7-.7 1.9-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3zM12 2a10 10 0 0 0-8.6 15l-1.4 5 5.2-1.4A10 10 0 1 0 12 2z"/></svg>Compartilhar no WhatsApp</a><button class="bt bra" type="button" onclick="print()">Imprimir / salvar PDF</button><button class="bt bra" type="button" id="btCopiar">Copiar link</button></div>
+<div class="data">Atualizada em 16 de dezembro de 2026 · Equipe NotaOne</div>
+</div>
+</header>
+
+<main>
+<div class="resumo">
+<h2>Em 30 segundos</h2>
+<ul>
+<li>O <b>art. 381 da LC 214/2025</b> dá um crédito presumido de CBS de <b>9,25%</b> sobre os bens em estoque em <b>1º/01/2027</b>, a quem está no <b>regime regular da CBS</b> e se encaixa nas hipóteses da lei.</li>
+<li>Quem fica no Simples com <b>tudo no DAS</b> <b>não tem</b> esse crédito.</li>
+<li>Quem optou por <b>IBS/CBS por fora</b> (Simples "híbrido") ou sai do Simples em 2027 <b>não tem previsão expressa</b>: há duas leituras e nenhuma manifestação oficial.</li>
+<li>O <b>PLP 219/2025</b>, que incluiria o Simples, ainda <b>não andou</b> no Senado.</li>
+<li>Em qualquer caso: faça um <b>inventário completo em 31/12/2026</b>, com custo de aquisição, NCM e nota de cada item. Sem ele, não há crédito para discutir.</li>
+</ul>
+</div>
+
+<section class="bl" id="regra"><h2><i>1</i>Como funciona o crédito do estoque</h2>
+<p>A mercadoria comprada em 2026 traz embutido o PIS/Cofins pago pelos fornecedores. A partir de 2027 a venda passa a ter CBS. Para não cobrar duas vezes, o <b>art. 381 da LC 214/2025</b>, regulamentado pelos <b>arts. 605 a 613 do Decreto 12.955/2026</b>, cria um crédito presumido sobre o estoque de abertura.</p>
+<div class="nums"><div class="des"><b>9,25%</b><span>do custo de aquisição dos bens nacionais elegíveis</span></div><div><b>31/12</b><span>dia da contagem do estoque (uma única vez)</span></div><div><b>30/06/27</b><span>prazo final para apurar e apropriar o crédito</span></div><div><b>12x</b><span>parcelas mensais iguais, só contra a CBS</span></div></div>
+<div class="duas">
+<div class="entra"><h3>Entram no cálculo</h3><ul>
+<li>Bens <b>novos</b> para revenda, para produção ou para prestar serviço a terceiros.</li>
+<li>Mercadorias, matérias-primas, embalagens e produtos em processo ou acabados (só o custo dos materiais, sem mão de obra).</li>
+<li>Importados: o PIS/Cofins-Importação efetivamente pago.</li>
+</ul></div>
+<div class="sai"><h3>Ficam de fora</h3><ul>
+<li>Bens comprados com <b>alíquota zero, isenção, suspensão</b> ou não incidência.</li>
+<li>Uso e consumo, ativo imobilizado, imóveis e bens <b>usados</b>.</li>
+<li>Bens de terceiros (consignação, industrialização por encomenda).</li>
+</ul></div>
+</div>
+<p>O valor é o <b>custo de aquisição</b> (não o preço de venda nem o de reposição), com nota fiscal de entrada de cada item. O crédito não abate o IBS, não pode ser ressarcido e vence em <b>5 anos</b>. Se o bem do estoque for devolvido depois, o crédito é estornado.</p>
+</section>
+
+<section class="bl" id="simples"><h2><i>2</i>E a empresa do Simples Nacional?</h2>
+<p>A regra pede que a empresa esteja no <b>regime regular da CBS</b> e, em regra, que estivesse no <b>regime cumulativo do PIS/Cofins</b> em 31/12/2026 (há também hipóteses para monofásico, substituição tributária e vedação parcial de crédito). O Simples não é nenhum desses casos, e a lei não fala dele.</p>
+<div class="tabw bt-tab duas2"><table>
+<tr><th>Situação em 2027</th><th>Crédito do estoque</th></tr>
+<tr><td>Fica no Simples com <b>IBS e CBS dentro do DAS</b></td><td><i>CRÉDITO</i><b class="nao">Não tem.</b> O optante pelo Simples segue as regras do próprio regime e não aproveita créditos de IBS/CBS nas compras.</td></tr>
+<tr><td>Fica no Simples e <b>recolhe IBS/CBS por fora</b> (regime regular, o "híbrido")</td><td><i>CRÉDITO</i><b>Sem previsão expressa.</b> Passa a vender com CBS, mas a lei não diz se o estoque comprado enquanto estava no Simples dá crédito. É aqui que está a lacuna.</td></tr>
+<tr><td><b>Sai do Simples</b> em 1º/01/2027 (Lucro Presumido ou Real)</td><td><i>CRÉDITO</i><b>Mesma dúvida.</b> Em 31/12/2026 a empresa estava no Simples, e não no regime cumulativo que a regra cita.</td></tr>
+</table></div>
+<div class="duas">
+<div><h3>Leitura restritiva</h3><p style="margin:0">O art. 381 fala só de quem estava no regime cumulativo (ou nas outras hipóteses). Como o Simples não foi incluído, não há crédito. É a leitura mais segura enquanto não houver regra.</p></div>
+<div><h3>Leitura favorável</h3><p style="margin:0">Quem entra no regime regular em 1º/01/2027 teria direito, e a compra feita no Simples não afastaria esse direito. É uma <b>interpretação</b>, sem previsão expressa, e pode ser questionada.</p></div>
+</div>
+<p class="aviso">Até hoje (16/12/2026), nem a Receita Federal nem o Comitê Gestor do Simples se manifestaram. As Resoluções CGSN 190 e 191/2026, que tratam da opção pelo IBS/CBS por fora, não falam do crédito do estoque.</p>
+</section>
+
+<section class="bl" id="valor"><h2><i>3</i>Quanto está em jogo</h2>
+<div class="tabw"><table>
+<tr><th>Estoque elegível em 31/12/2026</th><th style="text-align:right">Crédito de 9,25%</th><th style="text-align:right">Por mês (12x)</th></tr>
+<tr><td>R$ 100.000,00</td><td class="n">R$ 9.250,00</td><td class="n">R$ 770,83</td></tr>
+<tr><td>R$ 200.000,00</td><td class="n">R$ 18.500,00</td><td class="n">R$ 1.541,67</td></tr>
+<tr><td>R$ 500.000,00</td><td class="n">R$ 46.250,00</td><td class="n">R$ 3.854,17</td></tr>
+<tr><td>R$ 1.000.000,00</td><td class="n">R$ 92.500,00</td><td class="n">R$ 7.708,33</td></tr>
+</table></div>
+<p>É a diferença de custo entre um concorrente do Lucro Presumido, que aproveita o crédito, e uma empresa do Simples que passa a recolher a CBS por fora sem ele. Os valores supõem que todo o estoque é elegível.</p>
+</section>
+
+<section class="bl" id="plp"><h2><i>4</i>O projeto que pode resolver</h2>
+<p>O <b>PLP 219/2025</b>, apresentado no Senado em 14/10/2025, inclui expressamente entre os beneficiários a empresa do Simples que, em 31/12/2026, tenha optado por recolher o IBS e a CBS pelo regime regular, em relação ao estoque comprado sem crédito de PIS/Cofins por estar no Simples.</p>
+<p>Até 11/12/2026 o projeto ainda <b>aguardava despacho</b> no Senado. Como o prazo para apropriar o crédito vai até 30/06/2027, ainda há tempo para uma regra nova, mas não é possível contar com ela.</p>
+</section>
+
+<section class="bl" id="fazer"><h2><i>5</i>O que fazer agora</h2>
+<ul>
+<li><b>Inventário em 31/12/2026</b> de todos os clientes com estoque relevante: quantidade, custo de aquisição unitário, NCM e descrição de cada item, com a nota fiscal de entrada. A contagem é feita uma única vez, nesse dia.</li>
+<li><b>Separar o que é elegível</b>: tirar alíquota zero, isentos, uso e consumo, imobilizado, usados e bens de terceiros.</li>
+<li><b>Revisar a opção pelo IBS/CBS por fora até 20/12/2026</b>: se a vantagem da opção dependia do crédito do estoque, refaça a conta sem ele.</li>
+<li><b>Não lançar o crédito como certo</b> no planejamento nem no preço de venda enquanto não houver regra ou orientação oficial.</li>
+<li>Quem quiser seguir a <b>leitura favorável</b> deve reforçar a documentação: notas organizadas, origem de cada item e o tratamento tributário de cada compra.</li>
+<li><b>Alternativa conservadora:</b> evitar estoque alto na virada e programar as reposições para janeiro de 2027.</li>
+<li>Guardar o inventário e as notas por pelo menos <b>5 anos</b> e acompanhar o PLP 219/2025 e as manifestações da Receita e do CGSN.</li>
+</ul>
+</section>
+
+<section class="bl" id="checklist"><h2><i>6</i>Checklist do escritório</h2>
+<ul class="check">
+<li>Listar os clientes do Simples com <b>estoque relevante</b>.</li>
+<li>Marcar quem optou por <b>IBS/CBS por fora</b> no 1º semestre de 2027.</li>
+<li>Marcar quem vai <b>sair do Simples</b> em 1º/01/2027.</li>
+<li>Agendar a <b>contagem do estoque em 31/12/2026</b> com cada cliente.</li>
+<li>Exigir <b>custo de aquisição, NCM e nota</b> de cada item.</li>
+<li>Separar os itens <b>não elegíveis</b>.</li>
+<li>Rever até <b>20/12</b> as opções que dependiam do crédito.</li>
+<li>Avisar o cliente, por escrito, que o crédito <b>não está garantido</b>.</li>
+</ul>
+</section>
+
+<div class="cta"><div><h2>Simples: <span>ficar ou sair?</span></h2><p>Refaça a conta sem o crédito do estoque no simulador grátis, que compara tudo no DAS com o IBS/CBS por fora e mostra o crédito que o cliente aproveita.</p></div>
+<div class="acoes"><a class="bt lim" href="/contadores#reforma">Abrir o simulador grátis</a><a class="bt bra" href="/cartilha-creditos-ibs-cbs">Cartilha: créditos do IBS e da CBS</a></div></div>
+
+<div class="fontes"><b>Fontes</b> (consultadas em 16/12/2026)
+<ul>
+<li><a href="https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm" target="_blank" rel="noopener">Lei Complementar nº 214/2025 (Planalto)</a></li>
+<li><a href="https://www.contabeis.com.br/artigos/81737/credito-de-cbs-em-estoques-pode-afetar-empresas-do-simples/" target="_blank" rel="noopener">Contábeis — Crédito de CBS em estoques pode afetar empresas do Simples</a></li>
+<li><a href="https://legis.senado.gov.br/sdleg-getter/documento/download/46736cbf-061d-4cc4-bac0-df390a76433d?ts=1793280718566" target="_blank" rel="noopener">Senado — PLP nº 219/2025</a></li>
+<li><a href="https://mvconsultores.com.br/credito-presumido-cbs-estoque/" target="_blank" rel="noopener">MV Consultores — Crédito presumido da CBS sobre estoque (Decreto 12.955/2026)</a></li>
+<li><a href="https://asteca.cnt.br/categorias/fiscal/" target="_blank" rel="noopener">Asteca — Estoque parado, crédito perdido: o que o Simples híbrido ainda não resolveu</a></li>
+<li><a href="https://guiadafarmacia.com.br/como-recuperar-o-credito-de-cbs-sobre-o-estoque-de-2026-para-2027-entenda-na-pratica/" target="_blank" rel="noopener">Guia da Farmácia — Como recuperar o crédito de CBS sobre o estoque</a></li>
+</ul>
+<p>Material informativo do NotaOne, em linguagem simples. Não substitui a leitura da legislação nem a análise de cada caso. O tema ainda não tem posição oficial.</p></div>
+</main>
+
+<footer><div class="w"><span>© 2026 NotaOne · Emissão Inteligente</span><span><a href="/">Site</a> · <a href="/informativos">Informativos</a> · <a href="/contadores">Para contadores</a> · <a href="/blog">Blog</a> · <a href="/termos">Termos de uso</a></span></div></footer>
+
+<a id="zapSite" href="https://wa.me/5586981931921?text=Ol%C3%A1!%20Vim%20pela%20cartilha%20do%20cr%C3%A9dito%20do%20estoque%20no%20Simples%20do%20NotaOne%20e%20quero%20saber%20mais." target="_blank" rel="noopener" aria-label="Fale conosco no WhatsApp"><svg width="22" height="22" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M17.5 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1-.2.3-.8.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.5-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.5.1-.6l.4-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.1c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.4s1 2.8 1.2 3c.1.2 2 3.1 4.9 4.3 2.4 1 2.9.8 3.4.7.5-.1 1.7-.7 1.9-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3zM12 2a10 10 0 0 0-8.6 15l-1.4 5 5.2-1.4A10 10 0 1 0 12 2z"/></svg><span>Fale conosco</span></a>
+
+<script>
+const LINK = 'https://notaoneapp.com.br/cartilha-estoque-simples';
+const MSG = '📌 Cartilha: crédito de CBS de 9,25% sobre o estoque de 31/12/2026 e as empresas do Simples Nacional. Quem tem direito, a lacuna do Simples, o PLP 219/2025 e o que fazer no inventário:\n' + LINK;
+document.getElementById('btZap').href = 'https://wa.me/?text=' + encodeURIComponent(MSG);
+document.getElementById('btCopiar').addEventListener('click', async ev => {
+  try { await navigator.clipboard.writeText(LINK); ev.target.textContent = 'Link copiado ✓'; } catch(_){ prompt('Copie o link:', LINK); }
+  setTimeout(() => { ev.target.textContent = 'Copiar link'; }, 2500);
+});
+</script>
+<script src="/site/visita.js" data-pagina="cartilha-estoque-simples" defer></script>
+</body>
+</html>

@@ -91,6 +91,10 @@
       "dest": "/site/informativos.html"
     },
     {
+      "src": "/cartilha-estoque-simples",
+      "dest": "/site/cartilha-estoque-simples.html"
+    },
+    {
       "src": "/cartilha-escala-5x2",
       "dest": "/site/cartilha-escala-5x2.html"
     },
