@@ -50,11 +50,12 @@ function folgasRevez(i, sem, ciclo){
 // monta a escala: { dias, linhas:[{ nome, cel:['T'|'F'] }] }
 function gerar(p){
   const dias = diasDoMes(p.mes), nomes = (p.nomes || []).map(n => String(n).trim()).filter(Boolean);
-  const linhas = nomes.map((nome, i) => ({ nome, cel:dias.map(d => {
+  // p.idx (opcional): posição fixa de cada pessoa no rodízio (o sistema usa a ordem do cadastro, para a escala não mudar quando alguém sai)
+  const linhas = nomes.map((nome, k) => { const i = p.idx && p.idx[k] != null ? p.idx[k] : k; return { nome, cel:dias.map(d => {
     if (p.tipo === '12x36') return ((d.abs + i) % 2 === 0) ? 'T' : 'F';
     if (p.tipo === '5x2rev') return folgasRevez(i, d.sem, p.ciclo).includes(d.dow) ? 'F' : 'T';
     return d.dow >= 5 ? 'F' : 'T';                                         // 5x2 fixa: folga sábado e domingo
-  }) }));
+  }) }; });
   return { mes:p.mes, tipo:p.tipo, dias, linhas };
 }
 
