@@ -772,16 +772,68 @@
     const novo = !c; c = c || { tipo:'A1' };
     S.obCertForm = { id:c.id || null };
     openModal(`${mhead(novo ? 'Novo certificado digital' : 'Editar certificado')}
+      <div class="ob-certler">
+        <b>📄 ${novo ? 'Envie o certificado e a senha' : 'Renovou? Envie o certificado novo'}</b>
+        <p class="small">O sistema lê sozinho a data de vencimento, o titular, o CNPJ/CPF e a certificadora. O arquivo e a senha <b>não saem do seu computador</b> e não são gravados.</p>
+        <div class="row"><div><label for="obkArq">Arquivo do certificado (.pfx ou .p12)</label><input id="obkArq" type="file" accept=".pfx,.p12,.cer,.crt,.pem,.der"></div>
+          <div><label for="obkSenha">Senha do certificado</label><input id="obkSenha" type="password" autocomplete="off" placeholder="a senha do arquivo .pfx"></div>
+          <div style="flex:0 0 auto;align-self:flex-end"><button class="btn pri" data-act="obCertLer">Ler certificado</button></div></div>
+        <p class="small" style="margin:6px 0 0">Certificado A3 (token ou cartão): exporte o certificado público (.cer) pelo programa do token e envie aqui, sem senha.</p>
+        <div id="obkLido"></div>
+      </div>
       <div class="row">${sel('obkCli', 'Cliente do escritório', c.cliente_id || '', [['', '— outro titular (digitar o nome) —'], ...clientes().map(x => [x.id, nomeCli(x)])])}${fld('obkTit', 'Titular (se não for cliente)', c.titular, 'placeholder="ex.: sócio, pessoa física"')}</div>
       <div class="row">${sel('obkTipo', 'Tipo', c.tipo || 'A1', [['A1', 'A1 (arquivo)'], ['A3', 'A3 (token/cartão)'], ['e-CPF A1', 'e-CPF A1'], ['e-CPF A3', 'e-CPF A3'], ['Nuvem', 'Em nuvem']])}${fld('obkDoc', 'CNPJ/CPF do certificado', c.doc ? fmtDoc(c.doc) : '', 'inputmode="numeric"')}</div>
-      <div class="row">${fld('obkVal', 'Válido até *', c.valido_ate || '', 'type="date"')}${fld('obkEmi', 'Certificadora (opcional)', c.certificadora, 'placeholder="ex.: Serasa, Certisign, Valid…"')}</div>
+      <div class="row">${fld('obkVal', 'Válido até * (lido do certificado)', c.valido_ate || '', 'type="date"')}${fld('obkEmi', 'Certificadora (opcional)', c.certificadora, 'placeholder="ex.: Serasa, Certisign, Valid…"')}</div>
       <div class="row">${fld('obkFone', 'WhatsApp para aviso (vazio = o do cliente)', c.telefone, 'inputmode="tel"')}${fld('obkObs', 'Observações', c.obs)}</div>
       <div id="errM"></div>
       <div class="actions">${!novo && pode('empresa') ? `<button class="btn bad" data-act="obCertExcluir" data-id="${esc(c.id)}">Excluir</button>` : ''}${!novo ? `<button class="btn" data-act="obCertRenovar" data-id="${esc(c.id)}">Renovou? +1 ano</button>` : ''}<button class="btn pri" data-act="obCertSalvar">Salvar</button></div>`);
   }
+  // lê o certificado no navegador (modulos/servico/cert-a1.js, carregado só quando precisa) — pedido do Lucas, 18/12/2026
+  let leitorCert = null;
+  const carregarLeitorCert = () => leitorCert || (leitorCert = new Promise((ok, erro) => {
+    if (window.CERT_A1) return ok(window.CERT_A1);
+    const sc = document.createElement('script'); sc.src = 'modulos/servico/cert-a1.js';
+    sc.onload = () => ok(window.CERT_A1); sc.onerror = () => { leitorCert = null; erro(new Error('Não foi possível carregar o leitor do certificado. Confira a internet e tente de novo.')); };
+    document.head.appendChild(sc);
+  }));
+  async function lerCertificado(btn){
+    const box = $('#obkLido'), arq = ($('#obkArq') || {}).files, f = arq && arq[0], senhaEl = $('#obkSenha');
+    const msg = (cls, h) => { if (box) box.innerHTML = `<div class="msg ${cls}" style="margin-top:8px">${h}</div>`; };
+    if (!f) return msg('err', 'Escolha o arquivo do certificado (.pfx ou .p12).');
+    if (f.size > 200000) return msg('err', 'Este arquivo é grande demais para ser um certificado digital.');
+    const ext = (String(f.name).toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1] || '', pfx = ext === 'pfx' || ext === 'p12';
+    if (pfx && !(senhaEl && senhaEl.value)) return msg('err', 'Digite a senha do certificado.');
+    const t0 = btn ? btn.textContent : ''; if (btn){ btn.disabled = true; btn.textContent = 'Lendo…'; }
+    let r;
+    try { const L = await carregarLeitorCert(); r = await L.ler(new Uint8Array(await f.arrayBuffer()), senhaEl ? senhaEl.value : ''); }
+    catch (e){ if (btn){ btn.disabled = false; btn.textContent = t0; } return msg('err', esc(e.message || 'Não foi possível ler o certificado.')); }
+    if (btn){ btn.disabled = false; btn.textContent = t0; }
+    if (senhaEl) senhaEl.value = ''; // a senha não fica na tela
+    const set = (id, v) => { const el = $('#' + id); if (el) el.value = v; };
+    set('obkVal', r.valido_ate);
+    if (r.doc) set('obkDoc', fmtDoc(r.doc));
+    if (r.certificadora) set('obkEmi', r.certificadora);
+    const tipoEl = $('#obkTipo');
+    if (tipoEl && pfx) tipoEl.value = r.tipo_doc === 'cpf' ? 'e-CPF A1' : 'A1';
+    else if (tipoEl && r.tipo_doc === 'cpf' && !/e-CPF/.test(tipoEl.value)) tipoEl.value = /A1/.test(tipoEl.value) ? 'e-CPF A1' : 'e-CPF A3';
+    // cliente do escritório pelo CNPJ/CPF do certificado
+    const cliEl = $('#obkCli'), cli = r.doc ? clientes().find(x => dig(x.doc || x.id) === r.doc) : null, avisos = [];
+    if (cli && cliEl){ cliEl.value = cli.id; set('obkTit', ''); }
+    else if (cliEl && cliEl.value){ const esc2 = cliDe(cliEl.value); if (esc2 && r.doc && dig(esc2.doc || esc2.id) !== r.doc) avisos.push(`O ${r.tipo_doc === 'cpf' ? 'CPF' : 'CNPJ'} do certificado é diferente do cliente escolhido (${esc(nomeCli(esc2))}). Confira se é o arquivo certo.`); }
+    else set('obkTit', r.nome);
+    // já existe esse certificado na lista? ao salvar, atualiza o mesmo (renovação)
+    if (!S.obCertForm.id && r.doc){
+      const mesmos = (S.ob_certificados || []).filter(x => dig(x.doc) === r.doc);
+      const ja = mesmos.length === 1 ? mesmos[0] : mesmos.find(x => /A1/.test(x.tipo || 'A1') === /A1/.test((tipoEl && tipoEl.value) || 'A1'));
+      if (ja){ S.obCertForm.id = ja.id; avisos.push(`Este certificado já estava na lista (vencia em ${dataBR(ja.valido_ate)}). Ao salvar, ele será atualizado com a nova validade.`); }
+    }
+    S.obCertForm.lido = { em:isoNow(), arquivo:f.name, titular:r.nome, doc:r.doc, emissor:r.emissor, valido_de:r.valido_de, valido_ate:r.valido_ate };
+    const d = dias(hojeISO(), r.valido_ate), sit = d < 0 ? `<b>já venceu há ${-d} dia${d === -1 ? '' : 's'}</b>` : d === 0 ? '<b>vence hoje</b>' : `faltam ${d} dia${d === 1 ? '' : 's'}`;
+    msg(d < 0 ? 'err' : d <= 30 ? 'warn' : 'ok', `✓ Certificado lido: <b>válido até ${dataBR(r.valido_ate)}</b> (${sit})<br>${esc(r.nome || '')}${r.doc ? ' · ' + (r.tipo_doc === 'cpf' ? 'CPF ' : 'CNPJ ') + fmtDoc(r.doc) : ''}${r.certificadora ? ' · ' + esc(r.certificadora) : ''}${avisos.length ? '<br>' + avisos.join('<br>') : ''}<br>Confira e clique em <b>Salvar</b>.`);
+  }
   async function salvarCert(){
-    const id = (S.obCertForm || {}).id, antigo = id ? (S.ob_certificados || []).find(x => x.id === id) : null;
-    const k = { ...(antigo || {}), id:id || uid(), cliente_id:val('obkCli'), titular:val('obkTit'), tipo:val('obkTipo'), doc:dig(val('obkDoc')), valido_ate:val('obkVal'), certificadora:val('obkEmi'), telefone:val('obkFone'), obs:val('obkObs'), ...(antigo ? {} : { criado_por:eu() }) };
+    const F = S.obCertForm || {}, id = F.id, antigo = id ? (S.ob_certificados || []).find(x => x.id === id) : null;
+    const k = { ...(antigo || {}), ...(F.lido ? { lido:F.lido } : {}), id:id || uid(), cliente_id:val('obkCli'), titular:val('obkTit'), tipo:val('obkTipo'), doc:dig(val('obkDoc')), valido_ate:val('obkVal'), certificadora:val('obkEmi'), telefone:val('obkFone'), obs:val('obkObs'), ...(antigo ? {} : { criado_por:eu() }) };
     if (!k.cliente_id && k.titular.length < 3) return $('#errM').innerHTML = '<div class="msg err">Escolha o cliente ou digite o nome do titular.</div>';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(k.valido_ate)) return $('#errM').innerHTML = '<div class="msg err">Informe até quando o certificado vale.</div>';
     if (!k.doc && k.cliente_id) k.doc = (cliDe(k.cliente_id) || {}).doc || '';
@@ -943,7 +995,8 @@
   function estilo(){
     if (typeof document === 'undefined' || document.getElementById('obEstilo')) return;
     const s = document.createElement('style'); s.id = 'obEstilo';
-    s.textContent = `.ob-mes{display:flex;align-items:center;gap:6px;flex:0 0 auto}.ob-mes b{min-width:150px;text-align:center;font-family:'Space Grotesk',Inter,sans-serif}
+    s.textContent = `.ob-certler{border:1.5px dashed #C6D2E6;background:#F7F9FD;border-radius:14px;padding:12px 14px;margin:0 0 12px}.ob-certler>b{display:block;font-family:'Space Grotesk',Inter,sans-serif;font-size:15px}.ob-certler .small{margin:4px 0 8px}.ob-certler input[type=file]{padding:7px;background:#fff}
+.ob-mes{display:flex;align-items:center;gap:6px;flex:0 0 auto}.ob-mes b{min-width:150px;text-align:center;font-family:'Space Grotesk',Inter,sans-serif}
       .ob-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.ob-kpis>div{background:#f4f6fa;border-radius:12px;padding:10px;min-width:0}.ob-kpis>div[data-act]{cursor:pointer}
       .ob-kpis b{display:block;font-family:'Space Grotesk',Inter,sans-serif;font-size:24px}.ob-kpis span{font-size:12px;color:#5a6478}.ob-kpis .bad b{color:#c2362f}.ob-kpis .warn b{color:#b07800}.ob-kpis .ok b{color:#13804a}
       .ob-barra{height:10px;border-radius:999px;background:#e1e6ef;overflow:hidden;margin-top:12px}.ob-barra i{display:block;height:100%;background:#13804a;border-radius:999px}
@@ -1096,6 +1149,7 @@
       case 'obCertNovo': formCert(); return true;
       case 'obCertEditar': formCert({ ...(S.ob_certificados || []).find(x => x.id === id) }); return true;
       case 'obCertSalvar': await salvarCert(); return true;
+      case 'obCertLer': await lerCertificado(t); return true;
       case 'obCertRenovar': { const k = (S.ob_certificados || []).find(x => x.id === id); if (!k) return true;
         const base = k.valido_ate && k.valido_ate > hojeISO() ? k.valido_ate : hojeISO(), [y, m, d] = base.split('-').map(Number);
         if (await safe(() => put('ob_certificados', { ...k, valido_ate:iso(y + 1, m, Math.min(d, ultimoDia(y + 1, m))), renovado_em:isoNow() }), 'Validade renovada por mais 1 ano. Confira a data no certificado novo.')) closeModal(); return true; }
