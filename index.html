@@ -870,7 +870,10 @@ const aliqInterOf = origem => ['1','2','3','8'].includes(String(origem)) ? 4 : 1
 const r4 = n => Math.round(n * 10000) / 10000;
 function calcItem(p, qtd, preco, cfop, e, x = {}){
   const bruto = r2(qtd * preco), desc = r2(x.desc || 0), frete = r2(x.frete || 0), seguro = r2(x.seguro || 0), outras = r2(x.outras || 0);
-  const simples = e && String(e.regime) !== '3', inter = !!x.inter, cst = p.cst_csosn || (simples ? '102' : '00');
+  const simples = e && String(e.regime) !== '3', inter = !!x.inter, mei = e && String(e.regime) === '4';
+  let cst = p.cst_csosn || (simples ? '102' : '00');
+  // MEI (CRT 4, NT 2024.001): na venda só CSOSN 102 (ou 103/300/400) e, com 102, só CFOP 5102/6102 (NFC-e: só 5102) — sem ICMS nem ST destacados
+  if (mei && !x.dev){ if (!['103','300','400'].includes(cst)) cst = '102'; if (cst === '102') cfop = inter ? '6102' : '5102'; }
   const baseOp = r2(bruto - desc + frete + seguro + outras), aliqInter = aliqInterOf(p.origem);
   const o = { bruto, desc, frete, seguro, outras, baseOp, cfop, cst, aliqInter, icmsBase:0, icmsAliq:0, icmsRed:0, icms:0,
     stMva:0, stBase:0, stAliq:0, st:0, fcpStAliq:0, fcpSt:0, difal:null, ipiDev:0, pDevol:0,
@@ -915,6 +918,8 @@ function calcItem(p, qtd, preco, cfop, e, x = {}){
     if (!(o.st > 0)) { o.st = 0; o.stBase = 0; o.stAliq = 0; }
     o.ipiDev = numIn(d.ipi); o.pDevol = numIn(d.pdev) || 100;
     o.cst = !vazio(d.cst) ? dig(d.cst) : (o.icms > 0 || o.st > 0) ? (simples ? '900' : '90') : o.cst;
+    // MEI na devolução: CSOSN 900 (ou 103/300) e CFOP de devolução comum (1202/2202 na entrada, 5202/6202 na saída — sem os de ST)
+    if (mei){ if (!['103','300','900'].includes(o.cst)) o.cst = '900'; o.cfop = ({ '1411':'1202', '2411':'2202', '5411':'5202', '6411':'6202' })[o.cfop] || o.cfop; }
     o.dev = true;
   }
   return o;
@@ -1505,7 +1510,7 @@ function vEmpresa(){
   return `<div class="row" style="align-items:center"><h2 style="flex:1">Empresa emitente</h2>${pode('empresa') ? '<button class="btn" data-act="editEmp" style="flex:0 0 auto">Editar</button>' : ''}</div>
   <div class="card"><div class="t" style="font-weight:700;font-size:16px">${esc(e.razao)}</div><div class="small">${esc(e.fantasia || '')}</div>
     <p>CNPJ ${fmtDoc(e.cnpj)} · IE ${esc(e.ie)}<br>${esc(e.logradouro)}, ${esc(e.numero)} — ${esc(e.bairro)}<br>${esc(e.municipio)}/${esc(e.uf)} · CEP ${esc(e.cep)}</p>
-    <p><span class="tag">${({'1':'Simples Nacional','2':'Simples — excesso de sublimite','3':'Regime Normal'})[e.regime]}</span> <span class="tag ${e.ambiente === 'producao' ? '' : 'w'}">${e.ambiente === 'producao' ? 'Produção' : 'Homologação'}</span> ${(() => { const d = diasAte((e.certificado || {}).valido_ate);
+    <p><span class="tag">${({'1':'Simples Nacional','2':'Simples — excesso de sublimite','3':'Regime Normal','4':'MEI'})[e.regime]}</span> <span class="tag ${e.ambiente === 'producao' ? '' : 'w'}">${e.ambiente === 'producao' ? 'Produção' : 'Homologação'}</span> ${(() => { const d = diasAte((e.certificado || {}).valido_ate);
       return d === null ? '<span class="tag w">sem certificado</span>' : d < 0 ? '<span class="tag b">certificado vencido</span>' : `<span class="tag ${d <= 30 ? 'w' : ''}">certificado até ${dataBR(e.certificado.valido_ate)}</span>`; })()}</p>
     ${pode('empresa') ? '<p class="small">Ambiente de emissão e certificado digital ficam em <b>Editar</b>.</p>' : ''}</div>
   <div class="card"><h3 style="margin-top:0">Numeração</h3>
@@ -1622,7 +1627,7 @@ function formEmpresa(e, tipo){
   <div class="row">${fld('eRazao','Razão social *',e.razao)}${fld('eFant','Nome fantasia',e.fantasia)}</div>
   <div class="row">${fld('eCnpj',docFixo ? 'CNPJ *' : 'CNPJ * (preenche o resto sozinho)',fmtDoc(e.cnpj),'inputmode="numeric" autocomplete="off"' + docRO)}${fisc(fld('eIe','Inscrição estadual *',e.ie,'inputmode="numeric"'))}</div>${docAviso}
   <div id="eAutoInfo" class="small" style="margin-top:4px">${e.id ? '' : 'Digite o CNPJ: razão social, endereço e município vêm da Receita Federal.'}</div>
-  <div class="row">${fisc(sel('eReg','Regime tributário',e.regime,[['1','Simples Nacional'],['2','Simples — excesso de sublimite'],['3','Regime Normal (Presumido/Real)']]))}${fld('eFone','Telefone',e.telefone,'inputmode="tel"')}</div>
+  <div class="row">${fisc(sel('eReg','Regime tributário',e.regime,[['1','Simples Nacional'],['4','MEI (Microempreendedor Individual)'],['2','Simples — excesso de sublimite'],['3','Regime Normal (Presumido/Real)']]))}${fld('eFone','Telefone',e.telefone,'inputmode="tel"')}</div>
   <div class="row">${fld('eLog','Logradouro *',e.logradouro)}${fld('eNum','Número *',e.numero)}</div>
   <div class="row">${fld('eBai','Bairro *',e.bairro)}${fld('eCep','CEP * (preenche o endereço)',e.cep,'inputmode="numeric" autocomplete="off"')}</div>
   <div class="row">${fld('eMun','Município *',e.municipio)}${fisc(fld('eCodMun','Código IBGE do município *',e.cod_municipio,'inputmode="numeric"'))}${sel('eUf','UF',e.uf,UFS.map(u => [u,u]))}</div>
@@ -1678,7 +1683,10 @@ async function salvarEmp(id){
   o.doc_tipo = 'cnpj'; // empresa com CNPJ emite nota fiscal (quem era CPF e abriu o CNPJ passa a emitir)
   const novo = !o.id, plano = (S.empForm || {}).plano; let salvo;
   if (novo && !(await garantirTermos())) return;
-  if (await safe(async () => { salvo = await put('empresas', o); }, 'Empresa salva.')){ closeModal(); if (novo) setEmp(salvo.id); else render(); posSalvarPlano(salvo.id, plano); }
+  // a Focus guarda o regime no cadastro da empresa (vai para a SEFAZ como CRT): mudou o regime, o certificado precisa ser enviado de novo
+  const trocouRegime = antigo && String(antigo.regime || '') !== String(o.regime) && antigo.certificado && antigo.certificado.enviado_em;
+  if (await safe(async () => { salvo = await put('empresas', o); }, 'Empresa salva.')){ closeModal(); if (novo) setEmp(salvo.id); else render(); posSalvarPlano(salvo.id, plano);
+    if (trocouRegime) setTimeout(() => alert('O regime tributário mudou. Para as próximas notas saírem com o regime novo, abra Empresa → Editar e envie o certificado digital de novo (o mesmo arquivo e a mesma senha).'), 300); }
 }
 async function salvarEmpCpf(id){
   const o = { id:id || undefined, doc_tipo:'cpf', razao:val('eRazao').toUpperCase(), fantasia:val('eFant'), cpf:dig(val('eCpf')), cnpj:'', telefone:val('eFone'),
@@ -4476,7 +4484,7 @@ async function preencherPorCnpj(f, cnpj){
     setCampo(m.log, [j.descricao_tipo_de_logradouro, j.logradouro].filter(Boolean).join(' ')); setCampo(m.num, j.numero);
     setCampo(m.bai, j.bairro); setCampo(m.cep, j.cep); setCampo(m.mun, j.municipio); setCampo(m.uf, j.uf); setCampo(m.ibge, j.codigo_municipio_ibge);
     setCampo(m.fone, j.ddd_telefone_1); setCampo(m.email, j.email);
-    if (m.regime && j.opcao_pelo_simples === true) setCampo(m.regime, '1');
+    if (m.regime && j.opcao_pelo_simples === true) setCampo(m.regime, j.opcao_pelo_mei === true ? '4' : '1');
     if (m.regime && j.opcao_pelo_simples === false) setCampo(m.regime, '3');
     if (!j.codigo_municipio_ibge && j.cep) await preencherPorCep(f, dig(j.cep), true);
     const sit = j.descricao_situacao_cadastral || '';
@@ -6371,6 +6379,8 @@ async function salvarImpressao(){
 
 // ---------- rejeições da SEFAZ explicadas ----------
 const REJ = {
+  '337':['O CFOP deste produto não é permitido para MEI.', 'O MEI só vende com CFOP 5102 (6102 para fora do estado; no cupom, só 5102). O sistema já usa esses códigos: toque em "Corrigir e reenviar". Se continuar, abra o produto e troque o CFOP.', 'produto'],
+  '782':['O CSOSN deste produto não é permitido para MEI.', 'Na venda, o MEI usa CSOSN 102 (ou 103, 300 ou 400). Abra o produto, troque o CSOSN e toque em "Corrigir e reenviar".', 'produto'],
   '204':['Esta nota já tinha sido enviada antes (mesmo número).', 'Toque em "Consultar situação" para ver se a primeira foi autorizada. Se foi, não precisa emitir de novo.', null],
   '539':['A SEFAZ já tem uma nota com este número (enviada antes, talvez por outro sistema ou com outros dados).', 'Toque em "Corrigir e reenviar": a nota sai com o próximo número. Depois confira na aba Empresa se o "próximo número" está certo.', null],
   '213':['O certificado digital cadastrado na Focus é de outra empresa.', 'No painel da Focus, abra esta empresa e envie o certificado A1 com o mesmo CNPJ.', null],
