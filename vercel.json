@@ -127,8 +127,12 @@
       "dest": "/site/cartilha-18-12-2026.html"
     },
     {
+      "src": "/cartilha-21-12-2026",
+      "dest": "/site/cartilha-21-12-2026.html"
+    },
+    {
       "src": "/cartilha-hoje",
-      "dest": "/site/cartilha-18-12-2026.html"
+      "dest": "/site/cartilha-21-12-2026.html"
     },
     {
       "src": "/cartilha",

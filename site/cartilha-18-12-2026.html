@@ -211,7 +211,7 @@ footer a{color:#D5DCEB}
 
 <script>
 const LINK = 'https://notaoneapp.com.br/cartilha-18-12-2026';
-const MSG = '📌 Cartilha do dia (15/12): DeRE vence hoje, novas regras das notas fiscais da reforma e a semana do 13º. Resumo + checklist:\n' + LINK;
+const MSG = '📌 Cartilha do dia (18/12): STF mantém a reforma em janeiro, dois prazos do Simples no domingo e as guias do 13º. Resumo + checklist:\n' + LINK;
 document.getElementById('btZap').href = 'https://wa.me/?text=' + encodeURIComponent(MSG);
 document.getElementById('btCopiar').addEventListener('click', async ev => {
   try { await navigator.clipboard.writeText(LINK); ev.target.textContent = 'Link copiado ✓'; } catch(_){ prompt('Copie o link:', LINK); }
