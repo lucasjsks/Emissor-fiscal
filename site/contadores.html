@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NotaOne para contadores — ferramentas para escritórios de contabilidade</title>
-<meta name="description" content="Ferramentas grátis para escritórios de contabilidade: DANFE em PDF a partir do XML, conferência de chave de acesso, consulta de CNPJ, consulta de CNAE com anexo do Simples Nacional, calculadora de rescisão trabalhista 2026 e simulador da reforma tributária (IBS e CBS). Para o escritório: emissor de NFS-e, controle de obrigações e escala de trabalho 5x2 e 12x36 das empresas clientes.">
+<meta name="description" content="Ferramentas grátis para escritórios de contabilidade: DANFE em PDF a partir do XML, conferência de chave de acesso, consulta de CNPJ, consulta de CNAE com anexo do Simples Nacional, calculadora de rescisão trabalhista 2026, simulador da reforma tributária (IBS e CBS) e simulador da reforma para clínicas e consultórios de saúde. Para o escritório: emissor de NFS-e, controle de obrigações e escala de trabalho 5x2 e 12x36 das empresas clientes.">
 <meta property="og:title" content="NotaOne para contadores">
 <meta property="og:description" content="XML da NF-e para PDF (DANFE), vários de uma vez, sem cadastro.">
 <meta property="og:image" content="/img/logo.png">
@@ -113,6 +113,10 @@ main{padding:0 0 70px}
 .rf-ver{border-radius:16px;padding:14px 16px;font-size:14.5px;line-height:1.55;margin-bottom:12px}.rf-ver.sair{background:#EEFAF3;color:#0b5f43}.rf-ver.ficar{background:#EEF3FC;color:#24406E}.rf-ver.depende{background:#FFF7E6;color:#7A4E00}
 @media (max-width:640px){.rf-cmp{grid-template-columns:1fr}.rf-t{font-size:12.5px}}
 @media print{.rf-tabs,.rf-f,.rf-al{display:none!important}.rf-p .rs{display:block}}
+/* Reforma tributária para clínicas (pedido do Lucas, 22/12/2026; conta em site/clinicas.js) */
+.cl-3{grid-template-columns:1fr 1fr 1fr!important}.cl-tag{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:3px 10px;margin:0 6px 6px 0;background:#EEF3FC;color:#24406E}.cl-tag.v{background:#E3F7EC;color:#0b5f43}
+.cl-kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 12px}.cl-kp div{border:1.5px solid #E1E6EF;border-radius:14px;padding:10px 12px;background:#fff}.cl-kp small{display:block;color:#4A5875;font-size:12px}.cl-kp b{font-family:'Space Grotesk',Inter,sans-serif;font-size:19px}.cl-kp em{display:block;font-style:normal;font-size:12px;color:#4A5875}
+@media (max-width:640px){.cl-kp{grid-template-columns:1fr}.cl-3{grid-template-columns:1fr 1fr 1fr!important}}
 footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{color:#fff}
 @media (max-width:640px){.hero h1{font-size:38px}nav .lk{display:none}.card{padding:22px}.it{flex-wrap:wrap;row-gap:2px}.it .d{order:5;flex:1 1 100%;white-space:normal}.it .n{flex:1 1 auto}.it .v{min-width:0}}
 </style>
@@ -128,7 +132,7 @@ footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{c
 <div class="hero">
 <span class="tag">FERRAMENTAS GRÁTIS · SEM CADASTRO</span>
 <h1 class="g">Tudo o que o <span>escritório de contabilidade</span> usa no dia a dia.</h1>
-<p>DANFE em PDF a partir do XML, conferência de chave de acesso, consulta completa de CNPJ e de CNAE com o anexo do Simples Nacional, calculadora de rescisão trabalhista, simulador da reforma tributária, emissor de <span style="white-space:nowrap">NFS-e</span> e escala de trabalho para as suas empresas clientes. Direto no navegador, sem instalar nada.</p>
+<p>DANFE em PDF a partir do XML, conferência de chave de acesso, consulta completa de CNPJ e de CNAE com o anexo do Simples Nacional, calculadora de rescisão trabalhista, simulador da reforma tributária (também para clínicas), emissor de <span style="white-space:nowrap">NFS-e</span> e escala de trabalho para as suas empresas clientes. Direto no navegador, sem instalar nada.</p>
 <div class="atal"><a class="bt lim" href="#ferramentas">Ver todas as ferramentas</a><a class="bt cla" href="/site/cadastro?plano=nfse" style="border-color:#fff">Emissor de NFS-e</a></div>
 </div>
 </div>
@@ -144,6 +148,7 @@ footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{c
 <div class="fc"><span class="sel gratis">GRÁTIS</span><h3 class="g">Calculadora de rescisão trabalhista</h3><p>Saldo de salário, aviso prévio, férias, 13º, multa do FGTS e descontos de INSS e IRRF com as tabelas de 2026.</p><a class="bt esc" href="#rescisao">Abrir ferramenta</a></div>
 <div class="fc pago"><span class="sel">PAGO · R$ 49,99/mês</span><h3 class="g">Escala de trabalho</h3><p>Monte as escalas de todas as empresas clientes na 5x2 (fixa ou com revezamento) ou na 12x36, com avisos das regras novas, PDF para assinar e planilha. Empresas ilimitadas.</p><a class="bt esc" href="/site/cadastro?plano=escala">Contratar</a></div>
 <div class="fc"><span class="sel gratis">GRÁTIS</span><h3 class="g">Simulador da reforma tributária</h3><p>Veja o preço de venda, a carga da empresa e se vale sair do DAS com o IBS/CBS, ano a ano de 2026 a 2033, já com a CBS de 10,5% de 2027.</p><a class="bt esc" href="#reforma">Abrir ferramenta</a></div>
+<div class="fc"><span class="sel gratis">GRÁTIS</span><h3 class="g">Reforma tributária para clínicas</h3><p>Consultórios, clínicas médicas, odontológicas e de saúde: imposto de 2026 a 2033 com a redução de 60% da saúde, créditos, preço da consulta e Simples ficar ou sair.</p><a class="bt esc" href="#clinicas">Abrir ferramenta</a></div>
 <div class="fc pago"><span class="sel">PAGO · R$ 159,90/mês</span><h3 class="g">Emissor de NFS-e para escritórios</h3><p>Emita a NFS-e do Padrão Nacional das suas empresas clientes num lugar só, com a procuração do escritório. Sem limite de empresas.</p><a class="bt esc" href="/site/cadastro?plano=nfse">Contratar</a></div>
 <div class="fc pago"><span class="sel">PAGO · R$ 89,99/mês</span><h3 class="g">Tarefas e obrigações acessórias</h3><p>Controle as tarefas do escritório, as obrigações de cada cliente e o vencimento dos certificados, com responsáveis, prazos e baixa pelo recibo.</p><a class="bt esc" href="/site/cadastro?plano=obrigacoes">Contratar</a></div>
 </section>
@@ -271,6 +276,29 @@ footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{c
 <div class="rf-p" id="rf-tempo"><div class="rf-scroll" id="rtRes"></div></div>
 
 <p class="cn-av">Simulação estimativa e simplificada. Não considera Imposto Seletivo, IPI, ICMS-ST, DIFAL, benefícios fiscais estaduais, créditos presumidos, regimes específicos (combustíveis, financeiro, imóveis…) nem compras de fornecedores do Simples (que dão menos crédito). As alíquotas de 2028 em diante e o IBS cheio são estimativas. Confira sempre com o contador.</p>
+</section>
+</div>
+
+<div class="tool" id="t-clinicas"><a class="volta" href="#ferramentas">← Todas as ferramentas</a>
+<section class="card" id="clinicas">
+<div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.4-9.3-9A5.3 5.3 0 0 1 12 6a5.3 5.3 0 0 1 9.3 6c-2.3 4.6-9.3 9-9.3 9z"/><path d="M12 10v5M9.5 12.5h5"/></svg></div>
+<h2 class="g">Reforma tributária para clínicas</h2>
+<p class="sub">Para consultórios e clínicas médicas, odontológicas, de fisioterapia, psicologia, nutrição, exames e outros serviços de saúde. Os serviços da lista do <b>Anexo III da LC 214/2025</b> pagam IBS e CBS com <b>redução de 60%</b>. Veja quanto a clínica vai pagar de 2026 a 2033, os créditos das compras e o que acontece com o preço da consulta.</p>
+<div class="rf-p on"><div class="rs">
+<div class="rs-f rf-f">
+<label>Regime da clínica hoje<select id="clReg"><option value="presumido">Lucro Presumido</option><option value="simples">Simples Nacional</option><option value="real">Lucro Real</option></select></label>
+<label>Faturamento por mês (R$)<input id="clFat" data-rs inputmode="decimal" placeholder="R$ 0,00"></label>
+<div class="rs-r"><label>ISS (%) <small>do município</small><input id="clIss" inputmode="decimal" value="3"></label><label>Fora da lista da saúde (%) <small>ex.: estética</small><input id="clFora" inputmode="decimal" value="0"></label></div>
+<div class="cl-sn" hidden><div class="rs-r"><label>Alíquota efetiva do DAS (%)<input id="clDas" inputmode="decimal" placeholder="Ex.: 8,5"></label><label>Anexo do Simples<select id="clAnx"><option value="III">Anexo III (Fator R ≥ 28%)</option><option value="V">Anexo V</option></select></label></div></div>
+<div class="rs-r"><label>Materiais e medicamentos com nota, por mês<input id="clMat" data-rs inputmode="decimal" placeholder="R$ 0,00"></label><label>Outros gastos com nota de empresa, por mês <small>(aluguel, energia, laboratório…)</small><input id="clOut" data-rs inputmode="decimal" placeholder="R$ 0,00"></label></div>
+<label style="margin-top:4px">De onde vem o faturamento (%)</label>
+<div class="rs-r cl-3"><label>Particular<input id="clPart" inputmode="decimal" value="50"></label><label>Convênios<input id="clConv" inputmode="decimal" value="40"></label><label>Empresas <small>(ocupacional)</small><input id="clEmp" inputmode="decimal" value="10"></label></div>
+<label>Valor da consulta particular <small>(opcional)</small><input id="clCons" data-rs inputmode="decimal" placeholder="R$ 0,00"></label>
+<button class="bt esc" id="clBt" style="width:100%;margin-top:6px">Simular</button><div id="clErro"></div>
+</div>
+<div class="rs-o" id="clRes"><div class="rs-vz">Informe os números da clínica e clique em <b>Simular</b>.</div></div>
+</div></div>
+<p class="cn-av">Simulação estimativa e simplificada. A redução de 60% vale só para os serviços listados no Anexo III da LC 214/2025, pelo código NBS de cada serviço na nota. Usa a CBS de 10,5% de 2027 e as alíquotas do simulador geral (o IBS cheio de 2033 é estimado). Considera que a maior parte dos materiais e medicamentos tem redução de 60%; os de alíquota zero não dão crédito. Não muda IRPJ, CSLL nem INSS da folha. Confira sempre com o contador.</p>
 </section>
 </div>
 
@@ -715,6 +743,76 @@ addEventListener('DOMContentLoaded', () => {
   q('#reforma').addEventListener('keydown', ev => {
     if (ev.key !== 'Enter' || ev.target.tagName !== 'INPUT') return;
     const p = ev.target.closest('.rf-p'); if (p) p.querySelector('.rs-f .bt').click();
+  });
+});
+</script>
+<script src="/site/clinicas.js"></script>
+<script>
+/* ---------- Reforma tributária para clínicas (conta em site/clinicas.js) ---------- */
+addEventListener('DOMContentLoaded', () => {
+  const F = window.REFORMA, C = window.CLINICA, q = s => document.querySelector(s), n = F.num;
+  const brl = v => (Number(v) || 0).toLocaleString('pt-BR', { style:'currency', currency:'BRL' });
+  const cls = A => A.teste ? 'ts' : A.estimado ? 'es' : 'of';
+  const dif = v => v > 0 ? `<span class="rf-up">+${brl(v)}</span>` : v < 0 ? `<span class="rf-dn">−${brl(-v)}</span>` : '—';
+  const par = () => ({ cbsRef:n((q('#rfCbs') || {}).value || '10,5'), ibsCheio:n((q('#rfIbs') || {}).value || '17,4') });
+  const erro = m => { q('#clErro').innerHTML = m ? `<div class="msg err">${m}</div>` : ''; return !m; };
+  const sn = () => q('#clReg').value === 'simples';
+  const regime = () => { q('.cl-sn').hidden = !sn(); };
+  q('#clReg').addEventListener('change', regime); regime();
+  document.querySelectorAll('#clinicas [data-rs]').forEach(el => {
+    el.addEventListener('blur', () => { el.value = el.value.trim() ? 'R$ ' + F.fmtRS(n(el.value)) : ''; });
+    el.addEventListener('focus', () => { if (el.value.trim()) { el.value = F.fmtRS(n(el.value)); setTimeout(() => el.select(), 0); } });
+  });
+
+  function simular(){
+    const d = { regime:q('#clReg').value, fat:q('#clFat').value, iss:q('#clIss').value, fora:q('#clFora').value, das:q('#clDas').value, anexo:q('#clAnx').value,
+      mat:q('#clMat').value, outros:q('#clOut').value, particular:q('#clPart').value, convenio:q('#clConv').value, empresas:q('#clEmp').value, consulta:q('#clCons').value };
+    if (n(d.fat) <= 0) return erro('Informe o faturamento por mês.');
+    if (sn() && n(d.das) <= 0) return erro('Informe a alíquota efetiva do DAS (ex.: 8,5).');
+    const soma = n(d.particular) + n(d.convenio) + n(d.empresas);
+    if (Math.abs(soma - 100) > 0.5) return erro(`Particular + convênios + empresas precisa somar 100% (agora soma ${F.pct(soma)}).`);
+    erro('');
+    const r = C.calc(d, par()), a27 = r.anos.find(A => A.ano === 2027), fim = r.anos[r.anos.length - 1];
+    const tags = `<span class="cl-tag v">${r.fora ? F.pct(100 - r.fora) + ' com redução de 60%' : 'Saúde: redução de 60%'}</span>${r.fora ? `<span class="cl-tag">${F.pct(r.fora)} na alíquota padrão</span>` : ''}<span class="cl-tag">CBS+IBS sobre o atendimento: ${F.pct(a27.efetiva)} em 2027 · ${F.pct(fim.efetiva)} em 2033</span>`;
+    let html;
+    if (!r.simples){
+      const linhas = r.anos.map(A => `<tr class="${cls(A)}"><td><b>${A.ano}</b></td><td>${brl(A.antigos)}</td><td>${A.teste ? '<small>compensado</small>' : brl(A.novos)}</td><td><b>${brl(A.total)}</b></td><td>${dif(A.diferenca)}</td></tr>`).join('');
+      const max = Math.max(r.hoje.total, ...r.anos.map(A => A.total));
+      html = `<div class="rs-liq"><span>Imposto sobre o atendimento em 2027</span><b>${brl(a27.total)}/mês</b><span>${F.pct(a27.cargaPct)} do faturamento · hoje ${brl(r.hoje.total)} (${F.pct(r.hoje.cargaPct)})</span></div>${tags}
+        <div class="cl-kp"><div><small>Hoje</small><b>${brl(r.hoje.total)}</b><em>PIS/Cofins ${brl(r.hoje.pisCof)} + ISS ${brl(r.hoje.iss)}</em></div><div><small>2027</small><b>${brl(a27.total)}</b><em>${dif(a27.diferenca)} por mês</em></div><div><small>2033</small><b>${brl(fim.total)}</b><em>${dif(fim.diferenca)} por mês</em></div></div>
+        <div class="rf-scroll"><table class="rf-t"><tr><th>Ano</th><th title="PIS, Cofins e ISS que ainda existem">Antigos</th><th title="Já descontados os créditos das compras">CBS+IBS</th><th>Total/mês</th><th>× hoje</th></tr>
+        <tr class="hj"><td>Hoje</td><td>${brl(r.hoje.total)}</td><td>—</td><td>${brl(r.hoje.total)}</td><td>—</td></tr>${linhas}</table></div>
+        <div style="margin-top:12px">${[['Hoje', r.hoje.total, 1], ...r.anos.map(A => [A.ano, A.total])].map(([k, v, hj]) => `<div class="rf-bar"><span>${k}</span><i class="${hj ? 'hj' : ''}" style="width:${max ? Math.max(1, v / max * 62) : 1}%"></i><em>${brl(v)}</em></div>`).join('')}</div>`;
+    } else {
+      const linhas = r.anos.filter(A => !A.teste).map(A => `<tr class="${cls(A)}"><td><b>${A.ano}</b></td><td>${brl(A.ficar.total)}</td><td>${brl(A.sair.total)}</td><td>${dif(A.custoSair)}</td><td>${brl(A.creditoExtra)}</td></tr>`).join('');
+      const txt = { sair:['sair', '<b>Recolher IBS/CBS por fora sai mais barato.</b> A clínica paga menos e ainda dá mais crédito para as empresas que contratam.'],
+        depende:['depende', '<b>Vale avaliar sair do DAS para o IBS/CBS.</b> Custa um pouco mais, mas as empresas que contratam exames e atendimentos ganham mais crédito do que essa diferença.'],
+        ficar:['ficar', '<b>Ficar com tudo no DAS tende a ser melhor.</b> Paciente particular não aproveita crédito, então recolher por fora só aumentaria o imposto.'] };
+      const v = txt[r.decisao.em2027];
+      html = `<div class="rf-ver ${v[0]}">${v[1]} <small>(análise de 2027; em 2033: ${({ sair:'sair', depende:'avaliar sair', ficar:'ficar' })[r.decisao.em2033]})</small></div>${tags}
+        <div class="cl-kp"><div><small>DAS hoje</small><b>${brl(r.hoje.das)}</b><em>${F.pct(r.hoje.cargaPct)} do faturamento</em></div><div><small>Por fora em 2027</small><b>${brl(a27.sair.total)}</b><em>${dif(a27.custoSair)} × DAS</em></div><div><small>Por fora em 2033</small><b>${brl(fim.sair.total)}</b><em>${dif(fim.custoSair)} × DAS</em></div></div>
+        <div class="rf-scroll"><table class="rf-t"><tr><th>Ano</th><th>Tudo no DAS</th><th>IBS/CBS por fora</th><th>Diferença</th><th title="Crédito a mais para quem contrata a clínica (empresa)">Crédito extra</th></tr>${linhas}</table></div>`;
+    }
+    const notas = [];
+    if (!r.simples) notas.push(`• CBS+IBS já descontados os créditos das compras: em 2027, ${brl(a27.debito)} no atendimento − ${brl(a27.credito)} de crédito; em 2033, ${brl(fim.debito)} − ${brl(fim.credito)}.`);
+    if (r.consulta){
+      if (r.simples) notas.push(`• Ficando no DAS, a consulta de ${brl(r.consulta)} não precisa mudar por causa da reforma.`);
+      else notas.push(`• Para a clínica ficar com o mesmo líquido, a consulta de ${brl(r.consulta)} iria para <b>${brl(r.consulta2027)}</b> em 2027 e <b>${brl(r.consulta2033)}</b> em 2033.`);
+    }
+    notas.push('• <b>Pacientes particulares</b> não aproveitam crédito: para eles, o imposto é custo.');
+    notas.push(`• <b>Empresas</b> que contratam a clínica (exames ocupacionais, por exemplo) aproveitam como crédito o IBS/CBS da nota${r.simples ? ' — por fora, todo o valor; no DAS, só a parte que está dentro do DAS' : ''}.`);
+    if (n(d.convenio) > 0) notas.push('• <b>Convênios</b>: as operadoras de planos de saúde têm um regime próprio na reforma. Vale conferir com cada operadora como ficam os contratos e reajustes a partir de 2027.');
+    if (r.fora) notas.push('• Serviços fora do Anexo III (estética sem finalidade de saúde, venda de cosméticos e outros) pagam a alíquota padrão. Separe na nota o código NBS de cada serviço.');
+    notas.push('• Folha de pagamento e pró-labore não dão crédito. Aluguel, energia, internet, laboratório e manutenção de empresas do regime regular dão.');
+    if (!r.simples) notas.push('• IRPJ e CSLL não mudam com a reforma. A equiparação hospitalar no Lucro Presumido, para quem tem, continua.');
+    q('#clRes').innerHTML = html + `<div class="rs-n">${notas.map(x => `<div>${x}</div>`).join('')}</div><div class="rs-ac"><button class="bt esc" onclick="print()">Imprimir / salvar PDF</button><button class="bt cla" id="clNovo">Nova simulação</button></div>`;
+    if (innerWidth < 820) q('#clRes').scrollIntoView({ behavior:'smooth', block:'start' });
+  }
+  q('#clBt').addEventListener('click', simular);
+  q('#clRes').addEventListener('click', ev => {
+    if (ev.target.id !== 'clNovo') return;
+    ['#clFat', '#clDas', '#clMat', '#clOut', '#clCons'].forEach(s => q(s).value = '');
+    q('#clRes').innerHTML = '<div class="rs-vz">Informe os números da clínica e clique em <b>Simular</b>.</div>'; q('#clFat').focus();
   });
 });
 </script>
