@@ -294,6 +294,9 @@ footer{background:#0A1630;color:#A9B3C6;font-size:14px;padding:26px 0}footer a{c
 <label style="margin-top:4px">De onde vem o faturamento (%)</label>
 <div class="rs-r cl-3"><label>Particular<input id="clPart" inputmode="decimal" value="50"></label><label>Convênios<input id="clConv" inputmode="decimal" value="40"></label><label>Empresas <small>(ocupacional)</small><input id="clEmp" inputmode="decimal" value="10"></label></div>
 <label>Valor da consulta particular <small>(opcional)</small><input id="clCons" data-rs inputmode="decimal" placeholder="R$ 0,00"></label>
+<label style="margin-top:4px">Alíquotas da reforma (%) <small>já preenchidas, pode mudar</small></label>
+<div class="rs-r"><label>CBS de referência<input id="clCbs" inputmode="decimal" value="10,5"></label><label>IBS cheio (2033) <small>estimativa</small><input id="clIbs" inputmode="decimal" value="17,4"></label></div>
+<p class="small" style="margin:2px 0 6px;color:#4A5875;font-size:12.5px;line-height:1.45">Alíquotas cheias, antes da redução de 60% da saúde. A CBS de 10,5% é a de 2027 (Senado); o IBS cheio ainda não foi fixado.</p>
 <button class="bt esc" id="clBt" style="width:100%;margin-top:6px">Simular</button><div id="clErro"></div>
 </div>
 <div class="rs-o" id="clRes"><div class="rs-vz">Informe os números da clínica e clique em <b>Simular</b>.</div></div>
@@ -754,7 +757,7 @@ addEventListener('DOMContentLoaded', () => {
   const brl = v => (Number(v) || 0).toLocaleString('pt-BR', { style:'currency', currency:'BRL' });
   const cls = A => A.teste ? 'ts' : A.estimado ? 'es' : 'of';
   const dif = v => v > 0 ? `<span class="rf-up">+${brl(v)}</span>` : v < 0 ? `<span class="rf-dn">−${brl(-v)}</span>` : '—';
-  const par = () => ({ cbsRef:n((q('#rfCbs') || {}).value || '10,5'), ibsCheio:n((q('#rfIbs') || {}).value || '17,4') });
+  const par = () => ({ cbsRef:n(q('#clCbs').value) || 10.5, ibsCheio:n(q('#clIbs').value) || 17.4 });
   const erro = m => { q('#clErro').innerHTML = m ? `<div class="msg err">${m}</div>` : ''; return !m; };
   const sn = () => q('#clReg').value === 'simples';
   const regime = () => { q('.cl-sn').hidden = !sn(); };
@@ -770,10 +773,11 @@ addEventListener('DOMContentLoaded', () => {
     if (n(d.fat) <= 0) return erro('Informe o faturamento por mês.');
     if (sn() && n(d.das) <= 0) return erro('Informe a alíquota efetiva do DAS (ex.: 8,5).');
     const soma = n(d.particular) + n(d.convenio) + n(d.empresas);
+    if (n(q('#clCbs').value) <= 0 || n(q('#clCbs').value) >= 50 || n(q('#clIbs').value) <= 0 || n(q('#clIbs').value) >= 50) return erro('Confira as alíquotas da CBS e do IBS (entre 0 e 50%).');
     if (Math.abs(soma - 100) > 0.5) return erro(`Particular + convênios + empresas precisa somar 100% (agora soma ${F.pct(soma)}).`);
     erro('');
     const r = C.calc(d, par()), a27 = r.anos.find(A => A.ano === 2027), fim = r.anos[r.anos.length - 1];
-    const tags = `<span class="cl-tag v">${r.fora ? F.pct(100 - r.fora) + ' com redução de 60%' : 'Saúde: redução de 60%'}</span>${r.fora ? `<span class="cl-tag">${F.pct(r.fora)} na alíquota padrão</span>` : ''}<span class="cl-tag">CBS+IBS sobre o atendimento: ${F.pct(a27.efetiva)} em 2027 · ${F.pct(fim.efetiva)} em 2033</span>`;
+    const tags = `<span class="cl-tag v">${r.fora ? F.pct(100 - r.fora) + ' com redução de 60%' : 'Saúde: redução de 60%'}</span>${r.fora ? `<span class="cl-tag">${F.pct(r.fora)} na alíquota padrão</span>` : ''}<span class="cl-tag">CBS+IBS sobre o atendimento: ${F.pct(a27.efetiva)} em 2027 · ${F.pct(fim.efetiva)} em 2033</span><span class="cl-tag">CBS ${F.pct(par().cbsRef)} · IBS cheio ${F.pct(par().ibsCheio)}</span>`;
     let html;
     if (!r.simples){
       const linhas = r.anos.map(A => `<tr class="${cls(A)}"><td><b>${A.ano}</b></td><td>${brl(A.antigos)}</td><td>${A.teste ? '<small>compensado</small>' : brl(A.novos)}</td><td><b>${brl(A.total)}</b></td><td>${dif(A.diferenca)}</td></tr>`).join('');
