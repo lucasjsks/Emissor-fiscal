@@ -275,23 +275,106 @@
   }
 
   /* ---------------- quadro no Início ---------------- */
+  // Início da academia com visual novo (pedido do Lucas, 23/12/2026): faixa de destaque com ações rápidas, cartões com comparação,
+  // treinos dos últimos 7 dias, saúde das mensalidades e "Agenda de hoje" (vencem hoje, aniversariantes, últimas entradas)
+  const iniciais = n => String(n || '?').trim().split(/\s+/).filter(Boolean).map(x => x[0]).slice(0, 2).join('').toUpperCase();
+  const corNome = n => { let h = 0; for (const c of String(n || '')) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h},55%,42%)`; };
+  const avatar = n => `<span class="aci-av" style="background:${corNome(n)}">${esc(iniciais(n))}</span>`;
+  const varPct = (a, b) => { if (!b) return a ? '<span class="aci-up">novo</span>' : ''; const v = Math.round((a - b) / b * 100); return `<span class="${v >= 0 ? 'aci-up' : 'aci-down'}">${v >= 0 ? '▲' : '▼'} ${Math.abs(v)}%</span>`; };
   function inicioHtml(){
-    estiloBase();
-    const L = alunos(), at = L.filter(a => situacao(a).k === 'atrasado'), ve = L.filter(a => situacao(a).k === 'vencendo'), ativos = L.filter(a => !a.inativo).length;
-    const hoje = hojeISO(), ck = checkins().filter(c => (c.em || '').slice(0, 10) === hoje).length;
-    const mes = r2(mensais().filter(m => (m.pago_em || '').slice(0, 7) === hoje.slice(0, 7)).reduce((s, m) => s + num(m.valor), 0));
-    // pedido do Lucas: aniversariantes do dia e mensalidades que vencem hoje
-    const venceHoje = L.filter(a => !a.inativo && a.valido_ate === hoje), valHoje = r2(venceHoje.reduce((s, a) => s + valorCobrar(a, planoAc(a.plano_id)), 0));
-    const aniv = L.filter(a => !a.inativo && (a.nascimento || '').slice(5, 10) === hoje.slice(5, 10));
+    estiloBase(); estiloInicio();
+    const L = alunos(), A = L.filter(a => !a.inativo), at = A.filter(a => situacao(a).k === 'atrasado'), ve = A.filter(a => situacao(a).k === 'vencendo');
+    const hoje = hojeISO(), mesAt = hoje.slice(0, 7), mesAnt = diaMais(mesAt + '-01', -1).slice(0, 7), diaMes = hoje.slice(8, 10);
+    const CK = checkins(), ckHoje = CK.filter(c => (c.em || '').slice(0, 10) === hoje);
+    const M = mensais(), recMes = r2(M.filter(m => (m.pago_em || '').slice(0, 7) === mesAt).reduce((s, m) => s + num(m.valor), 0));
+    const recAnt = r2(M.filter(m => (m.pago_em || '').slice(0, 7) === mesAnt && (m.pago_em || '').slice(8, 10) <= diaMes).reduce((s, m) => s + num(m.valor), 0)); // mesmo período do mês passado
+    const novos = A.filter(a => String(a.inicio || a.criado_em || '').slice(0, 7) === mesAt).length;
+    const valAt = r2(at.reduce((s, a) => s + valorCobrar(a, planoAc(a.plano_id)), 0)), pctAt = A.length ? Math.round(at.length / A.length * 100) : 0;
+    const venceHoje = A.filter(a => a.valido_ate === hoje), valHoje = r2(venceHoje.reduce((s, a) => s + valorCobrar(a, planoAc(a.plano_id)), 0));
+    const aniv = A.filter(a => (a.nascimento || '').slice(5, 10) === hoje.slice(5, 10));
     const loja = (emp() || {}).fantasia || 'academia';
     const parabens = a => { const t = fone(a.telefone); return t ? `<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/${t}?text=${encodeURIComponent(`Feliz aniversário, ${a.nome.split(' ')[0]}! 🎉 A equipe da ${loja} deseja muita saúde e ótimos treinos! 💪`)}">Parabenizar</a>` : ''; };
-    return `<div class="card"><div class="row" style="align-items:center"><h3 style="margin:0;flex:1">Academia</h3><button class="btn pri" data-tab="ac_checkin" style="flex:0 0 auto">Check-in</button></div>
-      <div class="stats ac-stats"><div><b>${ativos}</b>alunos ativos</div><div><b>${ck}</b>treinos hoje</div><div style="cursor:pointer" data-tab="ac_mensal"><b style="${venceHoje.length ? 'color:var(--warn)' : ''}">${venceHoje.length}</b>vence${venceHoje.length === 1 ? '' : 'm'} hoje${venceHoje.length ? ' · ' + brl(valHoje) : ''}</div><div><b>${aniv.length}</b>aniversariante${aniv.length === 1 ? '' : 's'} hoje</div><div><b>${brl(mes)}</b>mensalidades no mês</div></div>
-      ${venceHoje.length ? `<h3>Vencem hoje</h3>${venceHoje.map(a => `<div class="total"><span style="cursor:pointer" data-act="acVerAluno" data-id="${esc(a.id)}"><b>${esc(a.nome)}</b> <span class="small">${esc((planoAc(a.plano_id) || {}).nome || '')}</span></span><span class="num">${brl(valorCobrar(a, planoAc(a.plano_id)))} ${linkZap(a, 'sm')}${pode('caixa') ? ` <button class="btn sm pri" data-act="acReceber" data-id="${esc(a.id)}">Receber</button>` : ''}</span></div>`).join('')}` : ''}
-      ${aniv.length ? `<h3>🎂 Aniversariantes de hoje</h3>${aniv.map(a => `<div class="total"><span style="cursor:pointer" data-act="acVerAluno" data-id="${esc(a.id)}"><b>${esc(a.nome)}</b> <span class="small">${(() => { const id = +hoje.slice(0, 4) - +a.nascimento.slice(0, 4); return id > 0 && id < 120 ? id + ' anos' : ''; })()}</span></span><span>${parabens(a)}</span></div>`).join('')}` : ''}
-      ${at.length ? `<div class="msg err" style="cursor:pointer" data-act="acFiltro" data-f="atrasados" data-ir="1"><b>${at.length}</b> aluno(s) com mensalidade atrasada — toque para ver</div>` : ''}
-      ${ve.length ? `<div class="msg info" style="cursor:pointer" data-act="acFiltro" data-f="vencendo" data-ir="1"><b>${ve.length}</b> mensalidade(s) vencendo nos próximos 7 dias</div>` : ''}
-      ${!planosAc().length && pode('empresa') ? '<div class="msg info" style="cursor:pointer" data-tab="empresa">Primeiro passo: crie os planos da academia em <b>Empresa → Mensalidade da academia</b>.</div>' : ''}</div>`;
+    // treinos dos últimos 7 dias
+    const DS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+    const dias = Array.from({ length:7 }, (_, k) => { const d = diaMais(hoje, k - 6); return { d, n:CK.filter(c => (c.em || '').slice(0, 10) === d).length, sem:DS[new Date(d + 'T12:00:00').getDay()] }; });
+    const maxD = Math.max(1, ...dias.map(x => x.n)), med7 = Math.round(dias.slice(0, 6).reduce((s, x) => s + x.n, 0) / 6);
+    // saúde das mensalidades
+    const emDia = A.length - at.length - ve.length, pc = n => A.length ? (n / A.length * 100).toFixed(1) : 0;
+    const pp = {}; A.forEach(a => { const k = (planoAc(a.plano_id) || {}).nome || 'Sem plano'; pp[k] = (pp[k] || 0) + 1; });
+    const porPlano = Object.entries(pp).map(([nome, n]) => ({ nome, n })).sort((a, b) => b.n - a.n).slice(0, 6), maxPl = Math.max(1, ...porPlano.map(x => x.n));
+    const receitaMes = r2(A.reduce((s, a) => s + (mensalDoAluno(a) || num((planoAc(a.plano_id) || {}).valor)), 0));
+    const ult = CK.slice().sort((a, b) => String(b.em).localeCompare(String(a.em))).slice(0, 5);
+    const kpi = (ic, cor, v, rot, sub, attrs = '') => `<div class="aci-k ${cor}" ${attrs}><div class="aci-ki">${ic}</div><div><b>${v}</b><span>${rot}</span>${sub ? `<small>${sub}</small>` : ''}</div></div>`;
+    const ag = [];
+    venceHoje.forEach(a => ag.push(`<div class="aci-li">${avatar(a.nome)}<div class="aci-lt" data-act="acVerAluno" data-id="${esc(a.id)}"><b>${esc(a.nome)}</b><span>Vence hoje · ${esc((planoAc(a.plano_id) || {}).nome || '')} · ${brl(valorCobrar(a, planoAc(a.plano_id)))}</span></div><div class="aci-la">${linkZap(a, 'sm')}${pode('caixa') ? `<button class="btn sm pri" data-act="acReceber" data-id="${esc(a.id)}">Receber</button>` : ''}</div></div>`));
+    aniv.forEach(a => { const id = +hoje.slice(0, 4) - +a.nascimento.slice(0, 4); ag.push(`<div class="aci-li">${avatar(a.nome)}<div class="aci-lt" data-act="acVerAluno" data-id="${esc(a.id)}"><b>🎂 ${esc(a.nome)}</b><span>Aniversário${id > 0 && id < 120 ? ' · ' + id + ' anos' : ''}</span></div><div class="aci-la">${parabens(a)}</div></div>`); });
+    return `<div class="aci">
+      <div class="aci-hero"><div class="aci-ht"><span class="aci-tag">ACADEMIA</span><h2>${ckHoje.length ? `<em>${ckHoje.length}</em> ${ckHoje.length === 1 ? 'treino' : 'treinos'} hoje` : 'Nenhum treino ainda hoje'}</h2>
+        <p>${A.length} alunos ativos · ${venceHoje.length ? `${venceHoje.length} ${venceHoje.length === 1 ? 'mensalidade vence' : 'mensalidades vencem'} hoje (${brl(valHoje)})` : 'nenhuma mensalidade vence hoje'}${aniv.length ? ` · 🎂 ${aniv.length} aniversariante${aniv.length === 1 ? '' : 's'}` : ''}</p></div>
+        <div class="aci-hb"><button class="aci-bt lime" data-tab="ac_checkin">✓ Fazer check-in</button>${pode('cliente') ? '<button class="aci-bt" data-act="acNovoAluno">+ Novo aluno</button>' : ''}<button class="aci-bt" data-tab="ac_mensal">$ Mensalidades</button></div></div>
+      <div class="aci-ks">
+        ${kpi('👥', 'az', A.length, 'alunos ativos', novos ? `+${novos} novo${novos === 1 ? '' : 's'} no mês` : `${L.length - A.length} inativo${L.length - A.length === 1 ? '' : 's'}`, 'data-tab="ac_alunos"')}
+        ${kpi('🏋️', 'vd', ckHoje.length, 'treinos hoje', `média de ${med7} por dia`, 'data-tab="ac_checkin"')}
+        ${kpi('💰', 'lm', brl(recMes), 'recebido no mês', `${varPct(recMes, recAnt)} vs. mesmo período`, 'data-tab="ac_mensal"')}
+        ${kpi('⚠️', at.length ? 'vm' : 'vd', at.length, 'em atraso', at.length ? `${brl(valAt)} · ${pctAt}% dos ativos` : 'ninguém atrasado 🎉', 'data-act="acFiltro" data-f="atrasados" data-ir="1"')}
+      </div>
+      <div class="aci-g">
+        <div class="card aci-c"><div class="aci-ch"><h3>Treinos nos últimos 7 dias</h3><span class="small">${dias.reduce((s, x) => s + x.n, 0)} no total</span></div>
+          <div class="aci-bars">${dias.map((x, k) => `<div class="aci-bar ${k === 6 ? 'hj' : ''}" title="${x.n} treino(s) em ${dataBR(x.d)}"><i>${x.n || ''}</i><div style="height:${Math.max(4, x.n / maxD * 100)}%"></div><span>${k === 6 ? 'hoje' : x.sem}</span></div>`).join('')}</div>
+          <div class="aci-ch" style="margin-top:14px"><h3>Mensalidades dos alunos ativos</h3></div>
+          ${A.length ? `<div class="aci-stack"><div class="ok" style="width:${pc(emDia)}%"></div><div class="wv" style="width:${pc(ve.length)}%"></div><div class="bd" style="width:${pc(at.length)}%"></div></div>
+          <div class="aci-leg"><span data-act="acFiltro" data-f="ativos" data-ir="1"><i class="ok"></i>Em dia <b>${emDia}</b></span><span data-act="acFiltro" data-f="vencendo" data-ir="1"><i class="wv"></i>Vencem em 7 dias <b>${ve.length}</b></span><span data-act="acFiltro" data-f="atrasados" data-ir="1"><i class="bd"></i>Atrasados <b>${at.length}</b></span></div>` : '<p class="small">Cadastre os alunos para ver a situação.</p>'}
+          ${porPlano.length ? `<div class="aci-ch" style="margin-top:16px"><h3>Alunos por plano</h3><span class="small">${brl(receitaMes)}/mês previstos</span></div>
+          <div class="aci-pl">${porPlano.map(x => `<div><span>${esc(x.nome)}</span><div class="aci-plb"><i style="width:${Math.max(3, x.n / maxPl * 100)}%"></i></div><b>${x.n}</b></div>`).join('')}</div>` : ''}
+        </div>
+        <div class="card aci-c"><div class="aci-ch"><h3>Agenda de hoje</h3><span class="small">${dataBR(hoje)}</span></div>
+          ${ag.length ? `<div class="aci-list">${ag.join('')}</div>` : '<p class="aci-vz">Nada vencendo e nenhum aniversário hoje. ✨</p>'}
+          <div class="aci-ch" style="margin-top:12px"><h3>Últimas entradas</h3><button class="btn sm" data-tab="ac_checkin">Check-in</button></div>
+          ${ult.length ? `<div class="aci-list">${ult.map(c => `<div class="aci-li sm">${avatar(c.nome)}<div class="aci-lt" data-act="acVerAluno" data-id="${esc(c.aluno_id)}"><b>${esc(c.nome)}</b><span>${(c.em || '').slice(0, 10) === hoje ? 'hoje' : dataBR((c.em || '').slice(0, 10))} às ${((String(c.em || '').match(/T(\d{1,2}:\d{2})/) || [])[1] || '').padStart(5, '0')}</span></div>${c.atrasado ? '<span class="tag b">atrasado</span>' : '<span class="tag g">ok</span>'}</div>`).join('')}</div>` : '<p class="aci-vz">Nenhuma entrada ainda.</p>'}
+        </div>
+      </div>
+      ${!planosAc().length && pode('empresa') ? '<div class="msg info" style="cursor:pointer" data-tab="empresa">Primeiro passo: crie os planos da academia em <b>Empresa → Mensalidade da academia</b>.</div>' : ''}
+    </div>`;
+  }
+  function estiloInicio(){
+    if (document.getElementById('acIniCss')) return;
+    const st = document.createElement('style'); st.id = 'acIniCss';
+    st.textContent = `.aci{display:flex;flex-direction:column;gap:14px;margin-bottom:14px}
+.aci-hero{background:radial-gradient(120% 140% at 100% 0,#1d3a7a 0,#0A1630 55%);color:#fff;border-radius:20px;padding:22px 24px;display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;position:relative;overflow:hidden}
+.aci-hero:after{content:"";position:absolute;right:-60px;bottom:-80px;width:220px;height:220px;border-radius:50%;background:#C6F432;opacity:.08}
+.aci-tag{font:700 11px/1 Inter,sans-serif;letter-spacing:.12em;color:#C6F432}.aci-hero h2{margin:6px 0 4px;color:#fff;font-size:26px}.aci-hero h2 em{font-style:normal;color:#C6F432}
+.aci-hero p{margin:0;opacity:.8;font-size:14px}.aci-hb{display:flex;gap:8px;flex-wrap:wrap;position:relative;z-index:1}
+.aci-bt{border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;border-radius:12px;padding:10px 14px;font-weight:600;font-size:14px;cursor:pointer}
+.aci-bt:hover{background:rgba(255,255,255,.16)}.aci-bt.lime{background:#C6F432;color:#0A1630;border-color:#C6F432}
+.aci-ks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.aci-k{background:#fff;border:1px solid #E3E7EF;border-radius:18px;padding:14px 16px;display:flex;gap:12px;align-items:center;cursor:pointer;transition:transform .15s,box-shadow .15s;min-width:0}
+.aci-k:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(10,22,48,.08)}
+.aci-ki{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:20px;flex:0 0 auto}
+.aci-k.az .aci-ki{background:#E8EEFC}.aci-k.vd .aci-ki{background:#E3F6EA}.aci-k.lm .aci-ki{background:#F1FBD3}.aci-k.vm .aci-ki{background:#FDE8E6}
+.aci-k>div:last-child{min-width:0}.aci-k b{display:block;font:700 22px/1.15 'Space Grotesk',Inter,sans-serif;color:#0A1630;white-space:nowrap}.aci-k.vm b{color:#C0392B}
+.aci-k span{display:block;font-size:13px;color:#5B6577}.aci-k small{display:block;font-size:11.5px;color:#7A8496;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aci-k small span{display:inline;font-size:inherit}.aci-up{color:#14865A;font-weight:700}
+.aci-pl{display:flex;flex-direction:column;gap:8px}.aci-pl>div{display:grid;grid-template-columns:minmax(90px,38%) 1fr 34px;gap:10px;align-items:center;font-size:13px}
+.aci-pl span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#3B4456}.aci-pl b{text-align:right;color:#0A1630}
+.aci-plb{height:10px;background:#EEF1F6;border-radius:99px;overflow:hidden}.aci-plb i{display:block;height:100%;background:linear-gradient(90deg,#0A1630,#3557A8);border-radius:99px}.aci-down{color:#C0392B;font-weight:700}
+.aci-g{display:grid;grid-template-columns:1.1fr 1fr;gap:14px}.aci-g>.card{margin:0!important;min-width:0}
+.aci-ch{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.aci-ch h3{margin:0;font-size:15px}
+.aci-bars{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:150px;align-items:end}
+.aci-bar{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
+.aci-bar>div{width:100%;max-width:38px;border-radius:9px 9px 4px 4px;background:#D9E2F5}.aci-bar.hj>div{background:linear-gradient(#C6F432,#9BD11A)}
+.aci-bar i{font-style:normal;font-size:12px;font-weight:700;color:#0A1630}.aci-bar span{font-size:11.5px;color:#7A8496}.aci-bar.hj span{color:#0A1630;font-weight:700}
+.aci-stack{display:flex;height:14px;border-radius:99px;overflow:hidden;background:#EEF1F6}.aci-stack>div{height:100%}
+.aci-stack .ok,.aci-leg i.ok{background:#22A06B}.aci-stack .wv,.aci-leg i.wv{background:#F2B33D}.aci-stack .bd,.aci-leg i.bd{background:#E5534B}
+.aci-leg{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:13px;color:#5B6577}.aci-leg span{cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.aci-leg i{width:10px;height:10px;border-radius:3px;display:inline-block}.aci-leg b{color:#0A1630}
+.aci-list{display:flex;flex-direction:column}.aci-li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #EEF1F6}.aci-li:first-child{border-top:0}
+.aci-av{width:34px;height:34px;border-radius:50%;color:#fff;display:grid;place-items:center;font-weight:700;font-size:12.5px;flex:0 0 auto}.aci-li.sm .aci-av{width:28px;height:28px;font-size:11px}
+.aci-lt{flex:1;min-width:0;cursor:pointer}.aci-lt b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.aci-lt span{display:block;font-size:12px;color:#7A8496;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aci-la{display:flex;gap:6px;flex:0 0 auto}.aci-vz{color:#7A8496;font-size:13.5px;margin:4px 0 8px}
+@media(max-width:1100px){.aci-ks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:800px){.aci-g{grid-template-columns:1fr}.aci-hero{padding:18px}.aci-hero h2{font-size:21px}.aci-hb{width:100%}.aci-bt{flex:1}}
+@media(max-width:480px){.aci-bt{padding:9px 8px;font-size:12.5px;white-space:nowrap;flex:1 1 auto}.aci-k{padding:12px;gap:9px}.aci-ki{width:34px;height:34px;font-size:16px}.aci-k b{font-size:18px}.aci-bars{height:120px;gap:5px}}`;
+    document.head.appendChild(st);
   }
 
   /* ---------------- Relatórios de serviço (no lugar dos relatórios de venda) ----------------
