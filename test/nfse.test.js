@@ -356,3 +356,31 @@ test('importação de tomadores por planilha: cabeçalho, zeros, repetidos, atua
   assert.equal(r.itens[2].doc, '03018337026');
   assert.equal(r.erros.map(e => e.linha).join(), '6,7,8');
 });
+
+test('importação de prestadores por planilha: regime por texto, já cadastrada, erros e Receita', async () => {
+  const { lerPlanilhaPrest, completarPrest, faltaPrest } = mod._teste;
+  assert.ok(lerPlanilhaPrest([['x']], []).erro);
+  const cab = ['CNPJ ou CPF *', 'Razão social', 'Nome fantasia', 'Inscrição municipal', 'Regime tributário', 'ISS no Simples', 'Alíquota do Simples (%)', 'Regime especial do ISS', 'E-mail', 'Telefone', 'CEP', 'Rua', 'Número', 'Bairro', 'Cidade', 'UF', 'Código IBGE', 'Código do serviço (6 dígitos)', 'Alíquota do ISS (%)', 'Descrição padrão do serviço'];
+  const r = lerPlanilhaPrest([cab,
+    ['11.222.333/0001-81', '', '', '123', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''],
+    ['11444777000161', 'MERCADO', '', '', 'Lucro Real', '', '', 'Sociedade de profissionais', '', '', '20040-002', '', '', '', 'Rio', 'rj', '3304557', 171901, 5, 'Consultoria'],
+    ['52998224725', 'Maria', '', '', 'Simples - excesso de sublimite', 'No DAS', '6,5', '', '', '', '', '', '', '', '', '', '', '', '', ''],
+    ['39053344705', 'Fulano', '', '', 'Lucro Imaginário', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''],
+    ['123', 'Errada'],
+    ['11222333000181', 'Repetida'],
+  ], [{ doc:'11444777000161' }]);
+  assert.equal(r.jaCad.length, 1); assert.equal(r.itens.length, 2);
+  assert.equal(r.erros.map(e => e.linha).join(), '5,6,7');
+  const m = r.itens[1].c; assert.equal(m.regime, 'excesso'); assert.equal(m.regime_iss, 2, 'excesso paga o ISS fora'); assert.equal(m.aliquota_simples, 6.5);
+  const a = r.itens[0].c; assert.equal(a.regime, ''); assert.equal(a.im, '123');
+  // Lucro Real vira regime normal com PIS/COFINS 1,65/7,6
+  const r2 = lerPlanilhaPrest([cab, ['11444777000161', 'MERCADO', '', '', 'Lucro Real', '', '', 'Sociedade de profissionais', '', '', '20040-002', '', '', '', 'Rio', 'rj', '3304557', 171901, 5, 'Consultoria']], []);
+  const n = r2.itens[0].c; assert.equal(n.regime, 'normal'); assert.equal(n.padrao.aliq_cofins, 7.6); assert.equal(n.regime_especial, 6); assert.equal(n.padrao.codigo, '171901'); assert.equal(n.padrao.aliquota, 5); assert.equal(n.uf, 'RJ');
+  assert.equal(faltaPrest(n).length, 0);
+  // CNPJ em branco no resto: completa pela Receita
+  ctx.consultaCnpj = async () => ({ razao_social:'Padaria Bom Pao Ltda', cep:'20040002', municipio:'RIO DE JANEIRO', uf:'RJ', codigo_municipio_ibge:3304557, opcao_pelo_simples:true });
+  ctx.buscarCep = async () => { throw new Error('não deveria'); };
+  await completarPrest(a);
+  assert.equal(a.razao, 'PADARIA BOM PAO LTDA'); assert.equal(a.regime, 'simples'); assert.equal(a.ibge, '3304557'); assert.equal(faltaPrest(a).length, 0);
+  assert.ok(faltaPrest(m).some(x => /IBGE/.test(x)), 'CPF sem CEP não entra');
+});
