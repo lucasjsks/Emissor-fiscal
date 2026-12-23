@@ -462,14 +462,25 @@ details.dsh-det summary{cursor:pointer;font-weight:600;color:#0A1630;padding:6px
 /* aviso aos clientes no centro da tela (manutenção, instabilidade — pedido do Lucas, 03/12/2026) */
 #modal.centro{align-items:center !important;padding:16px}
 #modal.centro .box{max-width:470px;border-radius:22px !important;text-align:center;padding:26px 24px 20px !important}
-.av-ic{width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:30px;margin:0 auto 10px}
-.av-ic.manutencao{background:#fff4d6}.av-ic.instabilidade{background:#fde4e1}.av-ic.geral{background:#e5efff}
-.av-tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.6px;padding:3px 10px;border-radius:99px;margin-bottom:6px}
-.av-tag.manutencao{background:#fff4d6;color:#8a5a00}.av-tag.instabilidade{background:#fde4e1;color:#b42318}.av-tag.geral{background:#e5efff;color:#1d4ed8}
-.av-box h2{margin:2px 0 8px;font-size:21px}
-.av-per{background:#F4F6FA;border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:13.5px;margin:0 0 10px}
-.av-txt{font-size:14px;line-height:1.5;color:#3b4557;white-space:pre-line;text-align:left;margin:0 0 14px}
-.av-rod{font-size:12px;color:#7a8597;margin-top:10px}
+.av-box{text-align:left}#modal.centro .box:has(.av-box){padding:0 !important;overflow:hidden;max-width:420px;display:flex;flex-direction:column;max-height:calc(100vh - 32px)}.av-box{display:flex;flex-direction:column;min-height:0;flex:1}
+.av-prev{background:#E3F6EA;color:#14653F;font-size:12px;font-weight:600;padding:7px 14px;text-align:center}
+.av-top{background:radial-gradient(130% 150% at 100% 0,#1d3a7a 0,#0A1630 60%);color:#fff;padding:18px 20px 16px;text-align:center;position:relative;overflow:hidden}
+.av-top:after{content:"";position:absolute;right:-50px;top:-60px;width:170px;height:170px;border-radius:50%;background:#C6F432;opacity:.09}
+.av-box.manutencao .av-top:after{background:#F2B33D;opacity:.14}.av-box.instabilidade .av-top:after{background:#E5534B;opacity:.16}
+.av-ic{width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:23px;margin:0 auto 8px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18)}
+.av-tag{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.12em;padding:3px 10px;border-radius:99px;margin-bottom:6px;background:rgba(198,244,50,.14);color:#C6F432}
+.av-box.manutencao .av-tag{background:rgba(242,179,61,.18);color:#FFD27A}.av-box.instabilidade .av-tag{background:rgba(229,83,75,.2);color:#FF9C95}
+.av-box h2{margin:0;font-size:18px;color:#fff;line-height:1.25}
+.av-per{display:inline-block;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:99px;padding:6px 14px;font-size:12.5px;color:#E5EBF7}.av-per b{color:#fff}
+.av-top,.av-prev,.av-pe{flex:0 0 auto}.av-corpo{padding:14px 18px 2px;overflow:auto;min-height:0;flex:1 1 auto}.av-pe{padding:10px 18px 12px;border-top:1px solid #EEF1F6;background:#fff}
+.av-txt{font-size:13.5px;line-height:1.5;color:#3b4557;margin:0 0 10px}.av-txt p{margin:0 0 9px}.av-txt p:last-child{margin-bottom:0}.av-txt b{color:#0A1630}
+.av-ul{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:6px}
+.av-ul li{position:relative;padding:7px 10px 7px 34px;background:#F4F6FA;border:1px solid #E7EBF2;border-radius:10px;font-size:13px;line-height:1.4}
+.av-ul li:before{content:"✓";position:absolute;left:9px;top:7px;width:17px;height:17px;border-radius:50%;background:#C6F432;color:#0A1630;font-weight:800;font-size:10.5px;display:grid;place-items:center}
+.av-box.manutencao .av-ul li:before{background:#FFE3A6}.av-box.instabilidade .av-ul li:before{background:#FDD5D1;content:"!"}
+.av-ok{padding:10px !important;font-size:14px !important;border-radius:12px !important}
+.av-zap{display:block;text-align:center;font-size:12px;color:#14865A;margin-top:8px;text-decoration:none;font-weight:600}.av-zap:hover{text-decoration:underline}
+@media(max-width:480px){.av-top{padding:16px 16px 14px}.av-box h2{font-size:17px}.av-corpo{padding:12px 16px 2px}.av-pe{padding:10px 16px 12px}}
 .av-l{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #eef1f5}.av-l:last-child{border-bottom:0}
 /* lista de Compras compacta (pedido do Lucas, 03/12/2026): uma linha por nota */
 .cp-top{padding-top:12px !important;padding-bottom:12px !important}
@@ -3157,15 +3168,29 @@ function avPeriodo(a){
   if (a.inicio) return `📅 A partir de <b>${avData(a.inicio)}</b>`;
   return a.fim ? `📅 Até <b>${avData(a.fim)}</b>` : '';
 }
+// texto do aviso com formatação simples (pedido do Lucas, 23/12/2026): linhas com • ou - viram lista, **negrito**, parágrafos separados por linha em branco
+function avTextoHtml(t){
+  const neg = x => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  const blocos = String(t || '').replace(/\r/g, '').split(/\n\s*\n/).map(b => b.split('\n').map(l => l.trim()).filter(Boolean)).filter(b => b.length);
+  return blocos.map(ls => {
+    const it = l => /^([•\-\*·]|\d+[.)])\s+/.test(l);
+    if (ls.every(it)) return `<ul class="av-ul">${ls.map(l => `<li>${neg(l.replace(/^([•\-\*·]|\d+[.)])\s+/, ''))}</li>`).join('')}</ul>`;
+    // parágrafo seguido de itens: separa
+    const out = []; let par = [], lis = [];
+    const fecha = () => { if (par.length){ out.push(`<p>${par.map(neg).join('<br>')}</p>`); par = []; } if (lis.length){ out.push(`<ul class="av-ul">${lis.map(x => `<li>${neg(x)}</li>`).join('')}</ul>`); lis = []; } };
+    ls.forEach(l => { if (it(l)){ if (par.length){ out.push(`<p>${par.map(neg).join('<br>')}</p>`); par = []; } lis.push(l.replace(/^([•\-\*·]|\d+[.)])\s+/, '')); } else { if (lis.length) fecha(); par.push(l); } });
+    fecha(); return out.join('');
+  }).join('');
+}
 function avisoHtml(a, previa){
   const t = AV_TIPOS[a.tipo] || AV_TIPOS.geral, k = AV_TIPOS[a.tipo] ? a.tipo : 'geral';
-  return `<div class="av-box">${previa ? '<div class="msg info" style="text-align:left;margin:0 0 12px">Prévia: é assim que o cliente vai ver ao abrir o sistema.</div>' : ''}
-    <div class="av-ic ${k}">${t.ic}</div><div class="av-tag ${k}">${esc(t.rot.toUpperCase())}${avSit(a) === 'andamento' && a.inicio ? ' · AGORA' : ''}</div>
-    <h2>${esc(a.titulo || t.tit)}</h2>
-    ${avPeriodo(a) ? `<div class="av-per">${avPeriodo(a)}</div>` : ''}
-    ${a.texto ? `<div class="av-txt">${esc(a.texto)}</div>` : ''}
-    <button class="btn pri block" data-act="${previa ? 'avFecharPrevia' : 'avEntendi'}" data-id="${esc(a.id || '')}">Entendi</button>
-    <div class="av-rod">Equipe NotaOne · dúvidas? Fale com o suporte pelo WhatsApp</div></div>`;
+  const zap = `https://wa.me/${SUPORTE_WHATS}?text=${encodeURIComponent('Olá! Vi o aviso "' + (a.titulo || t.tit) + '" no NotaOne e tenho uma dúvida.')}`;
+  return `<div class="av-box ${k}">${previa ? '<div class="av-prev">👁 Prévia: é assim que o cliente vai ver ao abrir o sistema.</div>' : ''}
+    <div class="av-top"><div class="av-ic">${t.ic}</div><div class="av-tag">${esc(t.rot.toUpperCase())}${avSit(a) === 'andamento' && a.inicio ? ' · AGORA' : ''}</div>
+      <h2>${esc(a.titulo || t.tit)}</h2></div>
+    ${a.texto ? `<div class="av-corpo"><div class="av-txt">${avTextoHtml(a.texto)}</div></div>` : ''}
+    <div class="av-pe"><button class="btn pri block av-ok" data-act="${previa ? 'avFecharPrevia' : 'avEntendi'}" data-id="${esc(a.id || '')}">Entendi 👍</button>
+      <a class="av-zap" href="${zap}" target="_blank" rel="noopener">💬 Ficou com dúvida? Fale com o suporte</a></div></div>`;
 }
 async function carregarAvisos(){
   if (!SB || !S.logado) return;
@@ -3212,6 +3237,7 @@ function renderFormAviso(){
   <div class="row"><div><label for="avIni">Começa em</label><input id="avIni" type="datetime-local" value="${avLocal(f.inicio)}"></div><div><label for="avFim">Termina em</label><input id="avFim" type="datetime-local" value="${avLocal(f.fim)}"></div></div>
   <p class="small">O aviso já aparece para os clientes a partir de agora (para eles se prepararem) e some sozinho quando passar o horário de término. Sem término, fica no ar até você clicar em Encerrar.</p>
   <label for="avTxt">Mensagem</label><textarea id="avTxt" rows="6">${esc(f.texto)}</textarea>
+  <p class="small" style="margin:4px 0 8px">Dica: linha que começa com <b>•</b> ou <b>-</b> vira um item com ✓; <b>**texto**</b> fica em negrito; deixe uma linha em branco entre os parágrafos.</p>
   <div id="errM"></div>
   <div class="actions"><button class="btn" data-act="fechar">Cancelar</button><button class="btn" data-act="avVerForm">Ver prévia</button><button class="btn pri" data-act="avSalvar">${f.id ? 'Salvar' : 'Publicar aviso'}</button></div>`);
   $('#mbox').classList.add('compacto');
