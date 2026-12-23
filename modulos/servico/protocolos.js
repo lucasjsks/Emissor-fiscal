@@ -333,23 +333,34 @@
   }
 
   /* ---------------- Início (administrador) ---------------- */
-  function inicioHtml(){
+  function inicioHtml(){ // visual novo (pedido do Lucas, 23/12/2026): faixa de destaque, cartões e listas do Início moderno do núcleo
     estilo();
     const L = todas(), hoje = hojeISO(), mes = hoje.slice(0, 7);
     const novas = L.filter(p => p.etapa === 'nova'), gerHoje = L.filter(p => (p.pego_em || '').slice(0, 10) === hoje), gerMes = L.filter(p => (p.pego_em || '').slice(0, 7) === mes), criadasMes = L.filter(p => (p.criado_em || '').slice(0, 7) === mes);
     const ids = [...new Set(L.filter(p => p.etapa === 'nova' || (p.pego_em || '').slice(0, 7) === mes).map(p => p.executor_id || '-'))];
     const porExec = ids.map(id => ({ id, nome:id === '-' ? 'Sem executor' : nomeExec(id), nov:novas.filter(p => (p.executor_id || '-') === id).length, ger:gerMes.filter(p => p.executor_id === id).length })).sort((a, b) => b.nov - a.nov || b.ger - a.ger);
     const meu = L.filter(p => p.executor_id === eu() && p.etapa !== 'nova' && aberto(p));
-    return `<div class="card"><div class="row" style="align-items:center"><h3 style="margin:0;flex:1">Demandas</h3>${souAdmin() ? '<button class="btn pri sm" data-act="prNovo" style="flex:0 0 auto">+ Nova demanda</button>' : ''}</div>
-      <div class="pr-stats" style="grid-template-columns:repeat(4,1fr)">
-        <div data-act="prFiltro" data-f="aguardando" data-ir="1" class="${novas.length ? 'warn' : ''}"><b>${novas.length}</b><span>aguardando executor</span></div>
-        <div data-act="prFiltro" data-f="gerados" data-ir="1"><b>${gerHoje.length}</b><span>protocolos gerados hoje</span></div>
-        <div data-act="prFiltro" data-f="gerados" data-ir="1"><b>${gerMes.length}</b><span>protocolos gerados no mês</span></div>
-        <div data-act="prFiltro" data-f="todos" data-ir="1"><b>${criadasMes.length}</b><span>demandas criadas no mês</span></div></div>
-      ${porExec.length ? `<h3 style="margin:14px 0 4px;font-size:14px">Por executor</h3>${porExec.map(x => `<div class="pr-ex" data-act="prVerExec" data-id="${esc(x.id)}"><div class="n"><b>${esc(x.nome)}</b><span>${x.nov ? `<b style="color:#b07800">${x.nov} aguardando pegar</b> · ` : ''}${x.ger} protocolo(s) gerado(s) no mês</span></div><span class="small">ver ›</span></div>`).join('')}` : ''}
-      ${novas.length ? `<h3 style="margin:12px 0 4px;font-size:14px">Aguardando executor</h3>${novas.slice(0, 8).map(p => `<div class="fin-l nt-l hoje" data-act="prVer" data-id="${esc(p.id)}"><div class="fin-v">${(p.criado_em || '').slice(8, 10)}/${(p.criado_em || '').slice(5, 7)}<small>${String(p.criado_em || '').slice(11, 16)}</small></div><div class="fin-d"><b>${esc(p.cliente_nome)} · ${esc(p.servico)}</b><span>${esc(nomeExec(p.executor_id))} · criada há ${Math.max(0, dias(String(p.criado_em).slice(0, 10), hoje))} dia(s)</span></div><div class="fin-r">${tagVis(p)}</div></div>`).join('')}` : ''}
-      ${meu.length ? `<h3 style="margin:12px 0 4px;font-size:14px">Executadas por mim</h3>${meu.slice(0, 6).map(p => `<div class="fin-l nt-l" data-act="prVer" data-id="${esc(p.id)}"><div class="fin-d"><b>${esc(p.cliente_nome)} · ${esc(p.servico)}</b><span>${esc(p.codigo)}${prazoSit(p) ? ' · ' + prazoSit(p).txt : ''}</span></div><div class="fin-r">${tagEtapa(p)}</div></div>`).join('')}` : ''}</div>`;
+    const dias7 = Array.from({ length:7 }, (_, k) => { const d = diaMais(hoje, k - 6); return { d, v:L.filter(p => (p.pego_em || '').slice(0, 10) === d).length }; });
+    const bts = (souAdmin() ? '<button class="hx-bt lime" data-act="prNovo">＋ Nova demanda</button>' : '') + '<button class="hx-bt" data-tab="pr_protocolos">Ver demandas</button>';
+    return `<div class="hx">
+      ${iniHero({ tag:'PROTOCOLOS', titulo:novas.length ? `<em>${novas.length}</em> ${novas.length === 1 ? 'demanda aguardando' : 'demandas aguardando'} executor` : 'Nenhuma demanda aguardando ✓',
+        sub:`${gerHoje.length} protocolo${gerHoje.length === 1 ? '' : 's'} gerado${gerHoje.length === 1 ? '' : 's'} hoje · ${gerMes.length} no mês · ${criadasMes.length} demanda${criadasMes.length === 1 ? '' : 's'} criada${criadasMes.length === 1 ? '' : 's'} no mês`, botoes:bts })}
+      <div class="hx-ks">
+        ${iniKpi('⏳', novas.length ? 'am' : 'vd', novas.length, 'aguardando', novas.length ? 'toque para ver' : 'tudo distribuído', 'data-act="prFiltro" data-f="aguardando" data-ir="1"')}
+        ${iniKpi('🎫', 'lm', gerHoje.length, 'gerados hoje', `média de ${Math.round(dias7.slice(0, 6).reduce((a, x) => a + x.v, 0) / 6)} por dia`, 'data-act="prFiltro" data-f="gerados" data-ir="1"')}
+        ${iniKpi('📅', 'az', gerMes.length, 'gerados no mês', 'gerados pelos executores', 'data-act="prFiltro" data-f="gerados" data-ir="1"')}
+        ${iniKpi('📝', 'vd', criadasMes.length, 'criadas no mês', `${L.filter(aberto).length} em aberto ao todo`, 'data-act="prFiltro" data-f="todos" data-ir="1"')}
+      </div>
+      <div class="hx-g"><div>
+        <div class="card"><div class="hx-ch"><h3>Protocolos gerados nos últimos 7 dias</h3><span class="small">${dias7.reduce((a, x) => a + x.v, 0)} no total</span></div>${iniBarras(dias7)}</div>
+        <div class="card"><div class="hx-ch"><h3>Por executor</h3><span class="small">no mês</span></div>${porExec.length ? `<div class="hx-list">${porExec.map(x => `<div class="hx-li" data-act="prVerExec" data-id="${esc(x.id)}">${iniAv(x.nome)}<div class="hx-lt"><b>${esc(x.nome)}</b><span>${x.ger} protocolo(s) gerado(s) no mês</span></div>${x.nov ? `<span class="tag w">${x.nov} aguardando</span>` : ''}<span class="small">ver ›</span></div>`).join('')}</div>` : '<p class="hx-vz">Nenhuma demanda no mês ainda.</p>'}</div>
+      </div><div>
+        <div class="card"><div class="hx-ch"><h3>Aguardando executor</h3>${novas.length > 8 ? `<span class="small">mostrando 8 de ${novas.length}</span>` : ''}</div>${novas.length ? `<div class="hx-list">${novas.slice(0, 8).map(p => `<div class="hx-li" data-act="prVer" data-id="${esc(p.id)}">${iniAv(p.cliente_nome)}<div class="hx-lt"><b>${esc(p.cliente_nome)} · ${esc(p.servico)}</b><span>${esc(nomeExec(p.executor_id))} · criada há ${Math.max(0, dias(String(p.criado_em).slice(0, 10), hoje))} dia(s)</span></div>${tagVis(p)}</div>`).join('')}</div>` : '<p class="hx-vz">Nenhuma demanda esperando. ✨</p>'}</div>
+        ${meu.length ? `<div class="card"><div class="hx-ch"><h3>Executadas por mim</h3></div><div class="hx-list">${meu.slice(0, 6).map(p => `<div class="hx-li" data-act="prVer" data-id="${esc(p.id)}">${iniAv(p.cliente_nome)}<div class="hx-lt"><b>${esc(p.cliente_nome)} · ${esc(p.servico)}</b><span>${esc(p.codigo)}${prazoSit(p) ? ' · ' + prazoSit(p).txt : ''}</span></div>${tagEtapa(p)}</div>`).join('')}</div></div>` : ''}
+      </div></div>
+    </div>`;
   }
+
   /* ---------------- Empresa → Serviços oferecidos e acompanhamento pelo cliente ---------------- */
   function empresaHtml(){
     if (!pode('empresa')) return '';

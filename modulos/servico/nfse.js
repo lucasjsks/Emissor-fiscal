@@ -793,26 +793,40 @@
   }
 
   /* ---------------- Início ---------------- */
-  function inicioHtml(){
+  function inicioHtml(){ // visual novo (pedido do Lucas, 23/12/2026): faixa de destaque, cartões e listas do Início moderno do núcleo
     estilo();
     const mes = mesAtual(), hoje = hojeISO(), L = notas(), aut = L.filter(n => valida(n) && (n.criada_em || '').slice(0, 7) === mes), prob = L.filter(problema), proc = L.filter(n => n.status === 'processando');
     const semCert = ativos().filter(c => certTxt(c)[1] === 'b'), venc = ativos().filter(c => certTxt(c)[1] === 'w');
-    const porEmp = ativos().map(c => ({ rot:nomeCli(c), v:aut.filter(n => n.cliente_id === c.id).reduce((a, n) => a + num(n.valor), 0) })).filter(x => x.v > 0).sort((a, b) => b.v - a.v);
-    return `<div class="card"><div class="row" style="align-items:center"><h3 style="margin:0;flex:1">Emissor de NFS-e</h3>${pode('emitir') && ativos().length ? '<button class="btn pri sm" data-act="nsNova" style="flex:0 0 auto">+ Nova NFS-e</button>' : ''}</div>
-      ${ambiente() !== 'producao' ? '<div class="msg warn" style="margin:8px 0 0">Ambiente de teste: as notas ainda não têm valor fiscal.</div>' : ''}
-      <div class="ns-stats">
-        <div data-act="nsIr" data-s="autorizada"><b>${L.filter(n => valida(n) && (n.criada_em || '').slice(0, 10) === hoje).length}</b><span>notas hoje</span></div>
-        <div data-act="nsIr" data-s="autorizada"><b>${aut.length}</b><span>notas no mês</span></div>
-        <div data-act="nsIr" data-s="autorizada"><b style="font-size:19px">${brl(aut.reduce((a, n) => a + num(n.valor), 0))}</b><span>em serviços no mês</span></div>
-        <div data-act="nsIr" data-s="problema" class="${prob.length ? 'bad' : ''}"><b>${prob.length}</b><span>com problema</span></div>
-        <div data-act="nsIrEmp"><b>${ativos().length}</b><span>empresas clientes</span></div></div>
-      ${!ativos().length && pode('empresa') ? '<div class="msg info" style="margin-top:10px">Primeiro passo: cadastre as empresas clientes do escritório. <button class="btn sm pri" data-act="nsEmpNova">+ Cadastrar empresa</button></div>' : ''}
-      ${semCert.length ? `<div class="msg err" style="margin-top:10px"><b>${semCert.length} empresa(s) sem certificado válido:</b> ${semCert.map(c => esc(nomeCli(c))).join(', ')}. ${pode('empresa') ? 'Envie em <b>Empresa → Emissor de NFS-e</b>.' : ''}</div>` : ''}
-      ${venc.length ? `<div class="msg warn" style="margin-top:10px">Certificado vence em até 30 dias: ${venc.map(c => esc(nomeCli(c))).join(', ')}.</div>` : ''}
-      ${proc.length ? `<p class="small" style="margin:10px 0 0">⏳ ${proc.length} nota(s) sendo processada(s) pela prefeitura.</p>` : ''}
-      ${prob.length ? `<h3 style="margin:12px 0 4px;font-size:14px">Notas com problema</h3>${prob.slice(0, 6).map(n => `<div class="fin-l nt-l vencido" data-act="nsVer" data-id="${esc(n.id)}"><div class="fin-d"><b>${esc(n.cliente_nome)} → ${esc((n.tomador || {}).nome || 'não identificado')}</b><span>${esc(((n.erro || {}).mensagem || '').slice(0, 90))}</span></div><div class="fin-r"><b>${brl(n.valor)}</b> ${tagSit(n)}</div></div>`).join('')}` : ''}
-      ${porEmp.length ? `<h3 style="margin:14px 0 4px;font-size:14px">Valor emitido no mês por empresa</h3>${dBarrasH(porEmp.slice(0, 10))}` : ''}</div>`;
+    const porEmp = ativos().map(c => ({ nome:nomeCli(c), v:aut.filter(n => n.cliente_id === c.id).reduce((a, n) => a + num(n.valor), 0) })).filter(x => x.v > 0).sort((a, b) => b.v - a.v);
+    const hojeN = L.filter(n => valida(n) && (n.criada_em || '').slice(0, 10) === hoje), totMes = aut.reduce((a, n) => a + num(n.valor), 0), totHoje = hojeN.reduce((a, n) => a + num(n.valor), 0);
+    const mesAnt = (() => { const [y, m] = mes.split('-').map(Number); return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7); })(), dia = hoje.slice(8, 10);
+    const totAnt = L.filter(n => valida(n) && (n.criada_em || '').slice(0, 7) === mesAnt && (n.criada_em || '').slice(8, 10) <= dia).reduce((a, n) => a + num(n.valor), 0);
+    const dias7 = Array.from({ length:7 }, (_, k) => { const d = diaMais(hoje, k - 6); return { d, v:L.filter(n => valida(n) && (n.criada_em || '').slice(0, 10) === d).length }; });
+    const bts = (pode('emitir') && ativos().length ? '<button class="hx-bt lime" data-act="nsNova">＋ Nova NFS-e</button>' : '') + '<button class="hx-bt" data-tab="ns_notas">Notas emitidas</button>' + (pode('empresa') ? '<button class="hx-bt" data-tab="ns_empresas">Prestadores</button>' : '');
+    const avisos = [...semCert.map(c => `<div class="hx-li" data-tab="empresa"><span class="hx-dot bad">!</span><div class="hx-lt"><b>${esc(nomeCli(c))}</b><span>sem certificado válido — a prefeitura recusa a nota</span></div><span class="small">${pode('empresa') ? 'enviar ›' : ''}</span></div>`),
+      ...venc.map(c => `<div class="hx-li" data-tab="empresa"><span class="hx-dot warn">▲</span><div class="hx-lt"><b>${esc(nomeCli(c))}</b><span>certificado vence em até 30 dias</span></div></div>`),
+      ...prob.slice(0, 6).map(n => `<div class="hx-li" data-act="nsVer" data-id="${esc(n.id)}"><span class="hx-dot bad">✕</span><div class="hx-lt"><b>${esc(n.cliente_nome)} → ${esc((n.tomador || {}).nome || 'não identificado')}</b><span>${esc(((n.erro || {}).mensagem || '').slice(0, 90))}</span></div><b class="num" style="font-size:13px">${brl(n.valor)}</b></div>`)];
+    return `<div class="hx">
+      ${ambiente() !== 'producao' ? '<div class="msg warn" style="margin:0">Ambiente de teste: as notas ainda não têm valor fiscal.</div>' : ''}
+      ${iniHero({ tag:'EMISSOR DE NFS-E', titulo:`<em>${brl(totMes)}</em> em serviços no mês${totAnt || totMes ? `<span class="hx-var">${iniVar(totMes, totAnt)} vs. mesmo período</span>` : ''}`,
+        sub:`${hojeN.length} nota${hojeN.length === 1 ? '' : 's'} hoje (${brl(totHoje)}) · ${aut.length} no mês · ${ativos().length} empresa${ativos().length === 1 ? '' : 's'} cliente${ativos().length === 1 ? '' : 's'}${proc.length ? ` · ⏳ ${proc.length} em processamento` : ''}`, botoes:bts })}
+      ${!ativos().length && pode('empresa') ? '<div class="msg info" style="margin:0">Primeiro passo: cadastre as empresas clientes do escritório. <button class="btn sm pri" data-act="nsEmpNova">+ Cadastrar empresa</button></div>' : ''}
+      <div class="hx-ks">
+        ${iniKpi('🧾', 'az', hojeN.length, 'notas hoje', brl(totHoje), 'data-act="nsIr" data-s="autorizada"')}
+        ${iniKpi('📅', 'lm', aut.length, 'notas no mês', `ticket médio ${brl(aut.length ? totMes / aut.length : 0)}`, 'data-act="nsIr" data-s="autorizada"')}
+        ${iniKpi(prob.length ? '✕' : '✅', prob.length ? 'vm' : 'vd', prob.length, 'com problema', prob.length ? 'toque para corrigir' : 'nenhuma recusada', 'data-act="nsIr" data-s="problema"')}
+        ${iniKpi('🏢', semCert.length ? 'am' : 'vd', ativos().length, 'empresas clientes', semCert.length ? `${semCert.length} sem certificado` : 'todas com certificado', 'data-act="nsIrEmp"')}
+      </div>
+      <div class="hx-g"><div>
+        <div class="card"><div class="hx-ch"><h3>Notas emitidas nos últimos 7 dias</h3><span class="small">${dias7.reduce((a, x) => a + x.v, 0)} no total</span></div>${iniBarras(dias7)}</div>
+        <div class="card"><div class="hx-ch"><h3>Valor emitido no mês por empresa</h3>${porEmp.length > 8 ? `<span class="small">8 de ${porEmp.length}</span>` : ''}</div>${porEmp.length ? iniPl(porEmp.slice(0, 8), brl) : '<p class="hx-vz">Nenhuma nota emitida neste mês ainda.</p>'}</div>
+      </div><div>
+        <div class="card"><div class="hx-ch"><h3>Precisa de atenção</h3>${avisos.length ? `<span class="tag ${semCert.length || prob.length ? 'b' : 'w'}">${avisos.length}</span>` : ''}</div>${avisos.length ? `<div class="hx-list">${avisos.join('')}</div>` : '<p class="hx-vz">Tudo em ordem: certificados válidos e nenhuma nota recusada. ✓</p>'}</div>
+        ${aut.length ? `<div class="card"><div class="hx-ch"><h3>Últimas notas emitidas</h3><button class="btn sm" data-tab="ns_notas">Ver todas</button></div><div class="hx-list">${aut.slice(0, 5).map(n => `<div class="hx-li" data-act="nsVer" data-id="${esc(n.id)}">${iniAv(n.cliente_nome)}<div class="hx-lt"><b>${esc(n.cliente_nome)} → ${esc((n.tomador || {}).nome || 'não identificado')}</b><span>${n.numero ? 'nº ' + esc(n.numero) + ' · ' : ''}${dataBR((n.criada_em || '').slice(0, 10))}</span></div><b class="num" style="font-size:13px">${brl(n.valor)}</b></div>`).join('')}</div></div>` : ''}
+      </div></div>
+    </div>`;
   }
+
 
   /* ---------------- NFS-e recebidas (pedido do Lucas, 08/12/2026) ----------------
      Notas de serviço em que as empresas clientes aparecem (principalmente serviços TOMADOS), buscadas pela Notaas
