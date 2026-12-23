@@ -211,6 +211,11 @@
   }
 
   /* ---------------- Mensalidades (recebidas, a receber, planos) ---------------- */
+  // listas curtas (pedido do Lucas, 23/12/2026: academia com muitos alunos deixava a tela comprida demais):
+  // filtro Atrasados/Vencem em 7 dias, busca por nome, 8 por vez com "Mostrar mais" e linhas compactas
+  const POR_VEZ = 8;
+  const semAcento = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const maisBtn = (resto, act) => resto > 0 ? `<div class="ac-mais"><button class="btn sm" data-act="${act}">Mostrar mais ${Math.min(resto, POR_VEZ)}</button><span class="small">faltam ${resto}</span></div>` : '';
   function vMensal(){
     estiloBase();
     const mes = S.acMes || hojeISO().slice(0, 7), M = mensais().filter(m => (m.pago_em || '').slice(0, 7) === mes).sort((a, b) => b.pago_em.localeCompare(a.pago_em));
@@ -218,16 +223,28 @@
     const pend = alunos().filter(a => ['atrasado','vencendo'].includes(situacao(a).k)).sort((a, b) => String(a.valido_ate).localeCompare(String(b.valido_ate)));
     const prev = pend.reduce((s, a) => s + valorCobrar(a, planoAc(a.plano_id)), 0);
     const meses = [...new Set([hojeISO().slice(0, 7), ...mensais().map(m => (m.pago_em || '').slice(0, 7))])].sort().reverse();
+    const atr = pend.filter(a => situacao(a).k === 'atrasado'), venc = pend.filter(a => situacao(a).k === 'vencendo');
+    const fil = S.acPF || (atr.length ? 'atrasado' : 'vencendo'), qp = semAcento(S.acPB);
+    const P = (fil === 'atrasado' ? atr : fil === 'vencendo' ? venc : pend).filter(a => !qp || semAcento(a.nome).includes(qp) || dig(a.cpf).includes(dig(qp) || '§'));
+    const limP = S.acPL || POR_VEZ, qr = semAcento(S.acRB);
+    const R = M.filter(m => !qr || semAcento(m.aluno_nome).includes(qr)), limR = S.acRL || POR_VEZ;
+    const chip = (k, rot, n, v) => `<button class="ac-chip ${fil === k ? 'on' : ''} ${k}" data-act="acPF" data-id="${k}">${rot} <b>${n}</b>${v != null ? `<small>${brl(v)}</small>` : ''}</button>`;
+    const soma = L => L.reduce((s, a) => s + valorCobrar(a, planoAc(a.plano_id)), 0);
     return `<h2>Mensalidades</h2>
     <div class="card"><div class="stats ac-stats"><div><b>${brl(tot)}</b>recebido no mês</div><div><b>${M.length}</b>pagamentos</div><div><b>${pend.length}</b>a receber (${brl(prev)})</div></div></div>
-    <div class="grid2 ac-g2"><div class="card"><h3 style="margin-top:0">A receber — atrasados e vencendo em 7 dias</h3>${pend.length ? `<div class="fin-lista">${pend.map(a => `
+    <div class="grid2 ac-g2 ac-ml"><div class="card"><h3 style="margin-top:0">A receber</h3>
+      ${pend.length ? `<div class="ac-chips">${chip('atrasado', 'Atrasados', atr.length, soma(atr))}${chip('vencendo', 'Vencem em 7 dias', venc.length, soma(venc))}${chip('todos', 'Todos', pend.length)}</div>
+      <input id="acPBusca" class="ac-busca" placeholder="Buscar aluno…" value="${esc(S.acPB || '')}" autocomplete="off">
+      ${P.length ? `<div class="fin-lista">${P.slice(0, limP).map(a => `
         <div class="fin-l nt-l ${situacao(a).k === 'atrasado' ? 'vencido' : 'hoje'}" data-act="acVerAluno" data-id="${esc(a.id)}"><div class="fin-v">${a.valido_ate ? a.valido_ate.slice(8, 10) + '/' + a.valido_ate.slice(5, 7) : '—'}<small>venc.</small></div>
           <div class="fin-d"><b>${esc(a.nome)}</b><span>${esc((planoAc(a.plano_id) || {}).nome || 'sem plano')} · ${brl(valorCobrar(a, planoAc(a.plano_id)))}</span></div>
-          <div class="fin-r">${tagSit(a)}${linkZap(a, 'sm')}${pode('caixa') ? `<button class="btn sm pri" data-act="acReceber" data-id="${esc(a.id)}">Receber</button>` : ''}</div></div>`).join('')}</div>` : '<p class="small">Ninguém atrasado nem vencendo. 🎉</p>'}</div>
+          <div class="fin-r">${tagSit(a)}${linkZap(a, 'sm')}${pode('caixa') ? `<button class="btn sm pri" data-act="acReceber" data-id="${esc(a.id)}">Receber</button>` : ''}</div></div>`).join('')}</div>${maisBtn(P.length - limP, 'acPMais')}` : '<p class="small">Nenhum aluno neste filtro.</p>'}`
+      : '<p class="small">Ninguém atrasado nem vencendo. 🎉</p>'}</div>
       <div><div class="card"><div class="row" style="align-items:center"><h3 style="margin:0;flex:1">Recebidas</h3><select id="acMesSel" style="flex:0 0 auto;width:auto">${meses.map(m => `<option value="${m}" ${m === mes ? 'selected' : ''}>${m.slice(5)}/${m.slice(0, 4)}</option>`).join('')}</select></div>
-        ${M.length ? `<div class="fin-lista">${M.map(m => `<div class="fin-l pago"><div class="fin-v">${m.pago_em.slice(8, 10)}/${m.pago_em.slice(5, 7)}<small>${m.pago_em.slice(11, 16)}</small></div>
+        ${M.length ? `<input id="acRBusca" class="ac-busca" placeholder="Buscar aluno…" value="${esc(S.acRB || '')}" autocomplete="off">
+        ${R.length ? `<div class="fin-lista">${R.slice(0, limR).map(m => `<div class="fin-l pago"><div class="fin-v">${m.pago_em.slice(8, 10)}/${m.pago_em.slice(5, 7)}<small>${m.pago_em.slice(11, 16)}</small></div>
           <div class="fin-d" data-act="acVerAluno" data-id="${esc(m.aluno_id)}"><b>${esc(m.aluno_nome)}</b><span>${esc(m.plano_nome || '')} · ${esc(PAG_NOME[m.forma] || 'Outros')} · até ${dataBR(m.ate)}</span></div>
-          <div class="fin-r"><b class="num">${brl(m.valor)}</b></div></div>`).join('')}</div>` : '<p class="small">Nenhum pagamento neste mês.</p>'}</div>
+          <div class="fin-r"><b class="num">${brl(m.valor)}</b></div></div>`).join('')}</div>${maisBtn(R.length - limR, 'acRMais')}` : '<p class="small">Nenhum aluno com esse nome neste mês.</p>'}` : '<p class="small">Nenhum pagamento neste mês.</p>'}</div>
     </div></div>`;
   }
   function formPlano(p){
@@ -360,7 +377,13 @@
     if (document.getElementById('acBaseCss')) return;
     const st = document.createElement('style'); st.id = 'acBaseCss';
     st.textContent = `.ac-stats{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}.ac-stats>div{min-width:0}
-.ac-g2>*{min-width:0}.ac-g2 .fin-d{min-width:0}.ac-g2 .fin-d b,.ac-g2 .fin-d span{overflow-wrap:anywhere}`;
+.ac-g2>*{min-width:0}.ac-g2 .fin-d{min-width:0}.ac-g2 .fin-d b,.ac-g2 .fin-d span{overflow-wrap:anywhere}
+.ac-ml .fin-l{padding-top:6px!important;padding-bottom:6px!important;min-height:0!important}.ac-ml .fin-d span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal!important}
+.ac-ml .fin-v{font-size:13px}.ac-ml .fin-d b{font-size:14px}.ac-ml h3{margin-bottom:8px}
+.ac-chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}.ac-chip{border:1px solid var(--line,#E3E7EF);background:#fff;border-radius:999px;padding:5px 11px;font-size:12.5px;cursor:pointer;color:inherit;display:inline-flex;gap:5px;align-items:baseline}
+.ac-chip small{opacity:.7;font-size:11px}.ac-chip.on{background:#0A1630;color:#fff;border-color:#0A1630}.ac-chip.atrasado b{color:#C0392B}.ac-chip.on b{color:#C6F432}
+.ac-busca{margin:0 0 8px!important;padding:7px 11px!important;font-size:13.5px!important}
+.ac-mais{display:flex;align-items:center;gap:10px;justify-content:center;margin-top:8px}`;
     document.head.appendChild(st);
   }
   function estiloDash(){
@@ -492,6 +515,7 @@ details.acd-det summary{cursor:pointer;font-weight:600;color:#0A1630;padding:6px
   document.addEventListener('input', ev => {
     const t = ev.target; if (!modServ() || modServ().id !== 'academia') return;
     if (t.id === 'acBusca'){ S.acBusca = t.value; render(); }
+    else if (t.id === 'acPBusca' || t.id === 'acRBusca'){ const k = t.id === 'acPBusca' ? 'P' : 'R'; S['ac' + k + 'B'] = t.value; S['ac' + k + 'L'] = 0; render(); const c = $('#' + t.id); if (c){ c.focus(); c.setSelectionRange(c.value.length, c.value.length); } }
     else if (t.id === 'acCkBusca'){ S.acCk = t.value; render(); }
     else if (t.id === 'acRDe') atualizarAte();
     else if (t.id === 'acDescV') atualizarMensalAluno();
@@ -504,7 +528,7 @@ details.acd-det summary{cursor:pointer;font-weight:600;color:#0A1630;padding:6px
       const p = planoAc(val('acRPlano')), r = S.acRec || {}, a = alunos().find(x => x.id === (r.aluno || {}).id) || r.aluno || {};
       const mensal = p && p.id === a.plano_id && mensalDoAluno(a) ? mensalDoAluno(a) : comDesconto((p || {}).valor, a.desconto); // trocou de plano: o desconto do aluno continua valendo
       if ($('#acRValor')) $('#acRValor').value = brl(r2(mensal * (+val('acRMeses') || 1))); atualizarAte(); }
-    else if (t.id === 'acMesSel'){ S.acMes = t.value; render(); }
+    else if (t.id === 'acMesSel'){ S.acMes = t.value; S.acRL = 0; render(); }
   });
 
   async function acoes(a, t, id){
@@ -513,6 +537,9 @@ details.acd-det summary{cursor:pointer;font-weight:600;color:#0A1630;padding:6px
       case 'acEditAluno': formAluno({ ...alunos().find(x => x.id === id) }); return true;
       case 'acSalvarAluno': await salvarAluno(id); return true;
       case 'acVerAluno': verAluno(id); return true;
+      case 'acPF': S.acPF = id; S.acPL = 0; render(); return true;
+      case 'acPMais': S.acPL = (S.acPL || POR_VEZ) + POR_VEZ; render(); return true;
+      case 'acRMais': S.acRL = (S.acRL || POR_VEZ) + POR_VEZ; render(); return true;
       case 'acDelAluno': if (confirm('Excluir este aluno? Os pagamentos e treinos dele continuam registrados.')){ if (await safe(() => del('ac_alunos', id), 'Aluno excluído.')) closeModal(); } return true;
       case 'acRelAba': S.acRelAba = t.dataset.a; S.relAba = 'ac_' + t.dataset.a; S.relTudo = false; render(); return true;
       case 'acFiltro': S.acFiltro = t.dataset.f; if (t.dataset.ir) S.tab = 'ac_alunos'; render(); return true;
