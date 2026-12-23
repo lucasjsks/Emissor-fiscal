@@ -268,6 +268,10 @@ const ctx = { window:{}, S:{}, isoNow:() => '2026-12-02T10:00:00-03:00', num:v =
   dataBR:d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '', brl:v => 'R$ ' + (Number(v) || 0).toFixed(2).replace('.', ','), emp:() => ({}),
   numRS:v => { const s = String(v || '').replace(/R\$\s?/, '').trim(); if (!s) return NaN; return s.includes(',') ? Number(s.replace(/\./g, '').replace(',', '.')) : parseFloat(s); } };
 vm.createContext(ctx);
+{ // fmtDoc, cpfOk e cnpjOk do núcleo (ficam juntos no index.html)
+  const nucleo = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), i = nucleo.indexOf('function fmtDoc(');
+  vm.runInContext(nucleo.slice(i, nucleo.indexOf('\nfunction', nucleo.indexOf('function cnpjOk(')) + 1), ctx);
+}
 vm.runInContext(readFileSync(new URL('../modulos/servico/nfse.js', import.meta.url), 'utf8'), ctx);
 const mod = ctx.window.NOTAONE_MODULOS[0]();
 test('nfse (tela): registro do módulo', () => {
@@ -330,4 +334,53 @@ test('nfse: XMLs da competência num ZIP (por empresa e de todas), funcionário 
   assert.ok(zt.includes('Padaria - 11222333000181/NFSe-7.xml') && zt.includes('Clinica - 22333444000172/NFSe-1.xml'), 'uma pasta por empresa');
   assert.match((await tela('t1', { acao:'xml_zip', cliente_id:CLI.id, mes:'2026-09' })).body.erro, /Nenhuma nota/);
   globalThis.fetch = base;
+});
+
+test('importação de tomadores por planilha: cabeçalho, zeros, repetidos, atualização sem apagar', () => {
+  const { lerPlanilhaTom } = mod._teste;
+  assert.ok(lerPlanilhaTom([['a', 'b'], ['1', '2']], []).erro);
+  const ja = [{ id:'11222333000181', doc:'11222333000181', nome:'Antigo', email:'velho@x.com', endereco:{ cidade:'Niterói', uf:'RJ' } }];
+  const r = lerPlanilhaTom([
+    ['CPF ou CNPJ *', 'Nome / razão social *', 'Inscrição municipal', 'E-mail', 'WhatsApp', 'CEP', 'Rua', 'Número', 'Bairro', 'Cidade', 'UF'],
+    ['11.222.333/0001-81', 'Novo Nome', '', '', '', '', '', '', '', '', ''],
+    [52998224725, 'Maria', '', 'MARIA@X.COM', '21999990000', 20040002, 'Av', '1', 'Centro', 'Rio de Janeiro', 'rj'],
+    [3018337026, 'CPF sem zero', '', '', '', '', '', '', '', '', ''],
+    ['', '', '', '', '', '', '', '', '', '', ''],
+    ['123', 'Errado', '', '', '', '', '', '', '', '', ''],
+    ['529.982.247-25', 'Repetida', '', '', '', '', '', '', '', '', ''],
+    ['39053344705', 'X', '', '', '', '', '', '', '', '', ''],
+  ], ja);
+  assert.equal(r.itens.length, 3); assert.equal(r.novos, 2); assert.equal(r.atualiza, 1);
+  const a = r.itens[0]; assert.equal(a.nome, 'Novo Nome'); assert.equal(a.email, 'velho@x.com'); assert.equal(a.endereco.cidade, 'Niterói');
+  const m = r.itens[1]; assert.equal(m.doc, '52998224725'); assert.equal(m.email, 'maria@x.com'); assert.equal(m.endereco.uf, 'RJ'); assert.equal(m.endereco.cep, '20040002');
+  assert.equal(r.itens[2].doc, '03018337026');
+  assert.equal(r.erros.map(e => e.linha).join(), '6,7,8');
+});
+
+test('importação de prestadores por planilha: regime por texto, já cadastrada, erros e Receita', async () => {
+  const { lerPlanilhaPrest, completarPrest, faltaPrest } = mod._teste;
+  assert.ok(lerPlanilhaPrest([['x']], []).erro);
+  const cab = ['CNPJ ou CPF *', 'Razão social', 'Nome fantasia', 'Inscrição municipal', 'Regime tributário', 'ISS no Simples', 'Alíquota do Simples (%)', 'Regime especial do ISS', 'E-mail', 'Telefone', 'CEP', 'Rua', 'Número', 'Bairro', 'Cidade', 'UF', 'Código IBGE', 'Código do serviço (6 dígitos)', 'Alíquota do ISS (%)', 'Descrição padrão do serviço'];
+  const r = lerPlanilhaPrest([cab,
+    ['11.222.333/0001-81', '', '', '123', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''],
+    ['11444777000161', 'MERCADO', '', '', 'Lucro Real', '', '', 'Sociedade de profissionais', '', '', '20040-002', '', '', '', 'Rio', 'rj', '3304557', 171901, 5, 'Consultoria'],
+    ['52998224725', 'Maria', '', '', 'Simples - excesso de sublimite', 'No DAS', '6,5', '', '', '', '', '', '', '', '', '', '', '', '', ''],
+    ['39053344705', 'Fulano', '', '', 'Lucro Imaginário', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''],
+    ['123', 'Errada'],
+    ['11222333000181', 'Repetida'],
+  ], [{ doc:'11444777000161' }]);
+  assert.equal(r.jaCad.length, 1); assert.equal(r.itens.length, 2);
+  assert.equal(r.erros.map(e => e.linha).join(), '5,6,7');
+  const m = r.itens[1].c; assert.equal(m.regime, 'excesso'); assert.equal(m.regime_iss, 2, 'excesso paga o ISS fora'); assert.equal(m.aliquota_simples, 6.5);
+  const a = r.itens[0].c; assert.equal(a.regime, ''); assert.equal(a.im, '123');
+  // Lucro Real vira regime normal com PIS/COFINS 1,65/7,6
+  const r2 = lerPlanilhaPrest([cab, ['11444777000161', 'MERCADO', '', '', 'Lucro Real', '', '', 'Sociedade de profissionais', '', '', '20040-002', '', '', '', 'Rio', 'rj', '3304557', 171901, 5, 'Consultoria']], []);
+  const n = r2.itens[0].c; assert.equal(n.regime, 'normal'); assert.equal(n.padrao.aliq_cofins, 7.6); assert.equal(n.regime_especial, 6); assert.equal(n.padrao.codigo, '171901'); assert.equal(n.padrao.aliquota, 5); assert.equal(n.uf, 'RJ');
+  assert.equal(faltaPrest(n).length, 0);
+  // CNPJ em branco no resto: completa pela Receita
+  ctx.consultaCnpj = async () => ({ razao_social:'Padaria Bom Pao Ltda', cep:'20040002', municipio:'RIO DE JANEIRO', uf:'RJ', codigo_municipio_ibge:3304557, opcao_pelo_simples:true });
+  ctx.buscarCep = async () => { throw new Error('não deveria'); };
+  await completarPrest(a);
+  assert.equal(a.razao, 'PADARIA BOM PAO LTDA'); assert.equal(a.regime, 'simples'); assert.equal(a.ibge, '3304557'); assert.equal(faltaPrest(a).length, 0);
+  assert.ok(faltaPrest(m).some(x => /IBGE/.test(x)), 'CPF sem CEP não entra');
 });

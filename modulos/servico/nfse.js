@@ -354,7 +354,7 @@
   function vEmpresas(){
     estilo();
     const C = clientes(), at = ativos().length, mes = mesAtual();
-    return `<div class="row" style="align-items:center"><h2 style="flex:1">Prestadores de serviços</h2>${pode('empresa') ? `<button class="btn pri" data-act="nsEmpNova" style="flex:0 0 auto">+ Novo prestador</button>` : ''}</div>
+    return `<div class="row" style="align-items:center"><h2 style="flex:1">Prestadores de serviços</h2>${pode('empresa') ? `<button class="btn" data-act="nsEmpImportar" style="flex:0 0 auto">⤒ Importar planilha</button><button class="btn pri" data-act="nsEmpNova" style="flex:0 0 auto">+ Novo prestador</button>` : ''}</div>
     <p class="small" style="margin:-4px 0 10px"><b>${at}</b> empresa(s) ativa(s). Cada empresa emite a própria NFS-e pelo Emissor Nacional.</p>
     ${C.length ? `<div class="card"><div class="fin-lista">${C.map(c => { const [ct, ck] = certTxt(c), nm = notas().filter(n => n.cliente_id === c.id && valida(n) && (n.criada_em || '').slice(0, 7) === mes);
       return `<div class="fin-l nt-l ${c.ativo === false ? 'ns-off' : ''}" data-act="nsEmpVer" data-id="${esc(c.id)}">
@@ -566,7 +566,7 @@
   function vTomadores(){
     const q = (S.nsTomBusca || '').trim().toLowerCase();
     const L = tomadores().filter(x => !q || [x.nome, x.doc, x.email].some(v => String(v || '').toLowerCase().includes(q)) || (dig(q) && dig(x.doc).includes(dig(q))));
-    return `<div class="row" style="align-items:center"><h2 style="flex:1">Tomadores de serviços</h2><button class="btn pri" data-act="nsTomNovo" style="flex:0 0 auto">+ Novo tomador</button></div>
+    return `<div class="row" style="align-items:center"><h2 style="flex:1">Tomadores de serviços</h2><button class="btn" data-act="nsTomImportar" style="flex:0 0 auto">⤒ Importar planilha</button><button class="btn pri" data-act="nsTomNovo" style="flex:0 0 auto">+ Novo tomador</button></div>
     <p class="small" style="margin:-4px 0 10px">Quem contrata os serviços das empresas clientes. O tomador também é guardado sozinho ao emitir a nota.</p>
     <div class="card"><input id="nsTomBusca" placeholder="Buscar por nome, CPF/CNPJ ou e-mail…" value="${esc(S.nsTomBusca || '')}" autocomplete="off"></div>
     <div class="card">${L.length ? `<div class="fin-lista">${L.slice(0, 100).map(x => `<div class="fin-l nt-l" data-act="nsTomEditar" data-id="${esc(x.id)}"><div class="fin-d"><b>${esc(x.nome || '(sem nome)')}</b><span>${fmtDoc(x.doc)}${x.email ? ' · ' + esc(x.email) : ''}${x.telefone ? ' · ' + esc(x.telefone) : ''}</span></div><div class="fin-r"><span class="small">${notas().filter(n => (n.tomador || {}).doc === x.doc && valida(n)).length} nota(s)</span></div></div>`).join('')}</div>` : '<p class="empty">Nenhum tomador ainda.</p>'}</div>`;
@@ -592,6 +592,195 @@
       endereco:{ cep:dig(val('ntCep')), logradouro:val('ntLog'), numero:val('ntNum'), bairro:val('ntBai'), cidade:val('ntCid'), uf:val('ntUf').toUpperCase() }, atualizado_em:isoNow() };
     t.disabled = true;
     if (await safe(() => put('ns_tomadores', x), 'Tomador salvo.')) closeModal(); else t.disabled = false;
+  }
+  /* importação de tomadores em lote por planilha (pedido do Lucas, 23/12/2026) */
+  const MODELO_TOM = '/modelos/importar-tomadores-nfse.xlsx';
+  const semAc = t => String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  // cabeçalho da planilha → campo (aceita variações comuns)
+  const COLS_TOM = [['doc', ['cpf ou cnpj', 'cpf cnpj', 'cnpj cpf', 'cnpj', 'cpf', 'documento']], ['nome', ['nome razao social', 'razao social', 'nome', 'cliente', 'tomador']],
+    ['im', ['inscricao municipal', 'im']], ['email', ['e mail', 'email']], ['telefone', ['whatsapp', 'telefone', 'celular', 'fone']], ['cep', ['cep']],
+    ['logradouro', ['rua', 'logradouro', 'endereco']], ['numero', ['numero', 'n', 'nro']], ['bairro', ['bairro']], ['cidade', ['cidade', 'municipio']], ['uf', ['uf', 'estado']]];
+  const campoTom = h => { h = semAc(h).replace(/ obrigatorio$/, ''); const c = COLS_TOM.find(([, v]) => v.includes(h)); return c ? c[0] : null; };
+  const txtCel = v => v == null ? '' : typeof v === 'number' ? String(Math.round(v)) : String(v).trim();
+  // linhas = matriz da planilha (1ª linha com "CPF ou CNPJ" e "Nome" é o cabeçalho); devolve o que entra, o que atualiza e os erros
+  function lerPlanilhaTom(linhas, existentes){
+    const L = (linhas || []).map(r => (r || []).map(txtCel));
+    const iCab = L.findIndex(r => { const c = r.map(campoTom); return c.includes('doc') && c.includes('nome'); });
+    if (iCab < 0) return { erro:'Não achei o cabeçalho da planilha. Use o modelo do NotaOne (colunas "CPF ou CNPJ" e "Nome / razão social").' };
+    const mapa = L[iCab].map(campoTom), ja = new Map((existentes || []).map(x => [x.doc, x])), vistos = new Set();
+    const itens = [], erros = []; let novos = 0, atualiza = 0;
+    L.slice(iCab + 1).forEach((r, k) => {
+      const o = {}; mapa.forEach((c, i) => { if (c && o[c] == null) o[c] = r[i] || ''; });
+      if (!Object.values(o).some(v => v)) return; // linha vazia
+      const linha = iCab + k + 2; let d = dig(o.doc);
+      if (d.length && d.length < 11) d = d.padStart(11, '0'); // CPF que o Excel guardou como número (perde o zero da frente)
+      if (d.length > 11 && d.length < 14) d = d.padStart(14, '0');
+      if (!docOk(d)) return erros.push({ linha, msg:`CPF/CNPJ inválido (${o.doc || 'vazio'})` });
+      if ((o.nome || '').length < 2) return erros.push({ linha, msg:'falta o nome' });
+      if (vistos.has(d)) return erros.push({ linha, msg:`${fmtDoc(d)} repetido na planilha` });
+      vistos.add(d);
+      const uf = (o.uf || '').toUpperCase();
+      if (uf && !/^[A-Z]{2}$/.test(uf)) return erros.push({ linha, msg:`UF inválida (${o.uf})` });
+      const antigo = ja.get(d), ea = (antigo || {}).endereco || {}, pega = (v, a) => v || a || '';
+      const x = { ...(antigo || {}), id:d, doc:d, nome:o.nome, im:pega(o.im, (antigo || {}).im), email:pega((o.email || '').toLowerCase(), (antigo || {}).email), telefone:pega(o.telefone, (antigo || {}).telefone),
+        endereco:{ cep:pega(dig(o.cep).padStart(dig(o.cep) ? 8 : 0, '0'), ea.cep), logradouro:pega(o.logradouro, ea.logradouro), numero:pega(o.numero, ea.numero), bairro:pega(o.bairro, ea.bairro), cidade:pega(o.cidade, ea.cidade), uf:pega(uf, ea.uf) } };
+      if (antigo) atualiza++; else novos++;
+      itens.push(x);
+    });
+    return { itens, erros, novos, atualiza };
+  }
+  function formImportarTom(){
+    S.nsImp = null;
+    openModal(`${mhead('Importar tomadores por planilha')}
+      <ol class="small" style="margin:0 0 10px;padding-left:18px;line-height:1.6">
+        <li><a href="${MODELO_TOM}" download>⤓ Baixe a planilha modelo</a> e preencha uma linha por cliente (só <b>CPF ou CNPJ</b> e <b>Nome</b> são obrigatórios).</li>
+        <li>Salve e escolha o arquivo abaixo (.xlsx, .xls ou .csv).</li>
+        <li>Confira o resumo e clique em <b>Importar</b>. Quem já está cadastrado é atualizado (campo vazio na planilha não apaga o que já existe).</li></ol>
+      <input type="file" id="nsImpArq" accept=".xlsx,.xls,.csv">
+      <div id="nsImpPrev"></div><div id="errM"></div>`);
+    $('#mbox').classList.add('compacto');
+    $('#nsImpArq').onchange = () => lerArquivoTom($('#nsImpArq').files[0]);
+  }
+  async function lerArquivoTom(f){
+    const box = $('#nsImpPrev'); if (!f || !box) return;
+    box.innerHTML = '<div class="msg info">Lendo a planilha…</div>';
+    try {
+      const X = await loadXlsx(), wb = X.read(await f.arrayBuffer(), { type:'array', raw:false });
+      const nomeAba = wb.SheetNames.find(n => semAc(n) === 'tomadores') || wb.SheetNames[0];
+      const r = lerPlanilhaTom(X.utils.sheet_to_json(wb.Sheets[nomeAba], { header:1, raw:true, defval:'' }), tomadores());
+      if (r.erro){ S.nsImp = null; return box.innerHTML = `<div class="msg err">${esc(r.erro)}</div>`; }
+      S.nsImp = r;
+      box.innerHTML = `<div class="msg ${r.itens.length ? 'ok' : 'warn'}" style="margin-top:10px"><b>${r.itens.length}</b> tomador(es) prontos para importar: ${r.novos} novo(s) e ${r.atualiza} já cadastrado(s) que serão atualizados.</div>
+        ${r.erros.length ? `<div class="msg warn"><b>${r.erros.length} linha(s) não vão entrar</b> (corrija na planilha e importe de novo):<br>${r.erros.slice(0, 15).map(e => `• linha ${e.linha}: ${esc(e.msg)}`).join('<br>')}${r.erros.length > 15 ? `<br>… e mais ${r.erros.length - 15}` : ''}</div>` : ''}
+        ${r.itens.length ? `<div class="fin-lista" style="max-height:180px;overflow:auto;margin:8px 0">${r.itens.slice(0, 50).map(x => `<div class="fin-l nt-l"><div class="fin-d"><b>${esc(x.nome)}</b><span>${fmtDoc(x.doc)}${x.endereco.cidade ? ' · ' + esc(x.endereco.cidade) + '/' + esc(x.endereco.uf) : ''}</span></div></div>`).join('')}</div>
+        <div class="actions"><button class="btn pri" data-act="nsTomImpOk">Importar ${r.itens.length} tomador(es)</button></div>` : ''}`;
+    } catch(err){ S.nsImp = null; box.innerHTML = `<div class="msg err">Não consegui ler o arquivo: ${esc(err.message)}</div>`; }
+  }
+  async function importarTom(t){
+    const r = S.nsImp; if (!r || !r.itens.length) return;
+    t.disabled = true; let ok = 0; const falhas = [];
+    for (const x of r.itens){
+      t.textContent = `Importando… ${ok + falhas.length + 1} de ${r.itens.length}`;
+      try { await put('ns_tomadores', { ...x, atualizado_em:isoNow(), importado_em:isoNow() }); ok++; } catch(err){ falhas.push(x.nome + ': ' + err.message); }
+    }
+    S.nsImp = null;
+    if (falhas.length){ $('#errM').innerHTML = `<div class="msg warn">${ok} importado(s). Não entraram:<br>${falhas.slice(0, 10).map(esc).join('<br>')}</div>`; t.remove(); render(); return; }
+    closeModal(); toast(`${ok} tomador(es) importado(s).`); render();
+  }
+  /* importação de prestadores (empresas clientes do escritório) em lote por planilha (pedido do Lucas, 23/12/2026) */
+  const MODELO_PREST = '/modelos/importar-prestadores-nfse.xlsx';
+  const COLS_PREST = [['doc', ['cnpj ou cpf', 'cpf ou cnpj', 'cnpj', 'cpf', 'documento']], ['razao', ['razao social', 'nome razao social', 'nome']], ['fantasia', ['nome fantasia', 'fantasia']],
+    ['im', ['inscricao municipal', 'im']], ['regime', ['regime tributario', 'regime']], ['regime_iss', ['iss no simples', 'como paga o iss no simples', 'iss simples']], ['aliquota_simples', ['aliquota do simples', 'aliquota do simples %', 'aliquota simples']],
+    ['regime_especial', ['regime especial do iss', 'regime especial']], ['email', ['e mail', 'email']], ['telefone', ['telefone', 'whatsapp', 'celular', 'fone']], ['cep', ['cep']],
+    ['logradouro', ['rua', 'logradouro', 'endereco']], ['numero', ['numero', 'n', 'nro']], ['bairro', ['bairro']], ['municipio', ['cidade', 'municipio']], ['uf', ['uf', 'estado']], ['ibge', ['codigo ibge', 'ibge', 'codigo ibge do municipio']],
+    ['codigo', ['codigo do servico', 'codigo do servico 6 digitos', 'ctribnac', 'item da lista']], ['aliquota', ['aliquota do iss', 'aliquota do iss %', 'aliquota iss']], ['descricao', ['descricao padrao do servico', 'descricao do servico', 'descricao padrao', 'descricao']],
+    ['nbs', ['nbs']], ['cst_ibscbs', ['cst ibs cbs', 'cst do ibs cbs']], ['cclasstrib', ['cclasstrib']], ['indop', ['cindop', 'indicador da operacao']]];
+  const campoPrest = h => { h = semAc(h).replace(/ obrigatorio$/, ''); const c = COLS_PREST.find(([, v]) => v.includes(h)); return c ? c[0] : null; };
+  // texto da planilha → código do sistema
+  const regimeTxt = t => { t = semAc(t); if (!t) return ''; if (/mei|microempreendedor/.test(t)) return 'mei'; if (/excesso|sublimite/.test(t)) return 'excesso';
+    if (/presumido/.test(t)) return 'presumido'; if (/real/.test(t)) return 'real'; if (/normal/.test(t)) return 'normal'; if (/simples/.test(t)) return 'simples'; return '?'; };
+  const regIssTxt = t => { t = semAc(t); if (!t) return 0; if (/^[123]$/.test(t)) return +t; if (/federais e iss fora|tudo fora/.test(t)) return 3; if (/fora|prefeitura/.test(t)) return 2; if (/das/.test(t)) return 1; return -1; };
+  const regEspTxt = t => { t = semAc(t); if (!t || /nenhum/.test(t)) return 0; if (/^[0-6]$/.test(t)) return +t;
+    const k = [['coopera', 1], ['estimativa', 2], ['microempresa municipal', 3], ['notario|registrador|cartorio', 4], ['autonomo', 5], ['sociedade de profissionais', 6]].find(([r]) => new RegExp(r).test(t)); return k ? k[1] : -1; };
+  const pctTxt = v => { if (v === '' || v == null) return ''; if (typeof v === 'number') return v > 0 && v < 1 ? r2(v * 100) : r2(v); const n = num(String(v).replace('%', '').replace(/\s/g, '')); return isNaN(n) ? NaN : n; };
+  // linhas = matriz da planilha; devolve as empresas a cadastrar (ainda sem os dados da Receita/CEP), as que já existem e os erros por linha
+  function lerPlanilhaPrest(linhas, existentes){
+    const L = (linhas || []).map(r => (r || []).map(v => typeof v === 'number' ? v : txtCel(v)));
+    const iCab = L.findIndex(r => { const c = r.map(campoPrest); return c.includes('doc') && c.includes('razao'); });
+    if (iCab < 0) return { erro:'Não achei o cabeçalho da planilha. Use o modelo do NotaOne (colunas "CNPJ ou CPF" e "Razão social").' };
+    const mapa = L[iCab].map(campoPrest), ja = new Set((existentes || []).map(x => x.doc)), vistos = new Set();
+    const itens = [], erros = [], jaCad = [];
+    L.slice(iCab + 1).forEach((r, k) => {
+      const o = {}; mapa.forEach((c, i) => { if (c && o[c] == null) o[c] = r[i] == null ? '' : r[i]; });
+      const t = c => txtCel(o[c]);
+      if (!mapa.some((c, i) => c && txtCel(r[i]))) return; // linha vazia
+      const linha = iCab + k + 2, err = m => erros.push({ linha, msg:m });
+      let d = dig(t('doc')); if (d.length > 11 && d.length < 14) d = d.padStart(14, '0'); else if (d.length && d.length < 11) d = d.padStart(11, '0');
+      if (!docOk(d)) return err(`CNPJ/CPF inválido (${t('doc') || 'vazio'})`);
+      if (vistos.has(d)) return err(`${fmtDoc(d)} repetido na planilha`);
+      vistos.add(d);
+      if (ja.has(d)) return jaCad.push({ linha, doc:d, nome:t('fantasia') || t('razao') });
+      let reg = regimeTxt(t('regime')); if (reg === '?') return err(`regime não reconhecido (${t('regime')}). Use: Simples Nacional, MEI, Simples - excesso de sublimite, Lucro Presumido ou Lucro Real`);
+      const ri = regIssTxt(t('regime_iss')); if (ri < 0) return err(`"ISS no Simples" não reconhecido (${t('regime_iss')})`);
+      const re = regEspTxt(t('regime_especial')); if (re < 0) return err(`regime especial do ISS não reconhecido (${t('regime_especial')})`);
+      const asn = pctTxt(o.aliquota_simples), aiss = pctTxt(o.aliquota); if (Number.isNaN(asn) || Number.isNaN(aiss)) return err('alíquota em formato errado (use números, ex.: 6 ou 6,5)');
+      const pad = { codigo:dig(t('codigo')).padStart(dig(t('codigo')) ? 6 : 0, '0'), aliquota:aiss, descricao:t('descricao'), nbs:dig(t('nbs')), cst_ibscbs:dig(t('cst_ibscbs')).padStart(dig(t('cst_ibscbs')) ? 3 : 0, '0'),
+        cclasstrib:dig(t('cclasstrib')).padStart(dig(t('cclasstrib')) ? 6 : 0, '0'), indop:dig(t('indop')).padStart(dig(t('indop')) ? 6 : 0, '0') };
+      if (pad.codigo && pad.codigo.length !== 6) return err('o código do serviço tem 6 dígitos');
+      if (pad.nbs && pad.nbs.length !== 9) return err('o NBS tem 9 dígitos');
+      if (pad.cclasstrib.length > 6 || pad.indop.length > 6 || pad.cst_ibscbs.length > 3) return err('CST, cClassTrib ou cIndOp com dígitos a mais');
+      if (['presumido', 'real'].includes(reg)) Object.assign(pad, { pis_cst:'01', aliq_pis:reg === 'real' ? 1.65 : 0.65, aliq_cofins:reg === 'real' ? 7.6 : 3 });
+      if (['presumido', 'real'].includes(reg)) reg = 'normal';
+      const uf = t('uf').toUpperCase(); if (uf && !/^[A-Z]{2}$/.test(uf)) return err(`UF inválida (${t('uf')})`);
+      itens.push({ linha, c:{ doc:d, razao:t('razao'), fantasia:t('fantasia'), im:t('im'), regime:reg, regime_iss:reg === 'excesso' && (ri || 1) === 1 ? 2 : (ri || 1), regime_especial:re,
+        aliquota_simples:asn === '' ? 0 : asn, email:t('email').toLowerCase(), telefone:t('telefone'), cep:dig(t('cep')).padStart(dig(t('cep')) ? 8 : 0, '0'), logradouro:t('logradouro'), numero:t('numero'),
+        bairro:t('bairro'), municipio:t('municipio'), uf, ibge:dig(t('ibge')), padrao:pad } });
+    });
+    return { itens, erros, jaCad };
+  }
+  // o que ainda impede o cadastro (depois de buscar Receita/CEP)
+  const faltaPrest = c => [c.razao.length < 3 && 'razão social', !REGIME[c.regime] && 'regime tributário', c.ibge.length !== 7 && 'código IBGE da cidade (informe o CEP)'].filter(Boolean);
+  async function completarPrest(c){
+    if (dig(c.doc).length === 14 && (!c.razao || !c.regime || !c.cep || !c.municipio)){
+      try { const j = await consultaCnpj(c.doc), p = (k, v) => { if (!c[k] && v) c[k] = v; };
+        p('razao', (j.razao_social || '').toUpperCase()); p('fantasia', j.nome_fantasia); p('cep', dig(j.cep)); p('logradouro', [j.descricao_tipo_de_logradouro, j.logradouro].filter(Boolean).join(' '));
+        p('numero', j.numero); p('bairro', j.bairro); p('municipio', j.municipio); p('uf', j.uf); p('ibge', j.codigo_municipio_ibge ? String(j.codigo_municipio_ibge) : ''); p('email', (j.email || '').toLowerCase()); p('telefone', j.ddd_telefone_1);
+        if (!c.regime) c.regime = j.opcao_pelo_mei === true ? 'mei' : j.opcao_pelo_simples === true ? 'simples' : j.opcao_pelo_simples === false ? 'normal' : '';
+        if (c.regime === 'normal' && !c.padrao.pis_cst) Object.assign(c.padrao, { pis_cst:'01', aliq_pis:0.65, aliq_cofins:3 });
+        c.da_receita = true;
+      } catch(_){}
+    }
+    if (c.ibge.length !== 7 && dig(c.cep).length === 8){
+      try { const j = await buscarCep(dig(c.cep)), p = (k, v) => { if (!c[k] && v) c[k] = v; }; p('logradouro', j.logradouro); p('bairro', j.bairro); p('municipio', j.localidade); p('uf', j.uf); c.ibge = dig(j.ibge) || c.ibge; } catch(_){}
+    }
+    if (c.regime === 'mei') c.aliquota_simples = 0;
+    return c;
+  }
+  function formImportarPrest(){
+    S.nsImpP = null;
+    openModal(`${mhead('Importar prestadores por planilha')}
+      <ol class="small" style="margin:0 0 10px;padding-left:18px;line-height:1.6">
+        <li><a href="${MODELO_PREST}" download>⤓ Baixe a planilha modelo</a> e preencha uma linha por empresa. Basta o <b>CNPJ</b>: o NotaOne busca na Receita a razão social, o endereço e o regime. Para CPF, preencha também nome, regime e CEP.</li>
+        <li>Salve e escolha o arquivo abaixo (.xlsx, .xls ou .csv).</li>
+        <li>Confira o resumo e clique em <b>Cadastrar</b>. Empresas que já estão no sistema não são alteradas. Depois envie o certificado (do escritório ou de cada empresa).</li></ol>
+      <input type="file" id="nsImpPArq" accept=".xlsx,.xls,.csv">
+      <div id="nsImpPPrev"></div><div id="errM"></div>`);
+    $('#mbox').classList.add('compacto');
+    $('#nsImpPArq').onchange = () => lerArquivoPrest($('#nsImpPArq').files[0]);
+  }
+  async function lerArquivoPrest(f){
+    const box = $('#nsImpPPrev'); if (!f || !box) return;
+    box.innerHTML = '<div class="msg info">Lendo a planilha…</div>';
+    try {
+      const X = await loadXlsx(), wb = X.read(await f.arrayBuffer(), { type:'array', raw:false });
+      const aba = wb.SheetNames.find(n => semAc(n) === 'prestadores') || wb.SheetNames[0];
+      const r = lerPlanilhaPrest(X.utils.sheet_to_json(wb.Sheets[aba], { header:1, raw:true, defval:'' }), clientes());
+      if (r.erro){ S.nsImpP = null; return box.innerHTML = `<div class="msg err">${esc(r.erro)}</div>`; }
+      for (let i = 0; i < r.itens.length; i++){
+        box.innerHTML = `<div class="msg info">Conferindo na Receita e no CEP… ${i + 1} de ${r.itens.length}</div>`;
+        const it = r.itens[i]; await completarPrest(it.c);
+        const f2 = faltaPrest(it.c); if (f2.length) r.erros.push({ linha:it.linha, msg:'falta ' + f2.join(', ') });
+      }
+      r.itens = r.itens.filter(it => !faltaPrest(it.c).length); r.erros.sort((a, b) => a.linha - b.linha);
+      S.nsImpP = r;
+      box.innerHTML = `<div class="msg ${r.itens.length ? 'ok' : 'warn'}" style="margin-top:10px"><b>${r.itens.length}</b> empresa(s) prontas para cadastrar.</div>
+        ${r.jaCad.length ? `<div class="msg info">${r.jaCad.length} já cadastrada(s), não vou mexer: ${r.jaCad.slice(0, 8).map(x => esc(x.nome || fmtDoc(x.doc))).join(', ')}${r.jaCad.length > 8 ? '…' : ''}</div>` : ''}
+        ${r.erros.length ? `<div class="msg warn"><b>${r.erros.length} linha(s) não vão entrar</b> (corrija na planilha e importe de novo):<br>${r.erros.slice(0, 15).map(e => `• linha ${e.linha}: ${esc(e.msg)}`).join('<br>')}${r.erros.length > 15 ? `<br>… e mais ${r.erros.length - 15}` : ''}</div>` : ''}
+        ${r.itens.length ? `<div class="fin-lista" style="max-height:200px;overflow:auto;margin:8px 0">${r.itens.slice(0, 60).map(({ c }) => `<div class="fin-l nt-l"><div class="fin-d"><b>${esc(c.fantasia || c.razao)}</b><span>${fmtDoc(c.doc)} · ${esc(c.municipio)}/${esc(c.uf)}${c.im ? '' : ' · <span style="color:var(--warn)">sem inscrição municipal</span>'}</span></div><div class="fin-r">${tagRegime(c)}</div></div>`).join('')}</div>
+        <div class="actions"><button class="btn pri" data-act="nsEmpImpOk">Cadastrar ${r.itens.length} empresa(s)</button></div>` : ''}`;
+    } catch(err){ S.nsImpP = null; box.innerHTML = `<div class="msg err">Não consegui ler o arquivo: ${esc(err.message)}</div>`; }
+  }
+  async function importarPrest(t){
+    const r = S.nsImpP; if (!r || !r.itens.length) return;
+    t.disabled = true; let ok = 0; const falhas = [];
+    for (const { c, linha } of r.itens){
+      t.textContent = `Cadastrando e ligando ao emissor… ${ok + falhas.length + 1} de ${r.itens.length}`;
+      const { da_receita, ...envio } = c;
+      try { await nfse('empresa_salvar', { cliente:envio }); ok++; } catch(err){ falhas.push(`linha ${linha} (${c.fantasia || c.razao}): ${err.message}`); }
+    }
+    S.nsImpP = null; render();
+    if (falhas.length){ $('#errM').innerHTML = `<div class="msg warn">${ok} empresa(s) cadastrada(s). Não entraram:<br>${falhas.slice(0, 10).map(esc).join('<br>')}</div>`; t.remove(); return; }
+    closeModal(); toast(`${ok} empresa(s) cadastrada(s). Agora envie o certificado em Empresa → Emissor de NFS-e.`);
   }
   // tomador escolhido na busca do formulário da nota
   function usarTomador(txtBusca){
@@ -1064,6 +1253,10 @@
       case 'nsCertEnviar': await enviarCert(id, t); return true;
       case 'nsAmbiente': await trocarAmbiente(t.dataset.a, t); return true;
       case 'nsTomNovo': formTomador(); return true;
+      case 'nsTomImportar': formImportarTom(); return true;
+      case 'nsEmpImportar': formImportarPrest(); return true;
+      case 'nsEmpImpOk': await importarPrest(t); return true;
+      case 'nsTomImpOk': await importarTom(t); return true;
       case 'nsTomEditar': formTomador(clone(tomadores().find(x => x.id === id))); return true;
       case 'nsTomSalvar': await salvarTomador(id, t); return true;
       case 'nsTomExcluir': if (confirm('Excluir este tomador da lista? As notas já emitidas não mudam.') && await safe(() => del('ns_tomadores', id), 'Tomador excluído.')) closeModal(); return true;
@@ -1100,9 +1293,9 @@
     icones:{ ns_notas:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h6"/>', ns_empresas:'<path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 10h1M14 10h1M9 14h1M14 14h1"/>', ns_tomadores:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>', ns_recebidas:'<path d="M4 4h16v12H4z"/><path d="M4 16l4 4h8l4-4"/><path d="M12 7v6M9 10l3 3 3-3"/>' },
     // emitir: qualquer pessoa da equipe; empresas, certificado, ambiente e cancelamento: gerente/dono
     perm:{ nsNova:'emitir', nsNovaDe:'emitir', nsEmitir:'emitir', nsCorrigir:'emitir', nsCopiar:'emitir', nsCancelar:'empresa', nsCancelarOk:'empresa',
-      nsEmpNova:'empresa', nsEmpEditar:'empresa', nsEmpSalvar:'empresa', nsEmpAtivar:'empresa', nsCertEsc:'empresa', nsCertProprio:'empresa', nsCertEnviar:'empresa', nsAmbiente:'empresa',
-      nsTomNovo:'cliente', nsTomEditar:'cliente', nsTomSalvar:'cliente', nsTomExcluir:'empresa', nsRelPlanilha:'relatorio', nsXmlZip:'relatorio' },
+      nsEmpNova:'empresa', nsEmpImportar:'empresa', nsEmpImpOk:'empresa', nsEmpEditar:'empresa', nsEmpSalvar:'empresa', nsEmpAtivar:'empresa', nsCertEsc:'empresa', nsCertProprio:'empresa', nsCertEnviar:'empresa', nsAmbiente:'empresa',
+      nsTomNovo:'cliente', nsTomImportar:'cliente', nsTomImpOk:'cliente', nsTomEditar:'cliente', nsTomSalvar:'cliente', nsTomExcluir:'empresa', nsRelPlanilha:'relatorio', nsXmlZip:'relatorio' },
     acoes, inicioHtml, empresaHtml, demoDados,
-    _teste:{ certTxt, msgNota, rs, SIT, filtrar, fmtNbs, itemDe, opcoes, lerNfseXml, danfseHtml, danfseDoc, danfsePagina, xmlDemo, usarTabelas:t => { TAB = t; } } // usado pelos testes automáticos
+    _teste:{ lerPlanilhaTom, lerPlanilhaPrest, completarPrest, faltaPrest, certTxt, msgNota, rs, SIT, filtrar, fmtNbs, itemDe, opcoes, lerNfseXml, danfseHtml, danfseDoc, danfsePagina, xmlDemo, usarTabelas:t => { TAB = t; } } // usado pelos testes automáticos
   };
 });
