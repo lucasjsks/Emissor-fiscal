@@ -268,6 +268,10 @@ const ctx = { window:{}, S:{}, isoNow:() => '2026-12-02T10:00:00-03:00', num:v =
   dataBR:d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '', brl:v => 'R$ ' + (Number(v) || 0).toFixed(2).replace('.', ','), emp:() => ({}),
   numRS:v => { const s = String(v || '').replace(/R\$\s?/, '').trim(); if (!s) return NaN; return s.includes(',') ? Number(s.replace(/\./g, '').replace(',', '.')) : parseFloat(s); } };
 vm.createContext(ctx);
+{ // fmtDoc, cpfOk e cnpjOk do núcleo (ficam juntos no index.html)
+  const nucleo = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), i = nucleo.indexOf('function fmtDoc(');
+  vm.runInContext(nucleo.slice(i, nucleo.indexOf('\nfunction', nucleo.indexOf('function cnpjOk(')) + 1), ctx);
+}
 vm.runInContext(readFileSync(new URL('../modulos/servico/nfse.js', import.meta.url), 'utf8'), ctx);
 const mod = ctx.window.NOTAONE_MODULOS[0]();
 test('nfse (tela): registro do módulo', () => {
@@ -330,4 +334,25 @@ test('nfse: XMLs da competência num ZIP (por empresa e de todas), funcionário 
   assert.ok(zt.includes('Padaria - 11222333000181/NFSe-7.xml') && zt.includes('Clinica - 22333444000172/NFSe-1.xml'), 'uma pasta por empresa');
   assert.match((await tela('t1', { acao:'xml_zip', cliente_id:CLI.id, mes:'2026-09' })).body.erro, /Nenhuma nota/);
   globalThis.fetch = base;
+});
+
+test('importação de tomadores por planilha: cabeçalho, zeros, repetidos, atualização sem apagar', () => {
+  const { lerPlanilhaTom } = mod._teste;
+  assert.ok(lerPlanilhaTom([['a', 'b'], ['1', '2']], []).erro);
+  const ja = [{ id:'11222333000181', doc:'11222333000181', nome:'Antigo', email:'velho@x.com', endereco:{ cidade:'Niterói', uf:'RJ' } }];
+  const r = lerPlanilhaTom([
+    ['CPF ou CNPJ *', 'Nome / razão social *', 'Inscrição municipal', 'E-mail', 'WhatsApp', 'CEP', 'Rua', 'Número', 'Bairro', 'Cidade', 'UF'],
+    ['11.222.333/0001-81', 'Novo Nome', '', '', '', '', '', '', '', '', ''],
+    [52998224725, 'Maria', '', 'MARIA@X.COM', '21999990000', 20040002, 'Av', '1', 'Centro', 'Rio de Janeiro', 'rj'],
+    [3018337026, 'CPF sem zero', '', '', '', '', '', '', '', '', ''],
+    ['', '', '', '', '', '', '', '', '', '', ''],
+    ['123', 'Errado', '', '', '', '', '', '', '', '', ''],
+    ['529.982.247-25', 'Repetida', '', '', '', '', '', '', '', '', ''],
+    ['39053344705', 'X', '', '', '', '', '', '', '', '', ''],
+  ], ja);
+  assert.equal(r.itens.length, 3); assert.equal(r.novos, 2); assert.equal(r.atualiza, 1);
+  const a = r.itens[0]; assert.equal(a.nome, 'Novo Nome'); assert.equal(a.email, 'velho@x.com'); assert.equal(a.endereco.cidade, 'Niterói');
+  const m = r.itens[1]; assert.equal(m.doc, '52998224725'); assert.equal(m.email, 'maria@x.com'); assert.equal(m.endereco.uf, 'RJ'); assert.equal(m.endereco.cep, '20040002');
+  assert.equal(r.itens[2].doc, '03018337026');
+  assert.equal(r.erros.map(e => e.linha).join(), '6,7,8');
 });
