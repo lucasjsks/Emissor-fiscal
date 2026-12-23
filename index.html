@@ -515,6 +515,40 @@ details.dsh-det summary{cursor:pointer;font-weight:600;color:#0A1630;padding:6px
 @media(max-width:699px){.ci-dados{grid-template-columns:1fr 1fr}.ci-tot{grid-template-columns:repeat(4,minmax(0,1fr))}.ci-tot>div:nth-child(4n){border-right:0}.ci-tot>div:nth-child(-n+4){border-bottom:1px solid var(--line)}
   .ci-tot>div{white-space:normal;font-size:11.5px;padding:4px 5px}
   .ci-it .row2,.ci-it .row2.sem-p{grid-template-columns:1fr 1fr}.ci-it .row2>div:first-child{grid-column:1/-1}.ci-modo{grid-template-columns:1fr}}
+/* ===== Início moderno (pedido do Lucas, 23/12/2026): faixa de destaque, cartões e listas — usado pelo núcleo e pelos módulos (iniHero/iniKpi/iniAv/iniBarras) ===== */
+.hx{display:flex;flex-direction:column;gap:14px;margin-bottom:14px}
+.hx-hero{background:radial-gradient(120% 140% at 100% 0,#1d3a7a 0,#0A1630 55%);color:#fff;border-radius:20px;padding:22px 24px;display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;position:relative;overflow:hidden}
+.hx-hero:after{content:"";position:absolute;right:-60px;bottom:-80px;width:220px;height:220px;border-radius:50%;background:#C6F432;opacity:.08;pointer-events:none}
+.hx-tag{font:700 11px/1 Inter,sans-serif;letter-spacing:.12em;color:#C6F432}.hx-hero h2{margin:6px 0 4px;color:#fff;font-size:26px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.hx-hero h2 em{font-style:normal;color:#C6F432}
+.hx-hero h2 .hx-var{font-size:13px;font-family:Inter,sans-serif;font-weight:700;background:rgba(255,255,255,.1);padding:3px 8px;border-radius:99px}
+.hx-hero p{margin:0;opacity:.8;font-size:14px}.hx-hb{display:flex;gap:8px;flex-wrap:wrap;position:relative;z-index:1}
+.hx-bt{border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;border-radius:12px;padding:10px 14px;font-weight:600;font-size:14px;cursor:pointer;font-family:inherit}
+.hx-bt:hover{background:rgba(255,255,255,.16)}.hx-bt.lime{background:#C6F432;color:#0A1630;border-color:#C6F432}
+.hx-ks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.hx-ks.k3{grid-template-columns:repeat(3,minmax(0,1fr))}.hx-ks.k5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.hx-k{background:#fff;border:1px solid #E3E7EF;border-radius:18px;padding:14px 16px;display:flex;gap:12px;align-items:center;min-width:0;transition:transform .15s,box-shadow .15s}
+.hx-k[data-act],.hx-k[data-tab]{cursor:pointer}.hx-k[data-act]:hover,.hx-k[data-tab]:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(10,22,48,.08)}
+.hx-ki{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:20px;flex:0 0 auto}
+.hx-k.az .hx-ki{background:#E8EEFC}.hx-k.vd .hx-ki{background:#E3F6EA}.hx-k.lm .hx-ki{background:#F1FBD3}.hx-k.vm .hx-ki{background:#FDE8E6}.hx-k.am .hx-ki{background:#FFF3D6}
+.hx-k>div:last-child{min-width:0}.hx-k b{display:block;font:700 22px/1.15 'Space Grotesk',Inter,sans-serif;color:#0A1630;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hx-k.vm b{color:#C0392B}.hx-k.am b{color:#B7791F}
+.hx-k span{display:block;font-size:13px;color:#5B6577}.hx-k small{display:block;font-size:11.5px;color:#7A8496;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hx-k small span{display:inline;font-size:inherit}
+.hx-up{color:#14865A!important;font-weight:700}.hx-down{color:#C0392B!important;font-weight:700}
+.hx-g{display:grid;grid-template-columns:1.1fr 1fr;gap:14px}.hx-g>.card,.hx-g>div>.card{margin:0!important;min-width:0}.hx-g>div{display:flex;flex-direction:column;gap:14px;min-width:0}
+.hx-ch{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.hx-ch h3{margin:0;font-size:15px}
+.hx-bars{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:150px;align-items:end}
+.hx-bar{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;min-width:0}
+.hx-bar>div{width:100%;max-width:38px;border-radius:9px 9px 4px 4px;background:#D9E2F5}.hx-bar.hj>div{background:linear-gradient(#C6F432,#9BD11A)}
+.hx-bar i{font-style:normal;font-size:11.5px;font-weight:700;color:#0A1630;white-space:nowrap}.hx-bar span{font-size:11.5px;color:#7A8496}.hx-bar.hj span{color:#0A1630;font-weight:700}
+.hx-pl{display:flex;flex-direction:column;gap:8px}.hx-pl>div{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;gap:10px;align-items:center;font-size:13px}
+.hx-pl span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#3B4456}.hx-pl b{text-align:right;color:#0A1630;white-space:nowrap}
+.hx-plb{height:10px;background:#EEF1F6;border-radius:99px;overflow:hidden}.hx-plb i{display:block;height:100%;background:linear-gradient(90deg,#0A1630,#3557A8);border-radius:99px}
+.hx-list{display:flex;flex-direction:column}.hx-li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #EEF1F6}.hx-li:first-child{border-top:0}.hx-li[data-act],.hx-li[data-tab]{cursor:pointer}
+.hx-av{width:34px;height:34px;border-radius:50%;color:#fff;display:grid;place-items:center;font-weight:700;font-size:12.5px;flex:0 0 auto}.hx-av.rk{background:#EEF1F6!important;color:#0A1630}
+.hx-lt{flex:1;min-width:0}.hx-lt b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hx-lt span{display:block;font-size:12px;color:#7A8496;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hx-la{display:flex;gap:6px;flex:0 0 auto;align-items:center}.hx-vz{color:#7A8496;font-size:13.5px;margin:4px 0 8px}
+.hx-dot{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;flex:0 0 auto;font-size:14px}.hx-dot.bad{background:#FDE8E6;color:#C0392B}.hx-dot.warn{background:#FFF3D6;color:#B7791F}.hx-dot.info{background:#E8EEFC;color:#2F55B5}
+@media(max-width:1100px){.hx-ks,.hx-ks.k5{grid-template-columns:repeat(2,minmax(0,1fr))}.hx-ks.k3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:800px){.hx-g{grid-template-columns:1fr}.hx-hero{padding:18px}.hx-hero h2{font-size:21px}.hx-hb{width:100%}.hx-bt{flex:1}.hx-ks.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.hx-bt{padding:9px 8px;font-size:12.5px;white-space:nowrap;flex:1 1 auto}.hx-k{padding:12px;gap:9px}.hx-ki{width:34px;height:34px;font-size:16px}.hx-k b{font-size:18px}.hx-bars{height:120px;gap:5px}}
 </style>
 </head>
 <body>
@@ -6179,6 +6213,18 @@ async function acoesMensal(a, t, id){
   }
   return false;
 }
+/* ---------- peças do Início moderno (núcleo e módulos) ---------- */
+function iniCor(n){ let h = 0; for (const c of String(n || '')) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h},55%,42%)`; }
+function iniAv(n){ const t = String(n || '?').trim().split(/\s+/).filter(Boolean).map(x => x[0]).slice(0, 2).join('').toUpperCase(); return `<span class="hx-av" style="background:${iniCor(n)}">${esc(t || '?')}</span>`; }
+function iniHero({ tag = '', titulo = '', sub = '', botoes = '' } = {}){ return `<div class="hx-hero"><div><span class="hx-tag">${tag}</span><h2>${titulo}</h2>${sub ? `<p>${sub}</p>` : ''}</div>${botoes ? `<div class="hx-hb">${botoes}</div>` : ''}</div>`; }
+function iniKpi(ic, cor, v, rot, sub, attrs = ''){ return `<div class="hx-k ${cor}" ${attrs}><div class="hx-ki">${ic}</div><div><b>${v}</b><span>${rot}</span>${sub ? `<small>${sub}</small>` : ''}</div></div>`; }
+function iniVar(a, b){ if (!b) return a ? '<span class="hx-up">novo</span>' : ''; const v = Math.round((a - b) / b * 100); return `<span class="${v >= 0 ? 'hx-up' : 'hx-down'}">${v >= 0 ? '▲' : '▼'} ${Math.abs(v)}%</span>`; }
+// dias = [{d:'AAAA-MM-DD', v:número, txt:rótulo opcional}] dos últimos 7 dias (o último é hoje)
+function iniBarras(dias, fmt = x => x){ const DS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'], mx = Math.max(1, ...dias.map(x => x.v));
+  return `<div class="hx-bars">${dias.map((x, k) => `<div class="hx-bar ${k === dias.length - 1 ? 'hj' : ''}" title="${esc(dataBR(x.d))}: ${esc(String(fmt(x.v)))}"><i>${x.v ? fmt(x.v) : ''}</i><div style="height:${Math.max(3, x.v / mx * 100)}%"></div><span>${k === dias.length - 1 ? 'hoje' : DS[new Date(x.d + 'T12:00:00').getDay()]}</span></div>`).join('')}</div>`; }
+function iniPl(itens, fmt = x => x){ const mx = Math.max(1, ...itens.map(x => x.v)); return `<div class="hx-pl">${itens.map(x => `<div ${x.attrs || ''}><span title="${esc(x.nome)}">${esc(x.nome)}</span><div class="hx-plb"><i style="width:${Math.max(3, x.v / mx * 100)}%${x.cor ? ';background:' + x.cor : ''}"></i></div><b>${fmt(x.v)}</b></div>`).join('')}</div>`; }
+Object.assign(window, { iniAv, iniCor, iniHero, iniKpi, iniVar, iniBarras, iniPl });
+
 function vInicio(){
   const hoje = isoNow().slice(0, 10), ontem = diaMais(hoje, -1), mesIni = hoje.slice(0, 8) + '01';
   const H = vendasDe(hoje, hoje), O = vendasDe(ontem, ontem), M = vendasDe(mesIni, hoje);
@@ -6193,6 +6239,35 @@ function vInicio(){
   const cor = { bad:'var(--bad)', warn:'var(--warn)', info:'var(--brand)' }, ico = { bad:'●', warn:'▲', info:'ℹ' };
   const tk = H.v.length ? r2(H.total / H.v.length) : 0;
   const semVendas = !temAba('venda'); // módulo de serviço sem venda de produtos (ex.: academia)
+  if (!semVendas){ // Início com visual novo para quem vende (Comércio, Sistema gerencial, Indústria) — pedido do Lucas, 23/12/2026
+    const e = emp() || {}, nCup = H.v.filter(n => n.modelo === '65').length, nNfe = H.v.filter(n => n.modelo === '55').length;
+    const kf = v => v >= 1000 ? (v / 1000).toFixed(1).replace('.', ',') + 'k' : String(Math.round(v));
+    const itensMes = Object.values(prod).reduce((a, p) => a + num(p.q), 0), clientes = new Set(M.v.map(n => n.cpf || (n.dest || {}).doc || n.cliente_id).filter(Boolean)).size;
+    const tkM = M.v.length ? r2(M.total / M.v.length) : 0;
+    const bts = (pode('emitir') ? (semNota() ? '<button class="hx-bt lime" data-act="irPara" data-tab="venda">＋ Nova venda</button>' : '<button class="hx-bt lime" data-act="irPara" data-tab="venda">＋ Novo cupom</button><button class="hx-bt" data-act="irPara" data-tab="nfe" data-nfnova="1">＋ Nova NF-e</button>') : '')
+      + (pode('produto') && temAba('compras') ? '<button class="hx-bt" data-act="irPara" data-tab="compras">⤓ Lançar compra</button>' : '') + (pode('produto') && temAba('produtos') ? '<button class="hx-bt" data-act="novoProd">＋ Produto</button>' : '');
+    const nivel = { bad:'bad', warn:'warn', info:'info' }, icA = { bad:'!', warn:'▲', info:'i' };
+    const somaF = formas.reduce((a, [, v]) => a + v, 0);
+    return `${bannerCertificado()}${bannerAssinatura()}<div class="row" style="align-items:flex-end"><div style="flex:1"><h2 style="margin-bottom:0">${saud}!</h2><div class="small">${esc(e.fantasia || e.razao || '')} · ${DIAS_SEM[new Date(hoje + 'T12:00:00').getDay()]}, ${dataBR(hoje)}</div></div></div>
+    <div class="hx">
+      ${iniHero({ tag:'VENDAS DE HOJE', titulo:`<em>${brl(H.total)}</em>${O.total || H.total ? `<span class="hx-var">${iniVar(H.total, O.total)} vs. ontem</span>` : ''}`,
+        sub:`${H.v.length} venda${H.v.length === 1 ? '' : 's'} hoje${semNota() ? '' : ` (${nCup} cupom${nCup === 1 ? '' : 's'} · ${nNfe} NF-e)`} · ticket médio ${brl(tk)} · ontem ${brl(O.total)}`, botoes:bts })}
+      <div class="hx-ks">
+        ${iniKpi('🧾', 'az', H.v.length, 'vendas hoje', `ticket médio ${brl(tk)}`, temAba('notas') ? 'data-act="irPara" data-tab="notas"' : '')}
+        ${iniKpi('📅', 'lm', brl(M.total), 'vendido no mês', `${iniVar(M.total, MA.total)} vs. mesmo período`, temAba('relatorios') ? 'data-act="irPara" data-tab="relatorios"' : '')}
+        ${iniKpi('📦', 'vd', itensMes.toLocaleString('pt-BR', { maximumFractionDigits:2 }), 'itens vendidos no mês', `${M.v.length} venda${M.v.length === 1 ? '' : 's'} · ticket ${brl(tkM)}`)}
+        ${iniKpi(A.length ? '⚠️' : '✅', A.some(a => a.nivel === 'bad') ? 'vm' : A.length ? 'am' : 'vd', A.length, A.length === 1 ? 'aviso' : 'avisos', A.length ? 'veja em Atenção' : 'tudo em ordem', '')}
+      </div>
+      ${gancho('inicioHtml', '')}
+      <div class="hx-g"><div>
+        <div class="card"><div class="hx-ch"><h3>Vendas nos últimos 7 dias</h3><span class="small">${brl(dias.reduce((a, x) => a + x.t, 0))}</span></div>${iniBarras(dias.map(x => ({ d:x.dd, v:x.t })), kf)}</div>
+        <div class="card"><div class="hx-ch"><h3>Recebido hoje por forma</h3><span class="small">${brl(somaF)}</span></div>${formas.length ? iniPl(formas.map(([f, v]) => ({ nome:PAG_NOME[f] || 'Outros', v })), brl) : '<p class="hx-vz">Nenhuma venda recebida hoje ainda.</p>'}</div>
+      </div><div>
+        <div class="card"><div class="hx-ch"><h3>Atenção</h3>${A.length ? `<span class="tag ${A.some(a => a.nivel === 'bad') ? 'b' : 'w'}">${A.length}</span>` : ''}</div>${A.length ? `<div class="hx-list">${A.map(a => `<div class="hx-li" data-act="${a.act}" ${a.extra}><span class="hx-dot ${nivel[a.nivel] || 'info'}">${icA[a.nivel] || 'i'}</span><div class="hx-lt" style="white-space:normal"><span style="white-space:normal;font-size:13.5px;color:var(--ink,#0A1630)">${a.txt}</span></div><span class="small">ver ›</span></div>`).join('')}</div>` : '<p class="hx-vz">Tudo em ordem por aqui. ✓</p>'}</div>
+        <div class="card"><div class="hx-ch"><h3>Mais vendidos do mês</h3>${clientes ? `<span class="small">${clientes} cliente${clientes === 1 ? '' : 's'} identificado${clientes === 1 ? '' : 's'}</span>` : ''}</div>${top.length ? `<div class="hx-list">${top.map((p, k) => `<div class="hx-li"><span class="hx-av rk">${k + 1}</span><div class="hx-lt"><b>${esc(p.d)}</b><span>${p.q.toLocaleString('pt-BR', { maximumFractionDigits:3 })} ${esc(p.u || 'UN')}</span></div><b class="num">${brl(p.v)}</b></div>`).join('')}</div>` : '<p class="hx-vz">Ainda sem vendas neste mês.</p>'}</div>
+      </div></div>
+    </div>`;
+  }
   return `${bannerCertificado()}${bannerAssinatura()}<div class="row" style="align-items:flex-end"><div style="flex:1"><h2 style="margin-bottom:0">${saud}!</h2><div class="small">${esc((emp() || {}).fantasia || (emp() || {}).razao || '')} · ${DIAS_SEM[new Date(hoje + 'T12:00:00').getDay()]}, ${dataBR(hoje)}</div></div></div>
   ${gancho('inicioHtml', '')}
   <div class="ini-acoes">${pode('emitir') && !semVendas ? (semNota() ? '<button data-act="irPara" data-tab="venda"><b>＋</b>Nova venda</button>' : '<button data-act="irPara" data-tab="venda"><b>＋</b>Novo cupom</button><button data-act="irPara" data-tab="nfe" data-nfnova="1"><b>＋</b>Nova NF-e</button>') : ''}
@@ -6208,8 +6283,8 @@ function vInicio(){
       <div class="small">${M.v.length} venda(s)</div></div>
     ${formas.length ? `<div class="card"><h3 style="margin-top:0">Recebido hoje por forma</h3>${formas.map(([f, v]) => `<div class="ini-forma"><span>${esc(PAG_NOME[f] || 'Outros')}</span><i style="width:${Math.round(v / maxF * 100)}%"></i><b class="num">${brl(v)}</b></div>`).join('')}</div>` : ''}`}
   </div><div>
-    <div class="card"><h3 style="margin-top:0">Atenção</h3>${A.length ? `<div class="list">${A.map(a => `<div class="it" data-act="${a.act}" ${a.extra} style="cursor:pointer"><span style="color:${cor[a.nivel]};font-size:14px;width:16px">${ico[a.nivel]}</span><div class="grow">${a.txt}</div><span class="small">ver ›</span></div>`).join('')}</div>`
-      : '<div class="empty" style="padding:14px">Tudo em ordem por aqui. ✓</div>'}</div>
+    <div class="card"><div class="hx-ch"><h3>Atenção</h3>${A.length ? `<span class="tag ${A.some(a => a.nivel === 'bad') ? 'b' : 'w'}">${A.length}</span>` : ''}</div>${A.length ? `<div class="hx-list">${A.map(a => `<div class="hx-li" data-act="${a.act}" ${a.extra}><span class="hx-dot ${a.nivel === 'bad' ? 'bad' : a.nivel === 'warn' ? 'warn' : 'info'}">${a.nivel === 'bad' ? '!' : a.nivel === 'warn' ? '▲' : 'i'}</span><div class="hx-lt"><span style="white-space:normal;font-size:13.5px;color:#0A1630">${a.txt}</span></div><span class="small">ver ›</span></div>`).join('')}</div>`
+      : '<p class="hx-vz">Tudo em ordem por aqui. ✓</p>'}</div>
     ${semVendas ? '' : `<div class="card"><h3 style="margin-top:0">Mais vendidos do mês</h3>${top.length ? `<div class="list">${top.map((p, k) => `<div class="it" style="padding:7px 0"><b style="width:18px;color:var(--muted)">${k + 1}</b><div class="grow"><div class="t">${esc(p.d)}</div><div class="s">${qtdTxt(p.q)} ${esc(p.u || 'UN')}</div></div><b class="num">${brl(p.v)}</b></div>`).join('')}</div>`
       : '<div class="empty" style="padding:14px">Ainda sem vendas neste mês.</div>'}</div>`}
   </div></div>`;

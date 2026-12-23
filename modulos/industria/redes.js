@@ -362,17 +362,19 @@
   }
 
   /* ======================= INÍCIO, FINANCEIRO ======================= */
-  function inicioHtml(){
+  function inicioHtml(){ // visual novo (pedido do Lucas, 23/12/2026): cartões e listas do Início moderno do núcleo (iniKpi)
     const P = pedidos().filter(p => !['entregue', 'cancelado'].includes(p.situacao)), atr = P.filter(atrasado), sem7 = P.filter(p => p.entrega && p.entrega >= hoje() && dias(hoje(), p.entrega) <= 7);
     const O = ops().filter(opAberta), mes = hoje().slice(0, 7), prodMes = ops().filter(o => o.situacao === 'concluida' && (o.concluida_em || '').slice(0, 7) === mes).reduce((a, o) => a + num(o.qtd_produzida || o.qtd), 0);
     const prontos = P.filter(p => p.situacao === 'pronto' && !notaDoPedido(p));
-    return `<div class="card"><h3 style="margin-top:0">🏭 Produção</h3>
-      <div class="stats in-stats" style="margin:0">${stat(P.length, 'pedidos abertos', fmtQ(P.reduce((a, p) => a + pecasPed(p), 0)) + ' peças', 'data-tab="in_pedidos" style="cursor:pointer"')}${stat(fmtQ(O.reduce((a, o) => a + num(o.qtd), 0)), 'peças em produção', O.length + ' ordem(ns)', 'data-tab="in_producao" style="cursor:pointer"')}${stat(fmtQ(prodMes), 'produzidas no mês', 'peças prontas')}</div>
-      ${atr.length ? `<div class="msg err" style="margin-top:10px">⚠ ${atr.length} pedido(s) atrasado(s): ${atr.slice(0, 4).map(p => `<a href="#" data-act="inPedVer" data-id="${esc(p.id)}">nº ${p.numero} (${esc(p.cliente_nome || '')})</a>`).join(', ')}</div>` : ''}
-      ${sem7.length ? `<div class="msg warn" style="margin-top:8px">📦 Entregar nos próximos 7 dias: ${sem7.slice(0, 5).map(p => `<a href="#" data-act="inPedVer" data-id="${esc(p.id)}">nº ${p.numero} · ${esc(p.cliente_nome || '')} · ${dataBR(p.entrega)}</a>`).join(', ')}</div>` : ''}
-      ${prontos.length && !semNota() ? `<div class="msg info" style="margin-top:8px">✅ ${prontos.length} pedido(s) pronto(s) para faturar: ${prontos.slice(0, 4).map(p => `<a href="#" data-act="inPedVer" data-id="${esc(p.id)}">nº ${p.numero}</a>`).join(', ')}</div>` : ''}
+    const li = (p, dot, ic, txt) => `<div class="hx-li" data-act="inPedVer" data-id="${esc(p.id)}"><span class="hx-dot ${dot}">${ic}</span><div class="hx-lt"><b>Pedido nº ${p.numero} · ${esc(p.cliente_nome || '')}</b><span>${txt}</span></div><span class="small">ver ›</span></div>`;
+    const linhas = [...atr.slice(0, 4).map(p => li(p, 'bad', '!', `atrasado · entrega era ${dataBR(p.entrega)}`)), ...sem7.filter(p => !atr.includes(p)).slice(0, 5).map(p => li(p, 'warn', '📦', `entregar até ${dataBR(p.entrega)} · ${fmtQ(pecasPed(p))} peças`)),
+      ...(semNota() ? [] : prontos.slice(0, 4).map(p => li(p, 'info', '✓', 'pronto para faturar')))];
+    return `<div class="card" style="margin:0"><div class="hx-ch"><h3>🏭 Produção</h3><div style="display:flex;gap:6px"><button class="btn sm" data-tab="in_pedidos">Pedidos</button><button class="btn sm" data-tab="in_producao">Produção</button></div></div>
+      <div class="hx-ks k3">${iniKpi('📋', atr.length ? 'vm' : 'az', P.length, 'pedidos abertos', `${fmtQ(P.reduce((a, p) => a + pecasPed(p), 0))} peças${atr.length ? ` · ${atr.length} atrasado(s)` : ''}`, 'data-tab="in_pedidos"')}${iniKpi('⚙️', 'am', fmtQ(O.reduce((a, o) => a + num(o.qtd), 0)), 'peças em produção', `${O.length} ordem(ns) aberta(s)`, 'data-tab="in_producao"')}${iniKpi('✅', 'vd', fmtQ(prodMes), 'produzidas no mês', prontos.length && !semNota() ? `${prontos.length} pedido(s) para faturar` : 'peças prontas', 'data-tab="in_producao"')}</div>
+      ${linhas.length ? `<div class="hx-list" style="margin-top:10px">${linhas.join('')}</div>` : ''}
     </div>`;
   }
+
   // mão de obra das etapas feitas por prestadores → contas a pagar no Financeiro (a baixa é feita lá, como nos outros títulos automáticos)
   function titulosFin(){
     const baixa = {}; (S.financeiro || []).forEach(f => { if (f.origem_auto) baixa[f.id] = f; });

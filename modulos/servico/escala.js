@@ -124,18 +124,35 @@
         : `<p class="empty">${empresas().length ? 'Nenhuma empresa encontrada.' : 'Nenhuma empresa ainda. Toque em <b>+ Nova empresa</b>.'}</p>`}</div>`;
   }
 
-  function inicioHtml(){
+  function inicioHtml(){ // visual novo (pedido do Lucas, 23/12/2026): faixa de destaque, cartões e listas do Início moderno do núcleo
     estilo();
     const mes = mesAtual(), prox = somaMes(mes, 1), L = ativas().filter(e => funcsAtivos(e).length);
-    const feitas = L.filter(e => escalaDe(e.id, mes)), proxF = L.filter(e => escalaDe(e.id, prox)), faltaProx = L.filter(e => !escalaDe(e.id, prox));
-    const comAviso = feitas.filter(e => alertas(escalaDe(e.id, mes)).length);
-    const it = (e, m, txt, cls) => `<div class="esm-it" data-act="esAbrirMes" data-id="${esc(e.id)}" data-m="${m}"><div class="esm-ini" style="background:${corDe(e.id)}">${esc(iniciais(nomeEmp(e)))}</div><div class="esm-d"><b>${esc(nomeEmp(e))}</b><span>${funcsAtivos(e).length} funcionários · ${esc(nomeTipo(e.tipo || '5x2'))}</span></div><div class="esm-s"><span class="tag ${cls}">${txt}</span></div></div>`;
-    return `<div class="card"><h3 style="margin-top:0">Escala de trabalho</h3>
-      <div class="dsh-kpis">${dKpi('Empresas com funcionários', L.length)}${dKpi('Escalas de ' + MESES[+mes.slice(5, 7) - 1], `${feitas.length}/${L.length}`, 'prontas', '#13804a')}${dKpi('Escalas de ' + MESES[+prox.slice(5, 7) - 1], `${proxF.length}/${L.length}`, 'prontas', '#257de0')}${dKpi('Com aviso', comAviso.length, 'no mês atual', comAviso.length ? '#d4453b' : '#7b8699')}</div>
-      ${comAviso.length ? `<h4 class="esm-h4">Escalas de ${MESES[+mes.slice(5, 7) - 1]} com aviso</h4><div class="esm-lista">${comAviso.map(e => it(e, mes, alertas(escalaDe(e.id, mes)).length + ' aviso(s)', 'b')).join('')}</div>` : ''}
-      ${faltaProx.length ? `<h4 class="esm-h4">Faltam as escalas de ${mesNome(prox)}</h4><div class="esm-lista">${faltaProx.slice(0, 8).map(e => it(e, prox, 'a fazer', 'esm-n')).join('')}</div>${faltaProx.length > 8 ? `<p class="small">e mais ${faltaProx.length - 8}.</p>` : ''}`
-        : L.length ? `<p class="msg ok">✓ Todas as escalas de ${mesNome(prox)} já estão prontas.</p>` : `<p class="empty">Cadastre as empresas e os funcionários em <b>Empresas</b>.</p>`}</div>`;
+    const feitas = L.filter(e => escalaDe(e.id, mes)), proxF = L.filter(e => escalaDe(e.id, prox)), faltaProx = L.filter(e => !escalaDe(e.id, prox)), faltaMes = L.filter(e => !escalaDe(e.id, mes));
+    const comAviso = feitas.filter(e => alertas(escalaDe(e.id, mes)).length), nFunc = L.reduce((a, e) => a + funcsAtivos(e).length, 0);
+    const nm = m => MESES[+m.slice(5, 7) - 1];
+    const it = (e, m, txt, cls) => `<div class="hx-li" data-act="esAbrirMes" data-id="${esc(e.id)}" data-m="${m}">${iniAv(nomeEmp(e))}<div class="hx-lt"><b>${esc(nomeEmp(e))}</b><span>${funcsAtivos(e).length} funcionários · ${esc(nomeTipo(e.tipo || '5x2'))}</span></div><span class="tag ${cls}">${txt}</span></div>`;
+    const pend = faltaMes.length + faltaProx.length;
+    return `<div class="hx">
+      ${iniHero({ tag:'ESCALA DE TRABALHO', titulo:pend ? `<em>${pend}</em> ${pend === 1 ? 'escala por fazer' : 'escalas por fazer'}` : 'Todas as escalas prontas ✓',
+        sub:`${L.length} empresa${L.length === 1 ? '' : 's'} com ${nFunc} funcionário${nFunc === 1 ? '' : 's'} · ${nm(mes)}: ${feitas.length}/${L.length} prontas · ${nm(prox)}: ${proxF.length}/${L.length} prontas`,
+        botoes:'<button class="hx-bt lime" data-tab="es_escalas">Montar escalas</button><button class="hx-bt" data-tab="es_empresas_v">Empresas</button>' })}
+      <div class="hx-ks">
+        ${iniKpi('🏢', 'az', L.length, 'empresas', `${nFunc} funcionário(s) ao todo`, 'data-tab="es_empresas_v"')}
+        ${iniKpi('📅', faltaMes.length ? 'am' : 'vd', `${feitas.length}/${L.length}`, `escalas de ${nm(mes)}`, faltaMes.length ? `${faltaMes.length} por fazer` : 'todas prontas', 'data-tab="es_escalas"')}
+        ${iniKpi('🗓️', faltaProx.length ? 'lm' : 'vd', `${proxF.length}/${L.length}`, `escalas de ${nm(prox)}`, faltaProx.length ? `${faltaProx.length} por fazer` : 'todas prontas', 'data-tab="es_escalas"')}
+        ${iniKpi('⚠️', comAviso.length ? 'vm' : 'vd', comAviso.length, 'escalas com aviso', comAviso.length ? `no mês de ${nm(mes)}` : 'nenhum aviso', 'data-tab="es_escalas"')}
+      </div>
+      <div class="hx-g"><div>
+        <div class="card"><div class="hx-ch"><h3>Faltam as escalas de ${mesNome(prox)}</h3>${faltaProx.length > 8 ? `<span class="small">mostrando 8 de ${faltaProx.length}</span>` : ''}</div>
+          ${faltaProx.length ? `<div class="hx-list">${faltaProx.slice(0, 8).map(e => it(e, prox, 'a fazer', 'w')).join('')}</div>` : L.length ? `<p class="hx-vz">✓ Todas as escalas de ${mesNome(prox)} já estão prontas.</p>` : '<p class="hx-vz">Cadastre as empresas e os funcionários em <b>Empresas</b>.</p>'}</div>
+      </div><div>
+        <div class="card"><div class="hx-ch"><h3>Escalas de ${nm(mes)} com aviso</h3></div>
+          ${comAviso.length ? `<div class="hx-list">${comAviso.map(e => it(e, mes, alertas(escalaDe(e.id, mes)).length + ' aviso(s)', 'b')).join('')}</div>` : '<p class="hx-vz">Nenhuma escala com aviso. ✨</p>'}</div>
+        ${faltaMes.length ? `<div class="card"><div class="hx-ch"><h3>Ainda faltam em ${nm(mes)}</h3></div><div class="hx-list">${faltaMes.slice(0, 6).map(e => it(e, mes, 'a fazer', 'w')).join('')}</div></div>` : ''}
+      </div></div>
+    </div>`;
   }
+
 
   /* ======================= formulários ======================= */
   function formEmpresa(e){
